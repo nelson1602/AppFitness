@@ -14720,9 +14720,68 @@ sandbox/release evidence and S-6 legal/store closure remain, as do all external
 activation gates. A modified client could still write locally, but the server
 refuses to accept those writes, which is the Decision 5 guarantee.
 
+### Amendment A — Hard paywall: a one-month trial, then read-only (FEATURE-023, 2026-11-30)
+
+Status: Proposed (owner prompt, 2026-11-30; awaiting owner approval)
+Amends: Decisions 3 and 6. Every other decision stands, including 5 (server
+authority), 7 (offline window), 10 (store-reported trial and price copy) and
+12 (legal/store gate).
+
+**Why.** The owner chose the hard-paywall model (RevenueCat benchmark: 10.7 %
+trial-to-paid with a hard paywall against 2.1 % freemium, with the same
+one-year retention). Decision 6 already blocks new writes after the trial.
+This amendment adds that nothing recalculates either, and that every locked
+screen still shows its data.
+
+1. **Access is the entitlement, and there is no free tier.** `appfitness_pro`
+   is active during the store's free trial, a paid period, or a promotional
+   grant (ADR-P049). Without it the app is read-only (Decision 6).
+2. **Read-only freezes time for derived views.** Every view derived from
+   "today" is computed as of a frozen instant: the provider's `expiresAt`, or,
+   when the provider reports none, the moment this device first saw read-only
+   for the account (kept locally per account). This covers the meal rebalance,
+   carry-over, the real-time week, the Coach's changes, progress windows and
+   reminders. No new plan revision, routine or meal plan is generated. The last
+   saved week stays visible as it was.
+3. **Locked, never hidden.** A locked screen renders its saved content with
+   disabled controls and one "Activar Pro" call to action. Nothing is deleted,
+   hidden or emptied, and queued writes keep the S-4 behaviour (kept, resumed
+   when access returns).
+4. **Health Connect reads stop.** In read-only no Health Connect read or
+   aggregate runs (no foreground refresh, no source probe). The Play permission
+   is kept. The last totals read while access was active are kept on the
+   device per account and shown with their date as "Última sincronización".
+   Nothing about Health Connect is sent or synced (ADR-P048 stands).
+5. **Reminders become one call to action.** In read-only the in-app
+   notification list holds a single "Activa Pro para seguir registrando" item.
+   No logging, weigh-in or evaluation reminder is built (new rule version).
+6. **Always available** (extends Decision 6): viewing saved data, subscribe,
+   restore purchases, manage subscription, sign out, delete account, legal and
+   privacy, and a data export in Perfil (an on-device summary through the
+   system share sheet, with no new dependency; medical free text excluded
+   unless the owner decides otherwise).
+7. **Two plans in one offering** (amends Decision 3). Offering `default` carries
+   `$rc_monthly` and `$rc_annual`, both granting `appfitness_pro`. On Google
+   Play: one subscription with two base plans (monthly, annual), each with a
+   one-month free-trial offer for new customers. On the App Store: one
+   subscription group with two products. Price targets are about US$4.99 a
+   month and US$34.99 a year; the UI shows only the store's localized strings.
+   The annual plan is preselected and highlighted. Its saving is computed from
+   the two store prices (same currency only) and never hardcoded. The trial
+   line still appears only when the store reports eligibility (Decision 10).
+8. **Server unchanged in behaviour.** Every product mutation already returns
+   402 `SUBSCRIPTION_REQUIRED` without an active mirror. The enforcement scope
+   test is widened to every controller file name (staff routes stay under
+   their own guard and allow-list).
+
+Open owner decisions, listed in FEATURE-023: when the paywall appears for a new
+account (store trial that needs a payment method vs. an app-granted trial),
+existing testers on activation, and whether the export includes medical free
+text.
+
 ### Related documents
 
-- `.ai/11_BACKLOG.md` — FEATURE-012
+- `.ai/11_BACKLOG.md` — FEATURE-012, FEATURE-023
 - `.ai/02_TECH_STACK.md` — approved purchase dependency and activation boundary
 - `.ai/05_SECURITY.md` — payments/identifiers are sensitive; secrets stay server-side
 - `.ai/06_MOBILE.md` — native rebuild and offline-first boundary
