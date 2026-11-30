@@ -236,9 +236,11 @@ describe('catalogue parity', () => {
   // "update required" screen's title, body and action (+3, 2020).
   // BUG-056: the "Registrado" badge and its accessibility label (+2, 2022).
   // BUG-058: the "too many biometric attempts" notice (+1, 2023).
-  it('reaches 2023 keys in each language — 1781 shipped plus a 242-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2023);
-    expect(Object.keys(es)).toHaveLength(2023);
+  // ADR-P050: local reminders — the notification copy (9) and Perfil →
+  // Recordatorios (21) (+30, 2053).
+  it('reaches 2053 keys in each language — 1781 shipped plus a 272-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2053);
+    expect(Object.keys(es)).toHaveLength(2053);
     expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(166);
   });
 

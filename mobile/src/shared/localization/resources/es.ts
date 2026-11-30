@@ -2295,4 +2295,41 @@ export const es = {
     'Este alimento no se guardó. Activa tu suscripción e inténtalo de nuevo.',
   'legal.privacyPolicy': 'Política de privacidad',
   'legal.privacyPolicyAccessibility': 'Abrir la política de privacidad de AppFitnessRD',
+  // ADR-P050: recordatorios locales. Neutros: sin calorías, peso ni datos médicos.
+  'reminders.meal.breakfastTitle': 'Hora del desayuno',
+  'reminders.meal.lunchTitle': 'Hora del almuerzo',
+  'reminders.meal.snackTitle': 'Hora de la merienda',
+  'reminders.meal.dinnerTitle': 'Hora de la cena',
+  'reminders.meal.body': 'Toca para registrar lo que comiste.',
+  'reminders.training.title': 'Hoy toca entrenar',
+  'reminders.training.body': 'Tu entrenamiento de hoy te espera.',
+  'reminders.channelName': 'Recordatorios',
+  'reminders.ateAction': 'Ya comí',
+  'reminders.settings.title': 'Recordatorios',
+  'reminders.settings.subtitle':
+    'Avisos en este teléfono a la hora de cada comida de tu plan y en tus días de entrenamiento.',
+  'reminders.settings.loading': 'Cargando recordatorios',
+  'reminders.settings.readOnlyTitle': 'Los recordatorios son parte de Pro',
+  'reminders.settings.readOnlyBody':
+    'Activa Pro para volver a recibir recordatorios. Tus ajustes se quedan guardados.',
+  'reminders.settings.deniedTitle': 'Las notificaciones están desactivadas',
+  'reminders.settings.deniedBody':
+    'Para recibir recordatorios, permite las notificaciones de AppFitnessRD en los ajustes del teléfono.',
+  'reminders.settings.openSettings': 'Abrir ajustes',
+  'reminders.settings.meals': 'Comidas',
+  'reminders.settings.mealsHint':
+    'Un aviso en cada comida que aún no hayas registrado. Te pediremos permiso para enviar notificaciones.',
+  'reminders.settings.training': 'Entrenamiento',
+  'reminders.settings.trainingHint':
+    'Un aviso en tus días de entrenamiento, si aún no registraste un entrenamiento.',
+  'reminders.settings.trainingTime': 'Hora del aviso',
+  'reminders.settings.quiet': 'Horas de silencio',
+  'reminders.settings.quietHint': 'Sin avisos durante estas horas.',
+  'reminders.settings.quietFrom': 'Desde',
+  'reminders.settings.quietTo': 'Hasta',
+  'reminders.settings.timeInvalid': 'Usa el formato HH:MM, por ejemplo 07:30.',
+  'reminders.settings.privacyNote':
+    'Los recordatorios se crean en este teléfono. No se envía nada a nuestros servidores.',
+  'reminders.settings.profileBody': 'Avisos de comidas y entrenamiento en este teléfono.',
+  'reminders.settings.open': 'Configurar recordatorios',
 } as const satisfies Record<TranslationKey, string>;

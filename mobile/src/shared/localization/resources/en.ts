@@ -2268,6 +2268,43 @@ export const en = {
     "This food wasn't saved. Activate your subscription and try again.",
   'legal.privacyPolicy': 'Privacy policy',
   'legal.privacyPolicyAccessibility': 'Open the AppFitnessRD privacy policy',
+  // ADR-P050: local reminders. Neutral: no calories, weights or medical data.
+  'reminders.meal.breakfastTitle': 'Breakfast time',
+  'reminders.meal.lunchTitle': 'Lunch time',
+  'reminders.meal.snackTitle': 'Snack time',
+  'reminders.meal.dinnerTitle': 'Dinner time',
+  'reminders.meal.body': 'Tap to log what you ate.',
+  'reminders.training.title': 'Training day today',
+  'reminders.training.body': "Today's workout is waiting for you.",
+  'reminders.channelName': 'Reminders',
+  'reminders.ateAction': 'I ate',
+  'reminders.settings.title': 'Reminders',
+  'reminders.settings.subtitle':
+    'Reminders on this phone at each meal of your plan and on your training days.',
+  'reminders.settings.loading': 'Loading reminders',
+  'reminders.settings.readOnlyTitle': 'Reminders are part of Pro',
+  'reminders.settings.readOnlyBody':
+    'Activate Pro to get reminders again. Your settings stay saved.',
+  'reminders.settings.deniedTitle': 'Notifications are off',
+  'reminders.settings.deniedBody':
+    'To get reminders, allow notifications for AppFitnessRD in your phone settings.',
+  'reminders.settings.openSettings': 'Open settings',
+  'reminders.settings.meals': 'Meals',
+  'reminders.settings.mealsHint':
+    "A reminder at each meal you haven't logged yet. We'll ask for permission to send notifications.",
+  'reminders.settings.training': 'Training',
+  'reminders.settings.trainingHint':
+    "A reminder on your training days, if you haven't logged a workout yet.",
+  'reminders.settings.trainingTime': 'Reminder time',
+  'reminders.settings.quiet': 'Quiet hours',
+  'reminders.settings.quietHint': 'No reminders during these hours.',
+  'reminders.settings.quietFrom': 'From',
+  'reminders.settings.quietTo': 'To',
+  'reminders.settings.timeInvalid': 'Use the HH:MM format, for example 07:30.',
+  'reminders.settings.privacyNote':
+    'Reminders are created on this phone. Nothing is sent to our servers.',
+  'reminders.settings.profileBody': 'Meal and training reminders on this phone.',
+  'reminders.settings.open': 'Set up reminders',
 } as const;
 
 export type TranslationKey = keyof typeof en;
