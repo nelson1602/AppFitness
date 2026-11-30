@@ -7,6 +7,7 @@ import {
   type AuthErrorReason,
   BiometricLinkSheet,
   getSession,
+  isBiometricLinked,
   signIn,
   signUp,
   unlockWithBiometrics,
@@ -99,6 +100,8 @@ export default function SignInScreen() {
   const [offerLinkThen, setOfferLinkThen] = useState<Href | null>(null);
   const [unlocking, setUnlocking] = useState(false);
   const [biometricReset, setBiometricReset] = useState(false);
+  /** Five failures or an OS lockout: the password for this launch, biometrics kept. */
+  const [biometricPaused, setBiometricPaused] = useState(false);
   /**
    * Which submission this screen currently owns (ADR-P030 C-1).
    *
@@ -156,8 +159,10 @@ export default function SignInScreen() {
           ? { pathname: landing, params: { sent: '1' } }
           : landing;
       // A password sign-in offers biometric linking first (ADR-P036 A1); the
-      // landing route follows once the person is done with the offer.
-      if (mode === 'sign-in' && biometricsAvailable && ownsScreen()) {
+      // landing route follows once the person is done with the offer. Not when
+      // the sign-in kept the existing link (Amendment C5).
+      const kept = mode === 'sign-in' && biometricsAvailable && (await isBiometricLinked());
+      if (mode === 'sign-in' && biometricsAvailable && !kept && ownsScreen()) {
         setOfferLinkThen(next);
         return;
       }
@@ -187,6 +192,7 @@ export default function SignInScreen() {
       const session = outcome === 'unlocked' ? getSession() : null;
       if (session) router.replace(landingRouteFor(session.user));
       else if (outcome === 'reset') setBiometricReset(true);
+      else if (outcome === 'password') setBiometricPaused(true);
     } finally {
       setUnlocking(false);
     }
@@ -260,6 +266,13 @@ export default function SignInScreen() {
             {t('auth.biometric.resetBody')}
           </Banner>
         ) : null}
+        {biometricPaused && locked && !biometricReset ? (
+          // Five failures or an OS lockout (ADR-P036 Amendment C): the password
+          // form, with biometrics still linked.
+          <Banner title={t('auth.biometric.resetTitle')} tone="info">
+            {t('auth.biometric.pausedBody')}
+          </Banner>
+        ) : null}
 
         <GlassCard style={web ? { padding: theme.spacing.lg } : undefined} testID="sign-in-form">
           <StageField
@@ -316,7 +329,7 @@ export default function SignInScreen() {
           >
             {mode === 'register' ? t('auth.register') : t('auth.signIn')}
           </AppButton>
-          {locked && biometricsAvailable && mode === 'sign-in' ? (
+          {locked && biometricsAvailable && !biometricPaused && mode === 'sign-in' ? (
             // ADR-P036 A2: one prompt opens the sealed session.
             <AppButton
               loading={unlocking}

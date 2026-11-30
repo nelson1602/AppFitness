@@ -635,6 +635,8 @@ export const es = {
   'auth.biometric.resetTitle': 'Inicia sesión con tu contraseña',
   'auth.biometric.resetBody':
     'Por seguridad, desactivamos el acceso con biometría. Puedes activarlo de nuevo al entrar.',
+  'auth.biometric.pausedBody':
+    'Demasiados intentos con la biometría. Escribe tu contraseña para entrar.',
   'auth.biometric.switch': 'Entrar con Face ID o Huella',
   'auth.biometric.securityTitle': 'Seguridad',
   'auth.biometric.switchOn': 'Activado',

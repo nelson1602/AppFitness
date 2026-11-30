@@ -1,4 +1,5 @@
 import type { Session } from '../domain/session.types';
+import type { SealedPresence } from './session-storage';
 
 /**
  * Web session storage — MEMORY ONLY (ADR-P018 Slice 2B1, .ai/05_SECURITY.md).
@@ -47,8 +48,8 @@ export function loadSealedSession(): Promise<Session | null> {
   return Promise.resolve(null);
 }
 
-export function hasSealedSession(): Promise<boolean> {
-  return Promise.resolve(false);
+export function probeSealedSession(): Promise<SealedPresence> {
+  return Promise.resolve('absent');
 }
 
 export function deleteSealedSession(): Promise<void> {

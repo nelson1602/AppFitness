@@ -8,6 +8,7 @@ import {
   createUnlockKey,
   deleteLink,
   deleteUnlockKey,
+  readLink,
   readLinkedUserId,
   readUnlockKey,
   writeLink,
@@ -15,8 +16,8 @@ import {
 import {
   clearSession,
   deletePlaintextSession,
-  hasSealedSession,
   loadSealedSession,
+  probeSealedSession,
   saveSealedSession,
   saveSession,
 } from './session-storage';
@@ -131,6 +132,23 @@ describe('biometric vault and sealed session (ADR-P036 Amendment A)', () => {
       await deleteLink();
       await expect(readLinkedUserId()).resolves.toBeNull();
     });
+
+    // BUG-058: a failed read must be told apart from "no link".
+    it('tells a stored link, no link, a malformed marker and a failed read apart', async () => {
+      await writeLink(user.id);
+      await expect(readLink()).resolves.toEqual({ status: 'linked', userId: user.id });
+
+      mockStore.set('auth.biometric.link.v1', 'not json');
+      await expect(readLink()).resolves.toEqual({ status: 'none' });
+
+      await deleteLink();
+      await expect(readLink()).resolves.toEqual({ status: 'none' });
+
+      jest.mocked(SecureStore.getItemAsync).mockRejectedValueOnce(new Error('io'));
+      await expect(readLink()).resolves.toEqual({ status: 'unreadable' });
+      jest.mocked(SecureStore.getItemAsync).mockRejectedValueOnce(new Error('io'));
+      await expect(readLinkedUserId()).resolves.toBeNull();
+    });
   });
 
   describe('sealed session', () => {
@@ -144,7 +162,7 @@ describe('biometric vault and sealed session (ADR-P036 Amendment A)', () => {
       const sealed = mockStore.get('auth.session.sealed.v1')!;
       expect(sealed).not.toContain('refresh');
       expect(sealed).not.toContain(user.email);
-      await expect(hasSealedSession()).resolves.toBe(true);
+      await expect(probeSealedSession()).resolves.toBe('present');
       await expect(loadSealedSession(key, user.id)).resolves.toEqual(session);
     });
 
@@ -182,7 +200,7 @@ describe('biometric vault and sealed session (ADR-P036 Amendment A)', () => {
     it('is erased by clearSession, like every other session copy', async () => {
       await saveSealedSession(session, key);
       await clearSession();
-      await expect(hasSealedSession()).resolves.toBe(false);
+      await expect(probeSealedSession()).resolves.toBe('absent');
     });
   });
 
@@ -274,9 +292,10 @@ describe('biometric vault failure paths (ADR-P036 A4)', () => {
     expect(logError).toHaveBeenCalledWith('auth.biometric.deleteLink', expect.any(Error));
   });
 
-  it('reports no sealed session when storage cannot be read', async () => {
+  // BUG-058: a failed read is not "no sealed session".
+  it('reports the sealed session as unreadable, not absent, when storage cannot be read', async () => {
     jest.mocked(SecureStore.getItemAsync).mockRejectedValueOnce(new Error('io'));
-    await expect(hasSealedSession()).resolves.toBe(false);
+    await expect(probeSealedSession()).resolves.toBe('unreadable');
   });
 
   it('opens nothing from a sealed value too short to hold a nonce', async () => {
@@ -297,18 +316,54 @@ describe('biometric vault failure paths (ADR-P036 A4)', () => {
     "Calling the 'getValueWithKeyAsync' function has failed\n→ Caused by: Authentication failed. Provided passphrase/PIN is incorrect or there is no user authentication method configured for this device.",
   );
 
-  it('treats an iOS keychain authentication failure as an invalidated key', async () => {
+  // BUG-058 / ADR-P036 Amendment C (owner, 2026-11-30): a lockout keeps
+  // biometrics; only a permanent loss of the key turns them off.
+  it('treats an iOS keychain authentication failure as a lockout, not a lost key', async () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
     mockStore.set('auth.biometric.key.v1', 'x');
     mockProtectedKeys.add('auth.biometric.key.v1');
     jest.mocked(SecureStore.getItemAsync).mockRejectedValueOnce(IOS_AUTH_FAILED);
+
+    await expect(readUnlockKey(PROMPT)).resolves.toEqual({ status: 'lockout' });
+  });
+
+  /** expo-secure-store 57.0.4 wraps native errors in this sentence. */
+  const native = (cause: string) =>
+    new Error(`Calling the 'getValueWithKeyAsync' function has failed\n→ Caused by: ${cause}`);
+
+  it('treats a temporary Android lockout as a lockout', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    jest
+      .mocked(SecureStore.getItemAsync)
+      .mockRejectedValueOnce(native('Lockout. Too many attempts. Try again later.'));
+
+    await expect(readUnlockKey(PROMPT)).resolves.toEqual({ status: 'lockout' });
+  });
+
+  it.each([
+    ['android', 'a permanent lockout', native('Lockout permanent. Too many attempts.')],
+    ['android', 'a permanently invalidated key', native('Key permanently invalidated')],
+    ['android', 'no biometrics at the prompt', native('No biometrics enrolled. Add one.')],
+    ['android', 'no biometrics before the prompt', native('No biometrics are currently enrolled')],
+    ['ios', 'a permanent lockout', native('Lockout permanent. Too many attempts.')],
+  ] as const)('turns biometrics off on %s for %s', async (os, _case, error) => {
+    jest.replaceProperty(Platform, 'OS', os);
+    jest.mocked(SecureStore.getItemAsync).mockRejectedValueOnce(error);
 
     await expect(readUnlockKey(PROMPT)).resolves.toEqual({ status: 'invalidated' });
   });
 
   it.each([
     ['an iOS cancel', 'ios', new Error('User canceled the operation.')],
-    ['the same text on Android', 'android', IOS_AUTH_FAILED],
+    ['the iOS text on Android', 'android', IOS_AUTH_FAILED],
+    ['the Android lockout text on iOS', 'ios', native('Lockout. Too many attempts.')],
+    ['an Android cancel', 'android', native('User canceled the authentication. Cancel')],
+    ['a prompt already open', 'android', native('Authentication is already in progress')],
+    [
+      'an app in the background',
+      'android',
+      native('Cannot display biometric prompt when the app is not in the foreground'),
+    ],
   ] as const)('keeps %s a plain failure', async (_case, os, error) => {
     jest.replaceProperty(Platform, 'OS', os);
     jest.mocked(SecureStore.getItemAsync).mockRejectedValueOnce(error);

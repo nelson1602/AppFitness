@@ -37,7 +37,7 @@ jest.mock('../infrastructure/auth-api', () => ({
 }));
 jest.mock('../infrastructure/session-storage', () => ({
   // ADR-P036: no sealed (biometric) session unless a test says otherwise.
-  hasSealedSession: jest.fn().mockResolvedValue(false),
+  probeSealedSession: jest.fn().mockResolvedValue('absent'),
   loadSealedSession: jest.fn().mockResolvedValue(null),
   saveSealedSession: jest.fn().mockResolvedValue(undefined),
   deleteSealedSession: jest.fn().mockResolvedValue(undefined),
@@ -50,6 +50,7 @@ jest.mock('../infrastructure/biometric-vault', () => ({
   createUnlockKey: jest.fn().mockResolvedValue(null),
   readUnlockKey: jest.fn().mockResolvedValue({ status: 'invalidated' }),
   deleteUnlockKey: jest.fn().mockResolvedValue(undefined),
+  readLink: jest.fn().mockResolvedValue({ status: 'none' }),
   readLinkedUserId: jest.fn().mockResolvedValue(null),
   writeLink: jest.fn().mockResolvedValue(undefined),
   deleteLink: jest.fn().mockResolvedValue(undefined),
