@@ -25,6 +25,7 @@ import { initializeWelcomeGate } from '@/features/shell/application/welcome-gate
 import { registerWorkoutSyncAppliers } from '@/features/workout';
 import { startLocalDayWatch } from '@/shared/application/local-day';
 import { initMonitoring } from '@/shared/infrastructure/monitoring/sentry';
+import { startReadOnlySinceTracking } from '@/shared/infrastructure/read-only-since';
 import { DocumentHead, useLocalization } from '@/shared/localization';
 import { holdSplashForBrandFonts, useBrandFonts, useTheme } from '@/shared/theme';
 
@@ -35,6 +36,8 @@ import { holdSplashForBrandFonts, useBrandFonts, useTheme } from '@/shared/theme
 initMonitoring();
 initializeSubscriptionPurchases();
 initializeSubscriptionAccessEnforcement();
+// ADR-P034 Amendment A: the read-only view clock's "first seen" fallback.
+startReadOnlySinceTracking();
 registerProfileSyncAppliers();
 registerNutritionSyncAppliers();
 registerWorkoutSyncAppliers();

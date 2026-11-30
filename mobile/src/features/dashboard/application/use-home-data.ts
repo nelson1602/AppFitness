@@ -22,6 +22,7 @@ import { planAsRoutine } from '@/features/weekly-plan/domain/plan-routine';
 import type { CoachChange } from '@/features/weekly-plan/domain/realtime-recalc';
 import { onLocalDayChange, useLocalDay } from '@/shared/application/local-day';
 import { useEntitlementAccess } from '@/shared/application/use-entitlement-access';
+import { useViewNow } from '@/shared/application/view-clock';
 import type { GoalType } from '@/shared/infrastructure/database/types';
 
 import { buildHomeSummary, type HomeSummary } from '../domain/home-summary';
@@ -107,7 +108,10 @@ function todayParts(now: Date) {
   return { today, weekStart: isoWeekStart(today), weekdayIndex: (now.getDay() + 6) % 7 };
 }
 
-export function useHomeData(now: Date = new Date()): HomeData {
+export function useHomeData(at?: Date): HomeData {
+  // ADR-P034 Amendment A: in read-only Inicio is the frozen instant's.
+  const viewNow = useViewNow();
+  const now = at ?? viewNow;
   const assessment = useDashboardStore((s) => s.data?.assessment ?? null);
   const profile = useProfileStore((s) => s.profile);
   const goal = useGoalStore((s) => s.goal);
@@ -134,8 +138,9 @@ export function useHomeData(now: Date = new Date()): HomeData {
           })
         : null;
     // ADR-P042: the saved week is what the person is measured against; the
-    // live routine is only a fallback until the week's plan exists.
-    return mayGenerate && planRevisions.length > 0
+    // live routine is only a fallback until the week's plan exists. Without
+    // access the saved week still shows, as it was (ADR-P034 Amendment A).
+    return planRevisions.length > 0
       ? planAsRoutine(planRevisions)
       : selection?.status === 'ready'
         ? selection.routine

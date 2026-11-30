@@ -6,6 +6,8 @@ import {
   requireSessionSnapshot,
   type SessionSnapshot,
 } from '@/features/authentication';
+import { hasPaidMutationAccess } from '@/shared/application/entitlement-access';
+import { getViewNow } from '@/shared/application/view-clock';
 import { isDatabaseUnsupportedOnWebError } from '@/shared/infrastructure/database/web-unsupported';
 import { logError } from '@/shared/infrastructure/logging';
 
@@ -84,7 +86,8 @@ let dismissedFor: string | null = null;
 export const useWeeklyPlanStore = create<WeeklyPlanState>((set, get) => ({
   ...INITIAL,
 
-  load: async (now = new Date()) => {
+  // ADR-P034 Amendment A: in read-only the week is the frozen instant's.
+  load: async (now = getViewNow()) => {
     let owner: SessionSnapshot | null = null;
     if (get().status === 'idle') set({ status: 'loading' });
     try {
@@ -125,6 +128,11 @@ export const useWeeklyPlanStore = create<WeeklyPlanState>((set, get) => ({
   checkForChanges: async (now = new Date()) => {
     const current = get().current;
     if (!current) return [];
+    // Without access there is no regeneration to offer (ADR-P034 Amendment A).
+    if (!hasPaidMutationAccess(current.userId)) {
+      set({ pendingChanges: [] });
+      return [];
+    }
     try {
       const changes = await pendingPlanChanges(current, now);
       const key = `${current.id}|${changes.join(',')}`;
@@ -140,6 +148,7 @@ export const useWeeklyPlanStore = create<WeeklyPlanState>((set, get) => ({
   confirmRegenerate: async (now = new Date()) => {
     const { current, pendingChanges } = get();
     if (!current || pendingChanges.length === 0) return false;
+    if (!hasPaidMutationAccess(current.userId)) return false;
     try {
       const next = await regenerateCurrentWeek(current, pendingChanges, now);
       if (!next) return false;

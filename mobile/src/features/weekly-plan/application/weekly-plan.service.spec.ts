@@ -11,6 +11,10 @@ import {
   listPlannedSlotsDone,
 } from '@/features/nutrition/infrastructure/food-log.repository';
 import {
+  configureEntitlementEnforcement,
+  setEntitlementAccess,
+} from '@/shared/application/entitlement-access';
+import {
   ensureCurrentWeekPlan,
   loadWeekLogs,
   loadWeekOffPlanSlots,
@@ -212,6 +216,45 @@ describe('ensureCurrentWeekPlan (ADR-P042 D2)', () => {
     jest.mocked(gatherPlanContext).mockResolvedValue({ status: 'gap' });
     expect(await ensureCurrentWeekPlan(NOW)).toEqual({ status: 'gap' });
     expect(insertPlanRevision).not.toHaveBeenCalled();
+  });
+
+  // ADR-P034 Amendment A (FEATURE-023 S-A): no plan is generated without access.
+  describe('without access', () => {
+    beforeEach(() => {
+      configureEntitlementEnforcement(true);
+      setEntitlementAccess('u1', false);
+    });
+    afterEach(() => configureEntitlementEnforcement(false));
+
+    it('shows the latest saved week, as it was, and builds nothing', async () => {
+      jest
+        .mocked(listPastPlanRevisions)
+        .mockResolvedValue([
+          saved({ id: 'w2r1', weekStart: '2026-10-19', revision: 1 }),
+          saved({ id: 'w2r2', weekStart: '2026-10-19', revision: 2 }),
+          saved({ id: 'w1', weekStart: '2026-10-12' }),
+        ]);
+
+      const result = await ensureCurrentWeekPlan(NOW);
+
+      expect(result).toMatchObject({ status: 'ready', current: { id: 'w2r2' } });
+      expect(result.status === 'ready' && result.revisions.map((r) => r.id)).toEqual([
+        'w2r1',
+        'w2r2',
+      ]);
+      expect(gatherPlanContext).not.toHaveBeenCalled();
+      expect(insertPlanRevision).not.toHaveBeenCalled();
+    });
+
+    it('reports a gap when nothing was ever saved', async () => {
+      expect(await ensureCurrentWeekPlan(NOW)).toEqual({ status: 'gap' });
+      expect(insertPlanRevision).not.toHaveBeenCalled();
+    });
+
+    it("still reads the frozen week's own plan when it exists", async () => {
+      jest.mocked(listWeekRevisions).mockResolvedValue([saved()]);
+      expect(await ensureCurrentWeekPlan(NOW)).toMatchObject({ current: { id: 'p1' } });
+    });
   });
 });
 

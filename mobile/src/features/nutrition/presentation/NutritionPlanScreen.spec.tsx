@@ -640,6 +640,28 @@ describe('NutritionPlanScreen — saved week (ADR-P042 D9)', () => {
     };
   });
 
+  // ADR-P034 Amendment A (FEATURE-023 S-A): locked, never hidden.
+  it('shows the saved week without access, with "Activate Pro" and no meal action', async () => {
+    configureEntitlementEnforcement(true);
+    setEntitlementAccess('user-1', false);
+    lastSelectArgs = [];
+    try {
+      await render(<NutritionPlanScreen />);
+
+      expect(screen.getByTestId('subscription-access-notice')).toBeOnTheScreen();
+      expect(screen.getByText('Activate Pro')).toBeOnTheScreen();
+      expect(screen.getByTestId('plan-saved-week')).toBeOnTheScreen();
+      const todayIndex = ((today.getDay() + 6) % 7) + 1;
+      expect(screen.queryByTestId(`plan-ate-${todayIndex}-BREAKFAST`)).toBeNull();
+      // Nothing is generated: the live plan is never asked for.
+      expect(lastSelectArgs).toEqual([]);
+    } finally {
+      await act(async () => {
+        configureEntitlementEnforcement(false);
+      });
+    }
+  });
+
   it('opens on today, labels the saved week and offers "I ate it" up to today', async () => {
     await render(<NutritionPlanScreen />);
     expect(screen.getByTestId('plan-saved-week')).toHaveTextContent(

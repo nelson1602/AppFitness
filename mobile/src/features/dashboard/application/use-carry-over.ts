@@ -23,6 +23,7 @@ import {
   plannedSessionsOf,
 } from '@/features/weekly-plan/domain/realtime-recalc';
 import { useLocalDay } from '@/shared/application/local-day';
+import { useIsReadOnly } from '@/shared/application/view-clock';
 
 import { useDashboardStore } from './dashboard.store';
 
@@ -60,21 +61,24 @@ export function useCarryOver(): CarryOverView | null {
   const userId = getSession()?.user.id ?? null;
   // ADR-P048 C9: the watch's exercise sessions; null without Health Connect.
   const watch = useWatchSessions(today, userId);
+  // ADR-P034 Amendment A: no carry-over is computed without access.
+  const readOnly = useIsReadOnly();
 
   useEffect(() => {
-    if (userId === null) return;
+    if (userId === null || readOnly) return;
     void useIntakeHistoryStore.getState().load(today);
     void useAddedCardioStore.getState().load();
-  }, [today, userId]);
+  }, [today, userId, readOnly]);
 
   // A food logged or edited on a past day changes that day's total.
   useEffect(() => {
-    if (userId !== null && logDate !== null && logDate < today) {
+    if (userId !== null && !readOnly && logDate !== null && logDate < today) {
       void useIntakeHistoryStore.getState().load(today);
     }
-  }, [items, logDate, today, userId]);
+  }, [items, logDate, today, userId, readOnly]);
 
   return useMemo(() => {
+    if (readOnly) return null;
     if (!assessment || key !== `${userId}|${today}`) return null;
     const { nutrition, metabolics, training, recommendations } = assessment.assessment;
     // The iCoach's safe minimum (`planNutrition`): never below BMR nor the clinical floor.
@@ -120,6 +124,7 @@ export function useCarryOver(): CarryOverView | null {
         ?.minutes ?? 0;
     return { carryOver, added, cardioMinutesToday };
   }, [
+    readOnly,
     assessment,
     days,
     extras,
