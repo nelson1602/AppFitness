@@ -122,7 +122,17 @@ describe('Entitlement enforcement (e2e, provider enabled)', () => {
     const user = await register('entitled');
     userId = user.id;
     accessToken = user.token;
+    // ADR-P034 Amendment A: a new account starts its 30-day app trial. Move it
+    // into the past so only the store mirror decides in the cases below.
+    await endTrial(userId);
   });
+
+  async function endTrial(id: string): Promise<void> {
+    await prisma.user.update({
+      where: { id },
+      data: { trialStartedAt: new Date(Date.now() - 31 * 86_400_000) },
+    });
+  }
 
   afterAll(async () => {
     if (userId) await prisma.user.deleteMany({ where: { id: userId } });
@@ -171,6 +181,35 @@ describe('Entitlement enforcement (e2e, provider enabled)', () => {
       .get('/subscriptions/status')
       .set('Authorization', `Bearer ${accessToken}`)
       .expect(200);
+  });
+
+  // ADR-P034 Amendment A (FEATURE-023 S-F): the server-recorded app trial.
+  it('lets a new account through during its app trial, and reports the trial', async () => {
+    const trialing = await register('trialing');
+    try {
+      await request(app.getHttpServer())
+        .post('/sync/push')
+        .set('Authorization', `Bearer ${trialing.token}`)
+        .send({ operations: [] })
+        .expect(400);
+      const status = await request(app.getHttpServer())
+        .get('/subscriptions/status')
+        .set('Authorization', `Bearer ${trialing.token}`)
+        .expect(200);
+      expect(status.body).toMatchObject({
+        state: 'UNKNOWN',
+        trial: { active: true },
+      });
+
+      await endTrial(trialing.id);
+      await request(app.getHttpServer())
+        .post('/sync/push')
+        .set('Authorization', `Bearer ${trialing.token}`)
+        .send({ operations: [] })
+        .expect(402);
+    } finally {
+      await prisma.user.deleteMany({ where: { id: trialing.id } });
+    }
   });
 
   it('keeps account deletion available without access', async () => {

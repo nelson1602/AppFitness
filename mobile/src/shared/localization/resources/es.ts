@@ -2388,6 +2388,17 @@ export const es = {
   'subscription.accessCheckingTitle': 'Comprobando tu acceso',
   'subscription.accessCheckingBody':
     'Tus datos guardados siguen disponibles mientras AppFitnessRD confirma tu suscripción.',
+  'subscription.trial.daysLeftMany': 'Te quedan {n} días de prueba',
+  'subscription.trial.daysLeftOne': 'Te queda 1 día de prueba',
+  'subscription.trial.bannerBody':
+    'Tienes todo Pro hasta el final de la prueba. Activa Pro para seguir registrando y recibiendo tu plan después.',
+  'subscription.trial.promptTitle': 'Tu prueba termina pronto',
+  'subscription.trial.promptBodyMany':
+    'Te quedan {n} días con todo Pro. Elige un plan para seguir después; tus datos se quedan contigo.',
+  'subscription.trial.promptBodyOne':
+    'Te queda 1 día con todo Pro. Elige un plan para seguir después; tus datos se quedan contigo.',
+  'subscription.trial.promptCta': 'Ver planes',
+  'subscription.trial.promptLater': 'Ahora no',
   'subscription.readOnlyTitle': 'AppFitnessRD está en modo de solo lectura',
   'subscription.readOnlyBody':
     'Tus datos guardados están seguros y disponibles. Renueva o restaura tu suscripción para guardar cambios, sincronizar ediciones, resolver conflictos o generar un plan nuevo de iCoach.',

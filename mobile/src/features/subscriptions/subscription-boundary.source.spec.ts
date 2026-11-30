@@ -108,6 +108,13 @@ describe('no hardcoded price or trial promise', () => {
       'subscription.startTrial',
       'subscription.startTrialAccessibility',
       'subscription.trialRenewalTerms',
+      // ADR-P034 Amendment A: the app trial's notices. They show only while the
+      // server confirms an active app trial (`useAppTrial`), never as a store
+      // trial promise, and name no price.
+      'subscription.trial.daysLeftMany',
+      'subscription.trial.daysLeftOne',
+      'subscription.trial.bannerBody',
+      'subscription.trial.promptTitle',
     ]);
     const mentioning = FAMILY.filter((key) =>
       /free|trial|gratis|prueba/i.test(`${english[key]} ${spanish[key]}`),

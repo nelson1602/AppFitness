@@ -2360,6 +2360,17 @@ export const en = {
   'subscription.accessCheckingTitle': 'Checking your access',
   'subscription.accessCheckingBody':
     'Your saved data stays available while AppFitnessRD confirms your subscription.',
+  'subscription.trial.daysLeftMany': '{n} days left in your trial',
+  'subscription.trial.daysLeftOne': '1 day left in your trial',
+  'subscription.trial.bannerBody':
+    'You have full Pro until your trial ends. Activate Pro to keep logging and getting your plan afterwards.',
+  'subscription.trial.promptTitle': 'Your trial ends soon',
+  'subscription.trial.promptBodyMany':
+    '{n} days of full Pro left. Pick a plan to keep going afterwards; your data stays yours.',
+  'subscription.trial.promptBodyOne':
+    '1 day of full Pro left. Pick a plan to keep going afterwards; your data stays yours.',
+  'subscription.trial.promptCta': 'See plans',
+  'subscription.trial.promptLater': 'Not now',
   'subscription.readOnlyTitle': 'AppFitnessRD is in read-only mode',
   'subscription.readOnlyBody':
     'Your saved data is safe and available. Renew or restore your subscription to save changes, sync edits, resolve conflicts, or generate a new iCoach plan.',
