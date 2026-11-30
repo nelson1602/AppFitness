@@ -51,9 +51,16 @@ export const ATE_ACTION_ID = 'ate';
 
 const MEAL_SLOTS: readonly string[] = ['BREAKFAST', 'LUNCH', 'SNACK', 'DINNER'];
 
+/**
+ * Android 13+ reports a permission never asked as `denied` with
+ * `canAskAgain: true`; only `canAskAgain: false` means the person said no (or
+ * turned it off in settings). Reading the first as denied showed "Las
+ * notificaciones están desactivadas" before anyone was asked (emulator,
+ * 2026-11-30).
+ */
 function toPermission(status: Notifications.NotificationPermissionsStatus): ReminderPermission {
   if (status.granted) return 'granted';
-  return status.canAskAgain === false || status.status === 'denied' ? 'denied' : 'undetermined';
+  return status.canAskAgain === false ? 'denied' : 'undetermined';
 }
 
 /** Reads our own data back; anything else (not a reminder) opens nothing. */

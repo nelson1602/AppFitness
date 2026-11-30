@@ -93,6 +93,8 @@ describe('expo reminder notifier', () => {
     [{ granted: true, status: 'granted', canAskAgain: true }, 'granted'],
     [{ granted: false, status: 'denied', canAskAgain: false }, 'denied'],
     [{ granted: false, status: 'undetermined', canAskAgain: true }, 'undetermined'],
+    // Android 13+, never asked: "denied" but askable — not a refusal.
+    [{ granted: false, status: 'denied', canAskAgain: true }, 'undetermined'],
   ])('maps the permission %o to %s', async (status, expected) => {
     mocked.getPermissionsAsync.mockResolvedValueOnce(status as never);
     await expect(expoReminderNotifier.permission()).resolves.toBe(expected);
