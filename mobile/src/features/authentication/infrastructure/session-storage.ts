@@ -195,13 +195,19 @@ export async function loadSealedSession(key: Uint8Array, userId: string): Promis
   }
 }
 
-/** Whether a sealed session is stored. Reading it never prompts. */
-export async function hasSealedSession(): Promise<boolean> {
+/**
+ * Whether a sealed session is stored. Reading it never prompts. `unreadable`
+ * means storage failed, which says nothing about whether one exists (BUG-058),
+ * so it must not be taken as `absent`.
+ */
+export type SealedPresence = 'present' | 'absent' | 'unreadable';
+
+export async function probeSealedSession(): Promise<SealedPresence> {
   try {
-    return (await SecureStore.getItemAsync(SEALED_KEY)) !== null;
+    return (await SecureStore.getItemAsync(SEALED_KEY)) !== null ? 'present' : 'absent';
   } catch (error) {
     logError('auth.loadSession.sealedPresence', error);
-    return false;
+    return 'unreadable';
   }
 }
 

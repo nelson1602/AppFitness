@@ -4,15 +4,16 @@ import {
   createUnlockKey,
   deleteLink,
   deleteUnlockKey,
+  readLink,
   readLinkedUserId,
   readUnlockKey,
   writeLink,
 } from './biometric-vault.web';
 import {
   deleteSealedSession,
-  hasSealedSession,
   loadSealedSession,
   loadSession,
+  probeSealedSession,
   saveSealedSession,
 } from './session-storage.web';
 
@@ -44,6 +45,7 @@ describe('biometric Web forms (ADR-P036, ADR-P018)', () => {
     await expect(createUnlockKey()).resolves.toBeNull();
     await expect(readUnlockKey()).resolves.toEqual({ status: 'invalidated' });
     await expect(readLinkedUserId()).resolves.toBeNull();
+    await expect(readLink()).resolves.toEqual({ status: 'none' });
     await expect(writeLink()).resolves.toBeUndefined();
     await expect(deleteLink()).resolves.toBeUndefined();
     await expect(deleteUnlockKey()).resolves.toBeUndefined();
@@ -52,7 +54,7 @@ describe('biometric Web forms (ADR-P036, ADR-P018)', () => {
   it('never holds a sealed session; a "sealed" save stays in memory like any other', async () => {
     await saveSealedSession(session);
     await expect(loadSession()).resolves.toEqual(session);
-    await expect(hasSealedSession()).resolves.toBe(false);
+    await expect(probeSealedSession()).resolves.toBe('absent');
     await expect(loadSealedSession()).resolves.toBeNull();
     await expect(deleteSealedSession()).resolves.toBeUndefined();
   });

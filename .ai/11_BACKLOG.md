@@ -3481,7 +3481,7 @@ Common Dominican foods have no bundled catalogue entry, so searching them in Spa
 
 ## [BUG-058] Biometric Sign-In Failure on Android (Cannot Reproduce)
 
-Status: Cannot reproduce — diagnosis kept for matching if it returns; hardening fix proposed (codex/bug058-biometric-hardening)
+Status: Cannot reproduce — diagnosis kept for matching if it returns; hardening implemented on codex/bug058-biometric-hardening (not yet pushed)
 Priority: P2
 Type: Bug
 Owner: Engineering
@@ -3515,12 +3515,14 @@ The owner reported a biometric sign-in failure on a physical Android phone (inst
 
 **If it returns:** note the row, and whether the app went 7+ days unopened, fingerprints or screen lock changed, or a password sign-in happened. Then capture `adb logcat -c`, reproduce, `adb logcat -d -s ExpoSecureStore:* BiometricPrompt:* BiometricService:* KeyStore:*`. "permanently invalidated" or "Removing entry" lines confirm #1; none points to #3 or #4.
 
-### Hardening (proposed, awaiting owner approval)
+### Hardening (ADR-P036 Amendment C, approved by the owner 2026-11-30)
 
-- [ ] `refreshUser` persists through `persistSession` (sealed while linked)
-- [ ] A failed SecureStore read at startup keeps biometrics instead of wiping them
-- [ ] Android key-invalidation and lockout errors are handled like iOS, not as a cancel
-- [ ] Regression tests for all three
+- [x] `refreshUser` persists through `persistSession` (sealed while linked)
+- [x] A failed SecureStore read at startup keeps biometrics instead of wiping them
+- [x] Five failures or an OS lockout (Android and iOS) show the password form and keep biometrics; only "Lockout permanent", "permanently invalidated" and "No biometrics enrolled" turn them off
+- [x] Regression tests: vault error classes, three-way reads, launch rows, pause and lockout, unlink on lockout, sealed `refreshUser`, sign-in screen notice
+- [ ] Open (owner decision): keep biometrics after a password sign-in on the locked screen. Re-sealing needs the key, which only a biometric releases; A5 stands until decided
+- [ ] Device check in the next tester build: a lockout shows the password form and the next launch still offers the fingerprint (before the password is used)
 
 ---
 

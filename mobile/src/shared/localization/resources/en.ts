@@ -634,6 +634,7 @@ export const en = {
   'auth.biometric.resetTitle': 'Sign in with your password',
   'auth.biometric.resetBody':
     'For your security, biometric sign-in was turned off. You can turn it on again after you sign in.',
+  'auth.biometric.pausedBody': 'Too many biometric attempts. Enter your password to sign in.',
   'auth.biometric.switch': 'Sign in with Face ID or fingerprint',
   'auth.biometric.securityTitle': 'Security',
   'auth.biometric.switchOn': 'On',

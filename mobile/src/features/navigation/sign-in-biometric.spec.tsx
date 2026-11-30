@@ -143,6 +143,26 @@ describe('SignInScreen biometric sign-in', () => {
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
+  // BUG-058 / ADR-P036 Amendment C: five failures or an OS lockout.
+  it('shows the password form, without the unlock button, when biometrics pause', async () => {
+    mockCapability = { available: true, kind: 'fingerprint' };
+    mockSessionStatus = 'locked';
+    mockUnlock.mockResolvedValue('password');
+    await render(<SignInScreen />);
+
+    await fireEvent.press(screen.getByTestId('button-biometric-unlock'));
+
+    expect(
+      await screen.findByText('Too many biometric attempts. Enter your password to sign in.'),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Sign in with your password')).toBeOnTheScreen();
+    // Not the reset notice: biometrics were not turned off.
+    expect(screen.queryByText(/biometric sign-in was turned off/)).toBeNull();
+    expect(screen.queryByTestId('button-biometric-unlock')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeOnTheScreen();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
   it('does nothing visible when the person cancels the prompt', async () => {
     mockCapability = { available: true, kind: 'fingerprint' };
     mockSessionStatus = 'locked';

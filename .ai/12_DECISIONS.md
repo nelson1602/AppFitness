@@ -14892,6 +14892,43 @@ Amends: A7 (where the switch lives). Every other decision stands.
 6. **An unlock lands where a password sign-in would**: Inicio, or "Verifica tu
    correo" for an unverified account (ADR-P041 D2).
 
+### Amendment C — Lockout keeps biometrics; a failed read is not a half state (BUG-058, 2026-11-30)
+
+Status: Accepted (owner, 2026-11-30)
+Amends: A2 (launch), A3 (re-sealing), A4 (fail safe to password). Every other decision stands.
+
+1. **Five failed attempts, or an OS lockout, pause biometrics for the launch.**
+   This applies on Android and iOS. The session stays `locked` and the sign-in
+   screen shows the password form with "Demasiados intentos con la biometría.
+   Escribe tu contraseña para entrar." Nothing is erased: the link, the key and
+   the sealed session stay, and no further prompt is shown in that launch.
+   Access is never blocked; the password always works.
+2. **Only a permanent loss of the key turns biometrics off** (A4): Android's
+   "Lockout permanent", a "permanently invalidated" key, "No biometrics
+   enrolled" (expo-secure-store 57.0.4 wording, pinned by tests), a key the OS
+   returns as gone, a sealed session that will not open, and a 401.
+   - iOS reports both a lockout and an enrolment change as `errSecAuthFailed`
+     and they cannot be told apart, so iOS treats it as a lockout. After an
+     enrolment change the password sign-in then replaces the link (A5).
+     TEST-006 still confirms the iOS status on a real iPhone.
+   - Turning biometrics off from Perfil still needs a biometric confirmation
+     (A7); a lockout counts as not confirmed.
+3. **A failed SecureStore read is not a half state** (A2). Launch reads the
+   link marker and the sealed session as present, absent or unreadable. A
+   definite half state still fails closed. An unreadable read never erases
+   anything: with the other half present the phone locks (the plaintext copy is
+   kept, since it may be the only one); with no evidence of a link the ordinary
+   restore runs. During an unlock, an unreadable link counts as one failed
+   attempt.
+4. **Every session write while linked is sealed** (A3): re-reading the user
+   (`refreshUser`) re-seals like a token rotation instead of writing plaintext.
+5. **Open — re-sealing after a password sign-in on the locked screen.** The
+   owner asked that a password sign-in after a lockout keep biometrics for the
+   next launch. The sealing key is released only by a successful biometric, so
+   the new session cannot be re-sealed without a prompt in this design. Until
+   the owner chooses an approach, A5 stands: that password sign-in replaces the
+   link and offers linking again.
+
 ---
 
 ## ADR-P037 — Redesign Dependencies: Fonts, Biometrics, Vector Graphics, Exercise Video

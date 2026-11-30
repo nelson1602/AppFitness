@@ -1,6 +1,6 @@
-import type { KeyRead } from './biometric-vault';
+import type { KeyRead, LinkRead } from './biometric-vault';
 
-export type { KeyRead } from './biometric-vault';
+export type { KeyRead, LinkRead } from './biometric-vault';
 
 /**
  * Web: no biometric vault (ADR-P036 Decision 1, ADR-P018 — Web sessions are
@@ -16,6 +16,10 @@ export function readUnlockKey(): Promise<KeyRead> {
 
 export function deleteUnlockKey(): Promise<void> {
   return Promise.resolve();
+}
+
+export function readLink(): Promise<LinkRead> {
+  return Promise.resolve({ status: 'none' });
 }
 
 export function readLinkedUserId(): Promise<string | null> {

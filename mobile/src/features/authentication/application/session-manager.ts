@@ -8,6 +8,7 @@ import {
   createUnlockKey,
   deleteLink,
   deleteUnlockKey,
+  readLink,
   readLinkedUserId,
   readUnlockKey,
   writeLink,
@@ -16,9 +17,9 @@ import {
   clearSession,
   deletePlaintextSession,
   deleteSealedSession,
-  hasSealedSession,
   loadSealedSession,
   loadSession,
+  probeSealedSession,
   saveSealedSession,
   saveSession,
 } from '../infrastructure/session-storage';
@@ -71,7 +72,11 @@ const listeners = new Set<Listener>();
  * fail-safe reset.
  */
 let unlockKey: Uint8Array | null = null;
-/** Consecutive failed or cancelled unlocks in this launch (ADR-P036 A4). */
+/**
+ * Consecutive failed or cancelled unlocks in this launch. At the limit, or
+ * after an OS lockout, the unlock pauses for the launch and the password form
+ * is the way in; biometrics stay linked (ADR-P036 Amendment C, BUG-058).
+ */
 let unlockFailures = 0;
 const MAX_UNLOCK_FAILURES = 5;
 
@@ -404,6 +409,13 @@ export function restoreSession(): Promise<Session | null> {
   return result;
 }
 
+function lockForUnlock(stillRestoring: () => boolean): Promise<null> {
+  return withSessionLock(() => {
+    if (stillRestoring()) setState('locked', null);
+    return Promise.resolve(null);
+  });
+}
+
 async function restoreOnce(): Promise<Session | null> {
   // Restore races a user who signs in before it finishes. The newer, explicit
   // authentication always wins: every write below is abandoned if the
@@ -421,17 +433,26 @@ async function restoreOnce(): Promise<Session | null> {
   // link marker plus sealed session — means "locked": the sign-in screen offers
   // biometrics and nothing is read until the OS releases the key. A half state
   // (one without the other) is unverifiable and fails closed.
-  const [linkedUserId, sealed] = await Promise.all([readLinkedUserId(), hasSealedSession()]);
-  if (linkedUserId && sealed) {
+  //
+  // BUG-058 (ADR-P036 Amendment C): a read that *failed* is not a half state.
+  // It says nothing about what is stored, so it never erases biometrics. With
+  // the other half present the phone locks; with no evidence of a link the
+  // ordinary restore runs and the next launch decides with clean reads.
+  const [link, sealed] = await Promise.all([readLink(), probeSealedSession()]);
+  const linked = link.status === 'linked';
+  const hasSealed = sealed === 'present';
+  const unreadable = link.status === 'unreadable' || sealed === 'unreadable';
+  if (linked && hasSealed) {
     // A crash between the sealed write and the plaintext delete can leave the
     // plaintext copy behind; it must not stay on disk while the app is locked.
     await deletePlaintextSession();
-    return withSessionLock(() => {
-      if (stillRestoring()) setState('locked', null);
-      return Promise.resolve(null);
-    });
+    return lockForUnlock(stillRestoring);
   }
-  if (linkedUserId || sealed) {
+  if (unreadable && (linked || hasSealed)) {
+    // The plaintext copy is kept: with one half unknown it may be the only one.
+    return lockForUnlock(stillRestoring);
+  }
+  if (!unreadable && (linked || hasSealed)) {
     try {
       await forgetBiometrics();
     } catch (error) {
@@ -717,8 +738,13 @@ export async function signOut(options: SignOutOptions = {}): Promise<void> {
 
 // ─── Biometric sign-in (ADR-P036, Amendment A) ──────────────────────────────
 
-/** `reset`: biometrics were removed and the password is now required. */
-export type BiometricUnlockOutcome = 'unlocked' | 'cancelled' | 'reset' | 'superseded';
+/**
+ * `reset`: biometrics were removed and the password is now required.
+ * `password`: biometrics are paused for this launch (five failures or an OS
+ * lockout); the session stays `locked` and linked, and the password form is
+ * the way in (ADR-P036 Amendment C, BUG-058).
+ */
+export type BiometricUnlockOutcome = 'unlocked' | 'cancelled' | 'password' | 'reset' | 'superseded';
 export type BiometricLinkOutcome = 'linked' | 'cancelled' | 'failed' | 'superseded';
 export type BiometricUnlinkOutcome = 'unlinked' | 'cancelled' | 'superseded';
 
@@ -737,6 +763,12 @@ function resetToPassword(stillCurrent: () => boolean): Promise<BiometricUnlockOu
   });
 }
 
+/** One more failed unlock; the fifth in a launch pauses biometrics (Amendment C). */
+function countFailedUnlock(): BiometricUnlockOutcome {
+  unlockFailures += 1;
+  return unlockFailures < MAX_UNLOCK_FAILURES ? 'cancelled' : 'password';
+}
+
 /**
  * Opens a `locked` session (ADR-P036 A2). The OS biometric prompt shows while
  * the key is read; the app never sees biometric data. Implicit like a restore,
@@ -744,23 +776,29 @@ function resetToPassword(stillCurrent: () => boolean): Promise<BiometricUnlockOu
  */
 export async function unlockWithBiometrics(prompt: string): Promise<BiometricUnlockOutcome> {
   if (currentStatus !== 'locked') return 'superseded';
+  // Paused for this launch: no further prompt, nothing erased.
+  if (unlockFailures >= MAX_UNLOCK_FAILURES) return 'password';
   const startedAt = generation;
   const intentAtStart = authIntent;
   const stillCurrent = () => generation === startedAt && authIntent === intentAtStart;
 
   const read = await readUnlockKey(prompt);
   if (!stillCurrent()) return 'superseded';
-  if (read.status === 'failed') {
-    unlockFailures += 1;
-    return unlockFailures < MAX_UNLOCK_FAILURES ? 'cancelled' : resetToPassword(stillCurrent);
+  if (read.status === 'failed') return countFailedUnlock();
+  if (read.status === 'lockout') {
+    unlockFailures = MAX_UNLOCK_FAILURES;
+    return 'password';
   }
   if (read.status === 'invalidated') return resetToPassword(stillCurrent);
 
   // The sealed session must belong to the linked account: it is opened with
   // the link's account id as associated data, and its user is checked again.
-  const linkedUserId = await readLinkedUserId();
+  const link = await readLink();
   if (!stillCurrent()) return 'superseded';
-  if (!linkedUserId) return resetToPassword(stillCurrent);
+  // A failed read says nothing about the link (BUG-058): one failed attempt.
+  if (link.status === 'unreadable') return countFailedUnlock();
+  if (link.status === 'none') return resetToPassword(stillCurrent);
+  const linkedUserId = link.userId;
   const sealed = await loadSealedSession(read.key, linkedUserId);
   if (!stillCurrent()) return 'superseded';
   if (!sealed || sealed.user.id !== linkedUserId) return resetToPassword(stillCurrent);
@@ -816,7 +854,8 @@ export async function unlinkBiometrics(prompt: string): Promise<BiometricUnlinkO
   if (!unlinking) return 'superseded';
 
   const read = await readUnlockKey(prompt);
-  if (read.status === 'failed') return 'cancelled';
+  // A lockout is not a confirmation (A7): the switch stays on until it is.
+  if (read.status === 'failed' || read.status === 'lockout') return 'cancelled';
 
   return withSessionLock(async () => {
     const session = currentSession;
@@ -975,7 +1014,8 @@ export async function refreshUser(): Promise<AuthUser | null> {
       user,
     };
     try {
-      await saveSession(next);
+      // Sealed while biometrics are linked, never plaintext (BUG-058).
+      await persistSession(next);
       await ensureLocalUser(user);
     } catch (error) {
       // Keep the fresher user in memory even if persistence failed; the next

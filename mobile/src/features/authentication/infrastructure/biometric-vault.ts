@@ -21,24 +21,52 @@ const KEY_BYTES = 32;
 
 export type KeyRead =
   | { status: 'released'; key: Uint8Array }
-  /** The OS invalidated the key (biometric enrolment changed) or it is gone. */
+  /**
+   * The key can never be released again: the OS invalidated it, biometrics
+   * were removed, a permanent lockout, or it is gone. Biometrics are turned off.
+   */
   | { status: 'invalidated' }
-  /** Cancelled, failed, locked out or otherwise not released this time. */
+  /**
+   * The OS locked biometrics out for now (BUG-058, ADR-P036 Amendment C). The
+   * person signs in with the password; the link and the key stay.
+   */
+  | { status: 'lockout' }
+  /** Cancelled, failed or otherwise not released this time. */
   | { status: 'failed' };
 
 /**
- * iOS reports most keychain failures only as text. `errSecAuthFailed` means
- * the item could not be authenticated at all — the enrolled biometrics changed
- * (the key uses `.biometryCurrentSet`) or biometrics are locked out. Either
- * way this key will not be released again, so it is treated as invalidated and
- * the person goes straight to password sign-in, instead of the error counting
- * as one of the five failed attempts. A cancel stays a failure.
+ * Only these errors turn biometrics off (ADR-P036 Amendment C, owner
+ * 2026-11-30). The texts are expo-secure-store 57.0.4's: Android's
+ * `AuthenticationPrompt.convertErrorCode` ("Lockout permanent. …", "No
+ * biometrics enrolled. …"), `assertBiometricsSupport` ("No biometrics are
+ * currently enrolled") and a keystore `KeyPermanentlyInvalidatedException`
+ * that reaches JS wrapped instead of being returned as `null`.
+ */
+const KEY_GONE = [
+  /\bLockout permanent\b/,
+  /permanently invalidated/i,
+  /No biometrics (enrolled|are currently enrolled)/,
+];
+
+/** Android's temporary lockout ("Lockout. Too many attempts…"). */
+const ANDROID_LOCKOUT = /\bLockout\b/;
+
+/**
+ * iOS reports keychain failures only as text. `errSecAuthFailed` means the
+ * item could not be authenticated: biometrics are locked out, or the enrolled
+ * biometrics changed (the key uses `.biometryCurrentSet`). The two cannot be
+ * told apart, so it is a lockout: the password form, the link kept. After an
+ * enrolment change the password sign-in then replaces the link (A5).
  * TEST-006: confirm on a real iPhone which status an enrolment change returns.
  */
 const IOS_AUTH_FAILED = 'Authentication failed. Provided passphrase/PIN is incorrect';
 
-function isKeyUnusable(error: unknown): boolean {
-  return Platform.OS === 'ios' && error instanceof Error && error.message.includes(IOS_AUTH_FAILED);
+function classifyReadError(error: unknown): KeyRead {
+  const message = error instanceof Error ? error.message : '';
+  if (KEY_GONE.some((pattern) => pattern.test(message))) return { status: 'invalidated' };
+  if (Platform.OS === 'android' && ANDROID_LOCKOUT.test(message)) return { status: 'lockout' };
+  if (Platform.OS === 'ios' && message.includes(IOS_AUTH_FAILED)) return { status: 'lockout' };
+  return { status: 'failed' };
 }
 
 function protectedOptions(prompt: string): SecureStore.SecureStoreOptions {
@@ -77,7 +105,7 @@ export async function readUnlockKey(prompt: string): Promise<KeyRead> {
     stored = await SecureStore.getItemAsync(UNLOCK_KEY, protectedOptions(prompt));
   } catch (error) {
     logError('auth.biometric.readKey', error);
-    return isKeyUnusable(error) ? { status: 'invalidated' } : { status: 'failed' };
+    return classifyReadError(error);
   }
   if (stored === null) return { status: 'invalidated' };
   try {
@@ -96,20 +124,40 @@ export async function deleteUnlockKey(): Promise<void> {
   }
 }
 
-/** The linked account id, or `null`. Reading it never prompts. */
-export async function readLinkedUserId(): Promise<string | null> {
+/**
+ * The link marker, read without prompting (BUG-058). `unreadable` means
+ * storage failed, which says nothing about whether a link exists, so callers
+ * must not treat it as `none` and erase biometrics. A stored value that is not
+ * a valid marker is `none`: it is data, not a read failure.
+ */
+export type LinkRead =
+  { status: 'linked'; userId: string } | { status: 'none' } | { status: 'unreadable' };
+
+export async function readLink(): Promise<LinkRead> {
+  let raw: string | null;
   try {
-    const raw = await SecureStore.getItemAsync(LINK_KEY);
-    if (raw === null) return null;
+    raw = await SecureStore.getItemAsync(LINK_KEY);
+  } catch (error) {
+    logError('auth.biometric.readLink', error);
+    return { status: 'unreadable' };
+  }
+  if (raw === null) return { status: 'none' };
+  try {
     const parsed: unknown = JSON.parse(raw);
     const userId = (parsed as { v?: unknown; userId?: unknown } | null)?.userId;
     return (parsed as { v?: unknown }).v === 1 && typeof userId === 'string' && userId.length > 0
-      ? userId
-      : null;
+      ? { status: 'linked', userId }
+      : { status: 'none' };
   } catch (error) {
-    logError('auth.biometric.readLink', error);
-    return null;
+    logError('auth.biometric.parseLink', error);
+    return { status: 'none' };
   }
+}
+
+/** The linked account id, or `null` (also when storage fails). Never prompts. */
+export async function readLinkedUserId(): Promise<string | null> {
+  const link = await readLink();
+  return link.status === 'linked' ? link.userId : null;
 }
 
 export async function writeLink(userId: string): Promise<void> {
