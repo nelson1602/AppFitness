@@ -31,6 +31,11 @@ if (IS_LOCAL_VARIANT && process.env.EXPO_PUBLIC_APP_VARIANT !== VARIANT) {
   );
 }
 
+// ADR-P034 Amendment A item 10: an EAS release build (any profile but
+// `development` and `e2e`) without a valid public RevenueCat key fails here,
+// so a build can never ship without the paywall by accident.
+require('./scripts/check-release-revenuecat-key').assertReleaseRevenueCatKey(process.env);
+
 module.exports = ({ config }) => ({
   ...config,
   plugins: [

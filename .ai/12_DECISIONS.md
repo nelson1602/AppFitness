@@ -14798,7 +14798,11 @@ screen still shows its data.
 10. **Release builds need the RevenueCat key.** A release (non-development)
     build without a valid public platform key fails at build time, so a build
     can never ship unregulated by accident. Development and e2e builds are
-    exempt.
+    exempt. Implemented in S-G as `mobile/scripts/check-release-revenuecat-key.js`,
+    run by `app.config.js` whenever EAS sets `EAS_BUILD_PROFILE`: every profile
+    other than `development` and `e2e` needs the platform key (`goog_` /
+    `appl_`, the build platform's own when `EAS_BUILD_PLATFORM` is known) and
+    no Test Store key; errors name variables, never values.
 11. **Owner and staff accounts have permanent access** (owner decision
     2026-11-30). `PRO_ALLOWLIST_EMAILS` (comma-separated, case-insensitive,
     same normalization as sign-in) lists them in each hosted environment's
