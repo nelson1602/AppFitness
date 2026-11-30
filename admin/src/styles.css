@@ -1214,3 +1214,138 @@ h3,
 .dashboard-hero {
   background: transparent;
 }
+
+.login-page {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 4vw, 3rem);
+  color-scheme: dark;
+  --color-text: #e6edf7;
+  --color-text-muted: #b5c6dc;
+  --color-surface: #0e1726;
+  --color-surface-muted: #101e34;
+  --color-border: #334a6b;
+  --color-border-strong: #536b8e;
+  --color-primary: #9bebff;
+  --color-primary-hover: #b1efff;
+  --color-on-primary: #06172d;
+  --color-focus: #9bebff;
+  color: var(--color-text);
+  background: #060a14
+    linear-gradient(
+      180deg,
+      #1279e0 0,
+      #0a3fa8 14rem,
+      #0b1d3f 32rem,
+      #060a14 58rem
+    )
+    no-repeat;
+}
+
+.login-layout {
+  width: min(100%, 68rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: clamp(2rem, 6vw, 6rem);
+  align-items: center;
+}
+
+.login-brand {
+  text-align: center;
+}
+
+.login-brand img,
+.login-brand svg {
+  display: block;
+  height: auto;
+  margin-inline: auto;
+}
+
+.login-brand img {
+  width: min(100%, 21.5rem);
+  filter: drop-shadow(0 10px 26px #06193080);
+}
+
+.login-brand svg {
+  width: min(80%, 19rem);
+  margin-block: 0.4rem 1.15rem;
+}
+
+.login-brand strong {
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 4vw, 3.2rem);
+  letter-spacing: -0.045em;
+}
+
+.login-brand p {
+  color: #d3e9ff;
+  margin: 0.25rem 0 0;
+}
+
+.login-card {
+  max-width: none;
+  padding: clamp(1.35rem, 4vw, 2.7rem);
+  border-radius: 1.5rem;
+  box-shadow: 0 20px 48px #02081780;
+}
+
+.login-card h1 {
+  font-size: clamp(1.65rem, 4vw, 2.25rem);
+  letter-spacing: -0.045em;
+}
+
+.login-card input {
+  background: var(--color-surface-muted);
+}
+
+.login-card .button--primary:not(:disabled) {
+  background: linear-gradient(110deg, #9bebff, #67bcff);
+}
+
+.login-card .button--primary:not(:disabled):hover {
+  background: var(--color-primary-hover);
+}
+
+.login-password {
+  position: relative;
+}
+
+.login-password input {
+  padding-inline-end: 5.25rem;
+}
+
+.login-password__toggle {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0.35rem;
+  border: 0;
+  padding-inline: 0.55rem;
+  background: transparent;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+@media (max-width: 700px) {
+  .login-layout {
+    grid-template-columns: 1fr;
+    max-width: 27rem;
+    gap: 1.35rem;
+  }
+
+  .login-brand img,
+  .login-brand svg {
+    width: 9rem;
+  }
+
+  .login-brand svg {
+    margin-bottom: 0.35rem;
+  }
+
+  .login-card {
+    border-radius: 1.15rem;
+  }
+}
