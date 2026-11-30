@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { errorMessage } from '../api/client';
 import { metricsApi } from '../api/endpoints';
 import type { DashboardMetrics } from '../api/types';
+import mascot from '../assets/muneco-solo.webp';
 import { ErrorText, Loading } from '../components/Banner';
 import { formatDay, formatNumber, formatPercent } from '../format';
 import { useResource } from '../hooks/useResource';
@@ -14,7 +15,7 @@ export function DashboardScreen() {
 
   return (
     <section aria-labelledby="dashboard-title">
-      <h1 id="dashboard-title">{es.dashboard.title}</h1>
+      <DashboardHero />
       {error ? <ErrorText>{errorMessage(error)}</ErrorText> : null}
       {loading && !data ? <Loading /> : null}
       {data ? (
@@ -41,6 +42,56 @@ export function DashboardScreen() {
         </>
       ) : null}
     </section>
+  );
+}
+
+const PULSE_PATH =
+  'M0 28H96L106 28L116 10L128 50L140 4L152 42L162 28H232L242 28L250 16L260 40L268 28H342';
+
+function DashboardHero() {
+  const gradientId = useId();
+
+  return (
+    <div className="dashboard-hero">
+      <h1 id="dashboard-title">{es.dashboard.title}</h1>
+      <img className="dashboard-hero__mascot" src={mascot} alt="" />
+      <svg
+        aria-hidden="true"
+        className="dashboard-hero__pulse"
+        viewBox="0 0 342 56"
+        preserveAspectRatio="none"
+        fill="none"
+      >
+        <defs>
+          <linearGradient
+            id={gradientId}
+            x1="0"
+            y1="0"
+            x2="342"
+            y2="0"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0" stopColor="#fff" />
+            <stop offset=".55" stopColor="#9bebff" />
+            <stop offset="1" stopColor="#ff5a36" />
+          </linearGradient>
+        </defs>
+        <path
+          d={PULSE_PATH}
+          stroke="rgba(255,255,255,.28)"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
+        <path
+          className="dashboard-hero__pulse-motion"
+          d={PULSE_PATH}
+          stroke={`url(#${gradientId})`}
+          strokeWidth="3.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </div>
   );
 }
 
