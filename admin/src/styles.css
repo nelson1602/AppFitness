@@ -1188,7 +1188,17 @@ h3,
   aspect-ratio: 342 / 56;
 }
 
-.shell {
+.shell:has(.dashboard) {
+  color-scheme: dark;
+  --color-surface: #0e1726;
+  --color-surface-muted: #17294c;
+  --color-text: #e6edf7;
+  --color-text-muted: #a8b7ca;
+  --color-border: #1e2c44;
+  --color-primary: #9bebff;
+  --color-focus: #9bebff;
+  --color-success: #83efbe;
+  --color-chart-bar: #38b6f5;
   background: #060a14
     linear-gradient(
       180deg,
@@ -1198,7 +1208,7 @@ h3,
       #060a14 58rem
     )
     no-repeat;
-  color: #fff;
+  color: var(--color-text);
 }
 
 .dashboard-hero {
