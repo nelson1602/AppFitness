@@ -35,9 +35,11 @@ export const es = {
   },
   login: {
     title: 'Iniciar sesión',
-    intro: 'Acceso exclusivo para el personal de AppFitness.',
+    intro: 'Acceso para el personal de AppFitnessRD.',
     email: 'Correo electrónico',
     password: 'Contraseña',
+    showPassword: 'Mostrar',
+    hidePassword: 'Ocultar',
     submit: 'Continuar',
     submitting: 'Comprobando…',
     invalidCredentials: 'Correo o contraseña incorrectos.',
