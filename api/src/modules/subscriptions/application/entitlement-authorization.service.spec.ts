@@ -54,7 +54,10 @@ describe('EntitlementAuthorizationService', () => {
     });
 
     it.each([
-      ['ended exactly 30 days later', { trialStartedAt: new Date('2026-11-15T12:00:00.000Z') }],
+      [
+        'ended exactly 30 days later',
+        { trialStartedAt: new Date('2026-11-15T12:00:00.000Z') },
+      ],
       ['long over', PAST_TRIAL],
       ['of a missing account', null],
     ])('refuses with 402 once the trial is %s', async (_label, account) => {

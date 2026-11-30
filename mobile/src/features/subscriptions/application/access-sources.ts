@@ -50,7 +50,10 @@ export function trialActive(endsAt: string | null | undefined, nowMs: number): b
 }
 
 /** Whole days of trial left (1 on the last day), or `null` without an active trial. */
-export function trialDaysLeft(endsAt: string | null | undefined, nowMs: number): number | null {
+export function trialDaysLeft(
+  endsAt: string | null | undefined,
+  nowMs: number = Date.now(),
+): number | null {
   if (!trialActive(endsAt, nowMs)) return null;
   return Math.ceil((Date.parse(endsAt as string) - nowMs) / DAY_MS);
 }

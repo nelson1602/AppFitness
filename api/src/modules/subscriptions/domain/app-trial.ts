@@ -11,7 +11,10 @@ export function appTrialEndsAt(startedAt: Date): Date {
   return new Date(startedAt.getTime() + APP_TRIAL_DAYS * DAY_MS);
 }
 
-export function appTrialActive(startedAt: Date | null, nowMs: number = Date.now()): boolean {
+export function appTrialActive(
+  startedAt: Date | null,
+  nowMs: number = Date.now(),
+): boolean {
   return startedAt !== null && nowMs < appTrialEndsAt(startedAt).getTime();
 }
 
@@ -21,7 +24,10 @@ export interface AppTrialView {
   active: boolean;
 }
 
-export function appTrialView(startedAt: Date, nowMs: number = Date.now()): AppTrialView {
+export function appTrialView(
+  startedAt: Date,
+  nowMs: number = Date.now(),
+): AppTrialView {
   return {
     startedAt: startedAt.toISOString(),
     endsAt: appTrialEndsAt(startedAt).toISOString(),

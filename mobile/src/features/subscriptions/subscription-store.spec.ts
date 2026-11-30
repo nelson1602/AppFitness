@@ -282,11 +282,13 @@ describe('subscription store session lifecycle (BUG-031)', () => {
   describe('app trial', () => {
     const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
     const serverTrial = (endsAt: string | null) =>
-      jest.fn().mockImplementation(async (url: string) =>
-        url.endsWith('/subscriptions/status')
-          ? { ok: true, status: 200, json: async () => ({ trial: endsAt ? { endsAt } : null }) }
-          : { ok: true, status: 200 },
-      ) as unknown as typeof fetch;
+      jest
+        .fn()
+        .mockImplementation(async (url: string) =>
+          url.endsWith('/subscriptions/status')
+            ? { ok: true, status: 200, json: async () => ({ trial: endsAt ? { endsAt } : null }) }
+            : { ok: true, status: 200 },
+        ) as unknown as typeof fetch;
 
     it('makes an account without a store subscription writable during its server trial', async () => {
       globalThis.fetch = serverTrial(inDays(12));
@@ -306,7 +308,10 @@ describe('subscription store session lifecycle (BUG-031)', () => {
       harness.signIn(ACCOUNT_B);
       await settle();
 
-      expect(harness.access.getEntitlementAccess()).toEqual({ mode: 'read-only', userId: ACCOUNT_B });
+      expect(harness.access.getEntitlementAccess()).toEqual({
+        mode: 'read-only',
+        userId: ACCOUNT_B,
+      });
       expect(harness.access.getAccessEndedAt()).toBe(ended);
     });
 
