@@ -188,6 +188,8 @@ export function useHomeData(at?: Date): HomeData {
             : null,
       lastWeightDate: bodyWeights[0]?.date ?? null,
       evaluationDate,
+      // ADR-P034 Amendment A item 6: read-only shows the one "Activa Pro" item.
+      readOnly: mode === 'read-only',
     });
 
     const result = assessment?.assessment ?? null;
@@ -235,6 +237,7 @@ export function useHomeData(at?: Date): HomeData {
     evaluationDate,
     foodLogReady,
     goal,
+    mode,
     planRevisions,
     profile,
     realtime,

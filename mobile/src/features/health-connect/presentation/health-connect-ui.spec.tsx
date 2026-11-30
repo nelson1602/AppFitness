@@ -55,8 +55,62 @@ beforeEach(() => {
     granted: ['ActiveCaloriesBurned', 'ExerciseSession', 'Hydration', 'Steps'],
     totals: { steps: 6450, activeKcal: 312.4, hydrationMl: 1250 },
     waterGoalMl: null,
+    frozen: false,
+    syncedAt: null,
     connect: mockConnect,
     setWaterGoal: mockSetWaterGoal,
+  });
+});
+
+// ADR-P034 Amendment A item 5 (FEATURE-023 S-B): read-only shows the snapshot.
+describe('Inicio watch card in read-only', () => {
+  const SYNCED = '2026-11-15T20:30:00.000Z';
+
+  it('shows the last snapshot with "Última sincronización" and its date', async () => {
+    useHealthConnectStore.setState({ frozen: true, syncedAt: SYNCED });
+    await render(<WatchCard fallback={fallback} />);
+    expect(screen.getByTestId('home-watch-activity-line')).toHaveTextContent(/6450 pasos/);
+    expect(screen.getByTestId('home-watch-last-sync')).toHaveTextContent(
+      /^Última sincronización: .*15.*noviembre/,
+    );
+  });
+
+  it('English: "Last synced"', async () => {
+    mockLanguage = 'en';
+    useHealthConnectStore.setState({ frozen: true, syncedAt: SYNCED });
+    await render(<WatchCard fallback={fallback} />);
+    expect(screen.getByTestId('home-watch-last-sync')).toHaveTextContent(
+      /^Last synced: .*November.*15/,
+    );
+  });
+
+  it('without a snapshot: says Pro brings it back, with no connect button', async () => {
+    mockStatus = 'not-connected';
+    useHealthConnectStore.setState({ frozen: true, syncedAt: null, totals: null, granted: [] });
+    await render(<WatchCard fallback={fallback} />);
+    expect(
+      screen.getByText('Activa Pro para volver a ver aquí los datos de tu reloj.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByTestId('home-watch-connect')).toBeNull();
+    expect(screen.queryByTestId('home-watch-last-sync')).toBeNull();
+  });
+
+  it('a snapshot with nothing logged keeps its date and the Pro line', async () => {
+    useHealthConnectStore.setState({
+      frozen: true,
+      syncedAt: SYNCED,
+      totals: { steps: 0, activeKcal: 0, hydrationMl: 0 },
+    });
+    await render(<WatchCard fallback={fallback} />);
+    expect(screen.getByTestId('home-watch-empty')).toHaveTextContent(
+      'Activa Pro para volver a ver aquí los datos de tu reloj.',
+    );
+    expect(screen.getByTestId('home-watch-last-sync')).toBeOnTheScreen();
+  });
+
+  it('with access: no last-sync line', async () => {
+    await render(<WatchCard fallback={fallback} />);
+    expect(screen.queryByTestId('home-watch-last-sync')).toBeNull();
   });
 });
 

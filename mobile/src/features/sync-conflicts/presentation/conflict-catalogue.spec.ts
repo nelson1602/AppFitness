@@ -247,9 +247,11 @@ describe('catalogue parity', () => {
   // plato" and the meal's "Cambiar plato" (+12, 2138).
   // FEATURE-023 S-F: the app trial's banner and prompt (+8, 2146).
   // ADR-P034 Amendment A item 11: the owner-access card (+2, 2148).
-  it('reaches 2148 keys in each language — 1781 shipped plus a 367-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2148);
-    expect(Object.keys(es)).toHaveLength(2148);
+  // FEATURE-023 S-B: the "Activa Pro" notification and the watch card's
+  // last-sync line and read-only body (+4, 2152).
+  it('reaches 2152 keys in each language — 1781 shipped plus a 371-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2152);
+    expect(Object.keys(es)).toHaveLength(2152);
     expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(166);
   });
 

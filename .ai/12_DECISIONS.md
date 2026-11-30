@@ -14773,9 +14773,17 @@ screen still shows its data.
    is kept. The last totals read while access was active are kept on the
    device per account and shown with their date as "Última sincronización".
    Nothing about Health Connect is sent or synced (ADR-P048 stands).
+   Implemented in S-B: the store makes no Health Connect call at all in
+   read-only (not even availability or the granted-permission check); each
+   live read saves `health-last-sync:<userId>` in `app_metadata` (day, instant,
+   the three totals, granted types; never sessions). Without a snapshot the
+   watch card says Pro brings the data back and offers no "Conectar".
 6. **Reminders become one call to action.** In read-only the in-app
    notification list holds a single "Activa Pro para seguir registrando" item.
    No logging, weigh-in or evaluation reminder is built (new rule version).
+   Implemented in S-B as `notifications@1.2.0`: the item opens
+   `/subscription`, is undated, and its id (`activate-pro`) has no period, so
+   once read it stays read.
 7. **Always available** (extends Decision 6): viewing saved data, subscribe,
    restore purchases, manage subscription, sign out, delete account, legal and
    privacy, and a data export in Perfil (an on-device summary through the

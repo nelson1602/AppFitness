@@ -74,6 +74,9 @@ export const es = {
   'notifications.todayRest.body': 'Recupérate bien. Si quieres, muévete suave.',
   'notifications.weighIn.title': 'Registra tu peso',
   'notifications.weighIn.body': 'Pésate en ayunas para ver tu progreso de la semana.',
+  'notifications.activatePro.title': 'Activa Pro para seguir registrando',
+  'notifications.activatePro.body':
+    'Tus datos siguen guardados. Con Pro vuelves a registrar y tu plan se actualiza.',
   'notifications.evaluationReview.title': 'Revisa tu evaluación',
   'notifications.evaluationReview.body':
     'Mantén al día tu evaluación y tus limitaciones para que el iCoach siga acertando.',
@@ -167,6 +170,8 @@ export const es = {
   'watch.chip': 'Health Connect',
   'watch.subtitle': 'Reloj y teléfono vía Health Connect',
   'watch.empty': 'Conecta tu reloj a Health Connect para ver aquí tu actividad.',
+  'watch.lastSync': 'Última sincronización: {date}',
+  'watch.readOnlyBody': 'Activa Pro para volver a ver aquí los datos de tu reloj.',
   'watch.connectBody':
     'Conecta Health Connect para ver el agua y la actividad que registra tu reloj. Solo los leemos en tu teléfono.',
   'watch.connectAction': 'Conectar Health Connect',

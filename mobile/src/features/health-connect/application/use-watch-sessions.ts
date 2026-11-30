@@ -1,5 +1,7 @@
 import { useEffect, useMemo } from 'react';
 
+import { useEntitlementAccess } from '@/shared/application/use-entitlement-access';
+
 import type { AppWorkoutWindow, WatchSession } from '../domain/watch-activity';
 import { useHealthConnectStore } from './health-connect.store';
 
@@ -22,10 +24,12 @@ export function useWatchSessions(today: string, userId: string | null): WatchSes
   const owner = useHealthConnectStore((s) => s.userId);
   const sessions = useHealthConnectStore((s) => s.sessions);
   const appWorkouts = useHealthConnectStore((s) => s.appWorkouts);
+  // ADR-P034 Amendment A item 5: a change of access re-reads (or freezes).
+  const access = useEntitlementAccess().mode;
 
   useEffect(() => {
     if (userId !== null) void useHealthConnectStore.getState().refresh(today);
-  }, [today, userId]);
+  }, [access, today, userId]);
 
   return useMemo(
     () =>

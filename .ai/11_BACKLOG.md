@@ -3482,7 +3482,7 @@ After the trial there is no free tier. Without `appfitness_pro`, nothing writes 
 ### Slices (each with tests, after approval)
 
 - [x] S-A Frozen read-only clock (provider expiry, else first seen read-only per account); the saved week shows on Nutrición, Plan alimentario, Entrenamientos, Plan completo and Inicio; no new revision or regeneration; rebalance, carry-over, activity bonus, moves and Coach changes not recalculated; "Activar Pro" on every product screen; today's weight and the evaluation locked; mobile route scope test (codex/paywall-s-a)
-- [ ] S-B Health Connect gate plus a last-synced snapshot; notifications rule version with the single "Activa Pro" item
+- [x] S-B Health Connect gate plus a last-synced snapshot; notifications rule version with the single "Activa Pro" item (no Health Connect call in read-only, per-account snapshot with "Última sincronización", `notifications@1.2.0`; codex/paywall-s-b, stacked on the owner-access branch, not on the held S-G)
 - [ ] S-C Paywall with monthly + annual (annual highlighted, saving from store prices, trial only when eligible)
 - [ ] S-D Data export in Perfil (share sheet, no new dependency)
 - [ ] S-E Maestro `subscription-expired-readonly.yml` on the emulator; API scope test widened

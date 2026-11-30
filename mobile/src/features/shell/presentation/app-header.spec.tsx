@@ -205,6 +205,24 @@ describe('NotificationList (ADR-P039 D4)', () => {
     expect(screen.getByText('No tienes notificaciones.')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Cerrar' })).toBeOnTheScreen();
   });
+
+  // ADR-P034 Amendment A item 6 (FEATURE-023 S-B): read-only's single item.
+  it('read-only: one undated "Activa Pro" item that opens the subscription screen', async () => {
+    mockLanguage = 'es';
+    mockNotifications = [
+      { id: 'activate-pro', kind: 'activate-pro', target: 'subscription', ageDays: null },
+    ];
+    await open();
+
+    const item = screen.getByTestId('notification-activate-pro');
+    expect(item.props.accessibilityLabel).toBe(
+      'Activa Pro para seguir registrando. Tus datos siguen guardados. Con Pro vuelves a registrar y tu plan se actualiza.',
+    );
+    expect(screen.queryByTestId('notification-activate-pro-time')).toBeNull();
+    await fireEvent.press(item);
+    expect(mockMarkRead).toHaveBeenCalledWith(['activate-pro']);
+    expect(navigate()).toHaveBeenCalledWith('/subscription');
+  });
 });
 
 describe('notificationTime', () => {
