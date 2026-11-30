@@ -80,9 +80,31 @@ let unlockKey: Uint8Array | null = null;
 let unlockFailures = 0;
 const MAX_UNLOCK_FAILURES = 5;
 
+/**
+ * A password sign-in on the locked screen for the linked account (ADR-P036
+ * Amendment C5, owner option 1). The sealing key is not released, so the new
+ * session cannot be sealed: it lives in memory only and is never written,
+ * while the link, the key and the old sealed session stay as they were. The
+ * next launch locks again and biometrics open the old sealed session.
+ */
+let sessionMemoryOnly = false;
+
 /** Persists a session in whichever form is current: sealed while linked, else plaintext. */
 function persistSession(session: Session): Promise<void> {
+  if (sessionMemoryOnly) return Promise.resolve();
   return unlockKey ? saveSealedSession(session, unlockKey) : saveSession(session);
+}
+
+/**
+ * Whether a password sign-in keeps the biometric link (Amendment C5). Only on
+ * the locked screen, and never for another account: a link naming someone
+ * else, or no link at all, takes the A5 path. A link that cannot be read is
+ * kept, since a failed read says nothing about it (Amendment C3).
+ */
+async function keepsBiometricLink(userId: string): Promise<boolean> {
+  if (currentStatus !== 'locked') return false;
+  const link = await readLink();
+  return link.status === 'unreadable' || (link.status === 'linked' && link.userId === userId);
 }
 
 /**
@@ -93,6 +115,7 @@ function persistSession(session: Session): Promise<void> {
 async function forgetBiometrics(): Promise<void> {
   unlockKey = null;
   unlockFailures = 0;
+  sessionMemoryOnly = false;
   await Promise.all([deleteUnlockKey(), deleteLink(), deleteSealedSession()]);
 }
 
@@ -331,10 +354,17 @@ async function establishSession(
     if (!isAuthIntentCurrent(intent)) return { status: 'superseded' };
 
     try {
-      // A fresh password authentication replaces any biometric link, whoever it
-      // belonged to (ADR-P036 A5); the user is offered linking again.
-      await forgetBiometrics();
-      await saveSession(session);
+      if (await keepsBiometricLink(session.user.id)) {
+        // Amendment C5: biometrics stay for the next launch; this session is
+        // held in memory only and nothing is written or erased.
+        unlockKey = null;
+        sessionMemoryOnly = true;
+      } else {
+        // Otherwise a fresh password authentication replaces any biometric
+        // link (ADR-P036 A5); the user is offered linking again.
+        await forgetBiometrics();
+        await saveSession(session);
+      }
       await ensureLocalUser(session.user);
     } catch {
       // Post-auth local failure (SecureStore/SQLite): do not establish the
@@ -832,6 +862,8 @@ export async function linkBiometrics(prompt: string): Promise<BiometricLinkOutco
       await writeLink(linking.userId);
       unlockKey = key;
       unlockFailures = 0;
+      // The new key replaced the old one, so this session is sealed now.
+      sessionMemoryOnly = false;
       await saveSealedSession(session, key);
       return 'linked';
     } catch (error) {
@@ -853,14 +885,20 @@ export async function unlinkBiometrics(prompt: string): Promise<BiometricUnlinkO
   const unlinking = getSessionSnapshot();
   if (!unlinking) return 'superseded';
 
-  const read = await readUnlockKey(prompt);
-  // A lockout is not a confirmation (A7): the switch stays on until it is.
-  if (read.status === 'failed' || read.status === 'lockout') return 'cancelled';
+  // Amendment C5: after a password sign-in on the locked screen the password
+  // already confirmed the person, and the key may be locked out, so turning
+  // biometrics off needs no prompt. Otherwise A7: a lockout is not a
+  // confirmation, and the switch stays on until it is.
+  if (!sessionMemoryOnly) {
+    const read = await readUnlockKey(prompt);
+    if (read.status === 'failed' || read.status === 'lockout') return 'cancelled';
+  }
 
   return withSessionLock(async () => {
     const session = currentSession;
     if (!isSessionCurrent(unlinking) || !session) return 'superseded';
     unlockKey = null;
+    sessionMemoryOnly = false;
     await saveSession(session);
     await forgetBiometrics();
     return 'unlinked';

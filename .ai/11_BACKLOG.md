@@ -3521,8 +3521,8 @@ The owner reported a biometric sign-in failure on a physical Android phone (inst
 - [x] A failed SecureStore read at startup keeps biometrics instead of wiping them
 - [x] Five failures or an OS lockout (Android and iOS) show the password form and keep biometrics; only "Lockout permanent", "permanently invalidated" and "No biometrics enrolled" turn them off
 - [x] Regression tests: vault error classes, three-way reads, launch rows, pause and lockout, unlink on lockout, sealed `refreshUser`, sign-in screen notice
-- [ ] Open (owner decision): keep biometrics after a password sign-in on the locked screen. Re-sealing needs the key, which only a biometric releases; A5 stands until decided
-- [ ] Device check in the next tester build: a lockout shows the password form and the next launch still offers the fingerprint (before the password is used)
+- [x] A password sign-in on the locked screen keeps biometrics (owner option 1, Amendment C5): the old sealed session stays, the new session lives in memory only, and the next launch locks again
+- [ ] Device check in the next tester build: a lockout shows the password form; after a password sign-in, the next launch still offers the fingerprint and opens
 
 ---
 

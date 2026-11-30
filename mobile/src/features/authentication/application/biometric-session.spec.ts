@@ -330,7 +330,9 @@ describe('biometric session (ADR-P036 Amendment A)', () => {
       expect(env.vault.readUnlockKey).toHaveBeenCalledTimes(1);
     });
 
-    it('lets the password in after a lockout', async () => {
+    // Amendment C5 (owner option 1): the password gets in, and biometrics stay
+    // for the next launch with the old sealed session.
+    it('lets the password in after a lockout and keeps biometrics for the next launch', async () => {
       const env = await lockedLaunch();
       env.vault.readUnlockKey.mockResolvedValue({ status: 'lockout' });
       await env.manager.unlockWithBiometrics(PROMPT);
@@ -340,6 +342,11 @@ describe('biometric session (ADR-P036 Amendment A)', () => {
         env.manager.signIn({ email: user.email, password: 'password12345' }),
       ).resolves.toMatchObject({ status: 'authenticated' });
       expect(env.manager.getStatus()).toBe('authenticated');
+      expectBiometricsKept(env);
+      // The new session is never written, in either form.
+      expect(env.storage.saveSession).not.toHaveBeenCalled();
+      expect(env.storage.saveSealedSession).not.toHaveBeenCalled();
+      await expect(env.manager.isBiometricLinked()).resolves.toBe(true);
     });
 
     // BUG-058: a failed read of the link is one failed attempt, not a reset.
@@ -522,14 +529,101 @@ describe('biometric session (ADR-P036 Amendment A)', () => {
       expectBiometricsForgotten(env);
     });
 
-    it('a password sign-in replaces any old link', async () => {
-      const env = await lockedLaunch();
-      env.api.login.mockResolvedValue({ accessToken: 'a1', refreshToken: 'r1', user });
+    // Amendment C5 (owner option 1, 2026-11-30).
+    describe('password sign-in on the locked screen', () => {
+      async function keptSignIn() {
+        const env = await lockedLaunch();
+        env.api.login.mockResolvedValue({ accessToken: 'a1', refreshToken: 'r1', user });
+        await env.manager.signIn({ email: user.email, password: 'password12345' });
+        return env;
+      }
 
-      await env.manager.signIn({ email: user.email, password: 'password12345' });
+      it('keeps the link, the key and the old sealed session; the new session stays in memory', async () => {
+        const env = await keptSignIn();
+
+        expectBiometricsKept(env);
+        expect(env.storage.saveSession).not.toHaveBeenCalled();
+        expect(env.storage.saveSealedSession).not.toHaveBeenCalled();
+        expect(env.manager.getSession()?.accessToken).toBe('a1');
+        expect(env.manager.getStatus()).toBe('authenticated');
+      });
+
+      it('writes nothing on later rotations or user re-reads', async () => {
+        const env = await keptSignIn();
+        env.api.refresh.mockResolvedValue(rotated);
+        await env.manager.refreshTokens();
+        env.api.me.mockResolvedValue({ ...user, username: 'renamed' });
+        await env.manager.refreshUser();
+
+        expect(env.manager.getSession()?.accessToken).toBe('new-access');
+        expect(env.storage.saveSession).not.toHaveBeenCalled();
+        expect(env.storage.saveSealedSession).not.toHaveBeenCalled();
+        expectBiometricsKept(env);
+      });
+
+      it('locks again on the next launch, so biometrics open the old sealed session', async () => {
+        await keptSignIn();
+        const next = await lockedLaunch();
+        expect(next.manager.getStatus()).toBe('locked');
+      });
+
+      it('turns biometrics off without a prompt (the password confirmed the person)', async () => {
+        const env = await keptSignIn();
+
+        await expect(env.manager.unlinkBiometrics(PROMPT)).resolves.toBe('unlinked');
+        expect(env.vault.readUnlockKey).not.toHaveBeenCalled();
+        expect(env.storage.saveSession).toHaveBeenCalledWith({
+          accessToken: 'a1',
+          refreshToken: 'r1',
+          user,
+        });
+        expectBiometricsForgotten(env);
+
+        // Back to the ordinary plaintext path.
+        env.api.refresh.mockResolvedValue(rotated);
+        await env.manager.refreshTokens();
+        expect(env.storage.saveSession).toHaveBeenLastCalledWith({ ...rotated, user });
+      });
+
+      it('sign-out still forgets everything', async () => {
+        const env = await keptSignIn();
+        env.api.logout.mockResolvedValue(undefined);
+
+        await env.manager.signOut();
+        expectBiometricsForgotten(env);
+        expect(env.manager.getStatus()).toBe('unauthenticated');
+      });
+
+      it('keeps the link when it cannot be read', async () => {
+        const env = await lockedLaunch();
+        env.vault.readLink.mockResolvedValue({ status: 'unreadable' });
+        env.api.login.mockResolvedValue({ accessToken: 'a1', refreshToken: 'r1', user });
+
+        await env.manager.signIn({ email: user.email, password: 'password12345' });
+        expectBiometricsKept(env);
+        expect(env.storage.saveSession).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['another account', { status: 'linked' as const, userId: 'user-2' }],
+        ['no link', { status: 'none' as const }],
+      ])('replaces the link (A5) when it names %s', async (_case, link) => {
+        const env = await lockedLaunch();
+        env.vault.readLink.mockResolvedValue(link);
+        env.api.login.mockResolvedValue({ accessToken: 'a1', refreshToken: 'r1', user });
+
+        await env.manager.signIn({ email: user.email, password: 'password12345' });
+        expectBiometricsForgotten(env);
+        expect(env.storage.saveSession).toHaveBeenCalled();
+      });
+    });
+
+    it('a password sign-in while not locked replaces any old link (A5)', async () => {
+      const env = await signedIn();
+
       expectBiometricsForgotten(env);
       expect(env.storage.saveSession).toHaveBeenCalled();
-      expect(env.manager.getStatus()).toBe('authenticated');
+      expect(env.vault.readLink).not.toHaveBeenCalled();
     });
 
     it('a password reset on a locked device forgets biometrics', async () => {

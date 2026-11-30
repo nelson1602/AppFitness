@@ -24,6 +24,7 @@ jest.mock('@/features/authentication', () => {
     signIn: (...args: unknown[]) => mockSignIn(...args),
     signUp: jest.fn(),
     getSession: () => mockSession,
+    isBiometricLinked: () => Promise.resolve(mockLinked),
     useSession: () => ({ status: mockSessionStatus, session: null }),
     useBiometricCapability: () => mockCapability,
     unlockWithBiometrics: (...args: unknown[]) => mockUnlock(...args),
@@ -43,6 +44,7 @@ let mockCapability: { available: boolean; kind: 'face' | 'fingerprint' } | null 
 const mockUnlock = jest.fn();
 const VERIFIED = { user: { emailVerifiedAt: '2026-11-01T00:00:00.000Z' } };
 let mockSession: typeof VERIFIED | null = null;
+let mockLinked = false;
 
 // ADR-P036 (Amendment A) on the sign-in screen.
 describe('SignInScreen biometric sign-in', () => {
@@ -51,6 +53,7 @@ describe('SignInScreen biometric sign-in', () => {
     mockSessionStatus = 'unauthenticated';
     mockCapability = null;
     mockSession = null;
+    mockLinked = false;
     mockSignIn.mockResolvedValue({ status: 'authenticated', session: VERIFIED });
   });
 
@@ -189,5 +192,21 @@ describe('SignInScreen biometric sign-in', () => {
 
     await fireEvent.press(sheet);
     expect(mockReplace).toHaveBeenCalledWith('/dashboard');
+  });
+
+  // BUG-058 / ADR-P036 Amendment C5: a password sign-in on the locked screen
+  // keeps the link, so there is nothing to offer.
+  it('goes straight on, without the link offer, when the sign-in kept the link', async () => {
+    mockCapability = { available: true, kind: 'fingerprint' };
+    mockSessionStatus = 'locked';
+    mockLinked = true;
+    await render(<SignInScreen />);
+
+    await fireEvent.changeText(screen.getByTestId('input-email'), 'user@example.test');
+    await fireEvent.changeText(screen.getByTestId('input-password'), 'password12345');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/dashboard'));
+    expect(screen.queryByTestId('mock-link-sheet')).toBeNull();
   });
 });

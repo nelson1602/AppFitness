@@ -14922,12 +14922,23 @@ Amends: A2 (launch), A3 (re-sealing), A4 (fail safe to password). Every other de
    attempt.
 4. **Every session write while linked is sealed** (A3): re-reading the user
    (`refreshUser`) re-seals like a token rotation instead of writing plaintext.
-5. **Open — re-sealing after a password sign-in on the locked screen.** The
-   owner asked that a password sign-in after a lockout keep biometrics for the
-   next launch. The sealing key is released only by a successful biometric, so
-   the new session cannot be re-sealed without a prompt in this design. Until
-   the owner chooses an approach, A5 stands: that password sign-in replaces the
-   link and offers linking again.
+5. **A password sign-in on the locked screen keeps biometrics** (amends A5;
+   owner option 1, 2026-11-30). The sealing key is released only by a
+   successful biometric, so the new session cannot be sealed. Instead:
+   - the link, the key and the old sealed session stay untouched;
+   - the new session lives **in memory only** and is never written, in either
+     form, including later rotations and user re-reads;
+   - the next launch locks again, and biometrics open the old sealed session
+     (whose refresh token family is still valid until it expires,
+     `JWT_REFRESH_EXPIRES_IN`; a 401 then fails safe to password per A4);
+   - no linking offer is shown, since the link was kept;
+   - turning biometrics off from Perfil in that session needs no prompt (the
+     password has just confirmed the person, and the sensor may be locked
+     out); the session then returns to plaintext storage.
+
+   A5 still applies when the link names another account or no link exists,
+   and on any password sign-in that is not on the locked screen. A link that
+   cannot be read is kept (item 3).
 
 ---
 

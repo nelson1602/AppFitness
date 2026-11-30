@@ -7,6 +7,7 @@ import {
   type AuthErrorReason,
   BiometricLinkSheet,
   getSession,
+  isBiometricLinked,
   signIn,
   signUp,
   unlockWithBiometrics,
@@ -158,8 +159,10 @@ export default function SignInScreen() {
           ? { pathname: landing, params: { sent: '1' } }
           : landing;
       // A password sign-in offers biometric linking first (ADR-P036 A1); the
-      // landing route follows once the person is done with the offer.
-      if (mode === 'sign-in' && biometricsAvailable && ownsScreen()) {
+      // landing route follows once the person is done with the offer. Not when
+      // the sign-in kept the existing link (Amendment C5).
+      const kept = mode === 'sign-in' && biometricsAvailable && (await isBiometricLinked());
+      if (mode === 'sign-in' && biometricsAvailable && !kept && ownsScreen()) {
         setOfferLinkThen(next);
         return;
       }
