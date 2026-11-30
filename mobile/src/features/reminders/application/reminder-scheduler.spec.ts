@@ -28,7 +28,7 @@ function harness(overrides: Partial<ReminderSchedulerDeps> = {}) {
     cancelAll: jest.fn(async () => undefined),
     onOpen: jest.fn<() => void, Parameters<ReminderNotifier['onOpen']>>(() => () => undefined),
   };
-  let userId: string | null = 'u1';
+  let userId: string | null | undefined = 'u1';
   let access: ReminderAccess = { state: 'allowed', endsAt: null };
   let settings = ON;
   let snapshot: ReminderPlanSnapshot | null = SNAPSHOT;
@@ -50,7 +50,7 @@ function harness(overrides: Partial<ReminderSchedulerDeps> = {}) {
     notifier,
     report,
     set: {
-      user: (id: string | null) => (userId = id),
+      user: (id: string | null | undefined) => (userId = id),
       access: (next: ReminderAccess) => (access = next),
       settings: (next: ReminderSettings) => (settings = next),
       snapshot: (next: ReminderPlanSnapshot | null) => (snapshot = next),
@@ -132,6 +132,16 @@ describe('reminder scheduler (ADR-P050 item 3)', () => {
     await scheduler.rebuild();
     expect(notifier.replaceAll).not.toHaveBeenCalled();
     expect(notifier.cancelAll).not.toHaveBeenCalled();
+  });
+
+  // Emulator, 2026-11-30: a cold start from a tapped reminder wiped them all.
+  it('leaves the schedule alone while the session is being restored or locked', async () => {
+    const { scheduler, notifier, set } = harness();
+    await scheduler.rebuild();
+    set.user(undefined);
+    await scheduler.rebuild();
+    expect(notifier.cancelAll).not.toHaveBeenCalled();
+    expect(notifier.replaceAll).toHaveBeenCalledTimes(1);
   });
 
   it.each([

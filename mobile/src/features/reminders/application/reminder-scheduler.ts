@@ -15,10 +15,12 @@ import type {
  * signed-in account (ADR-P050 item 3). Every change rebuilds the whole
  * schedule; nothing is patched.
  *
- * - No session, read-only access, both switches off or no permission:
+ * - Signed out, read-only access, both switches off or no permission:
  *   everything is cancelled.
- * - Access still being checked, or the plan not loaded yet: the schedule is
- *   left as it is, so missing data never cancels reminders by accident.
+ * - The session still being restored (a cold start, including one from a
+ *   tapped reminder) or locked, access still being checked, or the plan not
+ *   loaded yet: the schedule is left as it is, so missing data never cancels
+ *   reminders by accident.
  * - The same reminders as last applied: no native call at all.
  */
 export interface ReminderPlanSnapshot {
@@ -34,8 +36,11 @@ export type ReminderAccess =
 
 export interface ReminderSchedulerDeps {
   readonly notifier: ReminderNotifier;
-  /** The signed-in account, or `null`. */
-  currentUserId(): string | null;
+  /**
+   * The signed-in account; `null` once signed out; `undefined` while not
+   * known yet (the session being restored, or the biometric lock screen).
+   */
+  currentUserId(): string | null | undefined;
   /** Access for that account (ADR-P034 Amendment A). */
   access(userId: string): ReminderAccess;
   readSettings(userId: string): Promise<ReminderSettings>;
@@ -68,6 +73,7 @@ export function createReminderScheduler(deps: ReminderSchedulerDeps): ReminderSc
   const run = async () => {
     if (!deps.notifier.supported) return;
     const userId = deps.currentUserId();
+    if (userId === undefined) return;
     if (userId === null) {
       await cancelAll();
       return;

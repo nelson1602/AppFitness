@@ -19,6 +19,8 @@ import {
 import { registerWeeklyPlanSyncAppliers } from '@/features/weekly-plan/infrastructure/sync-appliers';
 import { registerWellnessSyncAppliers } from '@/features/wellness';
 import { registerProfileSyncAppliers } from '@/features/profile';
+import { ReminderOpenHandler } from '@/features/reminders/presentation/ReminderOpenHandler';
+import { initializeReminders } from '@/features/reminders/reminders-runtime';
 import { initializeWelcomeGate } from '@/features/shell/application/welcome-gate';
 import { registerWorkoutSyncAppliers } from '@/features/workout';
 import { startLocalDayWatch } from '@/shared/application/local-day';
@@ -44,6 +46,8 @@ initializeWelcomeGate();
 // BUG-045: "today" follows the local day while the app stays open.
 registerDayRollover();
 startLocalDayWatch();
+// ADR-P050: local reminders follow the plan, the logs and access (native only).
+initializeReminders();
 // ADR-P049 amendment 1: the public app config (maintenance notice), at start
 // and on each return to the foreground, at most once a minute.
 startAppConfigWatch();
@@ -115,6 +119,8 @@ export default function RootLayout() {
       <AccessGateRedirect />
       {/* The first-run Evaluación física after verification (v8 Block 2). */}
       <EvaluationGateRedirect />
+      {/* ADR-P050: a tapped reminder opens its screen once the navigator exists. */}
+      <ReminderOpenHandler />
       {updateRequired ? (
         <View style={StyleSheet.absoluteFill} testID="update-required-overlay">
           <UpdateRequiredScreen />

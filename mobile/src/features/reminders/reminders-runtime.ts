@@ -26,6 +26,7 @@ import { createReminderSettingsStore } from './application/reminder-settings.sto
 import type { Reminder } from './domain/reminder-plan';
 import { expoReminderNotifier, type ReminderOpen } from './infrastructure/expo-reminder-notifier';
 import { readReminderSettings } from './infrastructure/reminder-settings.repository';
+import { currentAccount } from './infrastructure/session-account';
 
 /**
  * Composition of the local reminders (ADR-P050). The schedule is rebuilt from
@@ -104,7 +105,7 @@ function copyOf(reminder: Reminder): { title: string; body: string } {
 
 export const reminderScheduler = createReminderScheduler({
   notifier: expoReminderNotifier,
-  currentUserId: () => getSession()?.user.id ?? null,
+  currentUserId: currentAccount,
   access: accessFor,
   readSettings: readReminderSettings,
   planSnapshot: planSnapshotFor,
