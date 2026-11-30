@@ -3479,6 +3479,51 @@ Common Dominican foods have no bundled catalogue entry, so searching them in Spa
 
 ---
 
+## [BUG-058] Biometric Sign-In Failure on Android (Cannot Reproduce)
+
+Status: Cannot reproduce — diagnosis kept for matching if it returns; hardening fix proposed (codex/bug058-biometric-hardening)
+Priority: P2
+Type: Bug
+Owner: Engineering
+Created: 2026-11-30
+Updated: 2026-11-30
+
+### Description
+
+The owner reported a biometric sign-in failure on a physical Android phone (installed build; first build affected unknown). On 2026-11-30 it did not reproduce: biometric sign-in worked and no message showed. The exact symptom and on-screen text were not captured.
+
+- **History:** all biometric code arrived in #233 (6a60d6f, versionCode 10, ADR-P036). Since then #259 changed sign-out and account deletion (both already removed biometrics) and #274 added the maintenance banner to sign-in. expo-secure-store 57.0.4 and expo-local-authentication 57.0.3 are unchanged since #233. No later commit is a regression candidate.
+- **Logging:** `logError` does nothing in release builds, so the app records nothing. expo-secure-store's native `Log.w` lines do reach logcat.
+
+### Diagnosis (code review of origin/main 5f37eff)
+
+1. **Key invalidation.** The unlock key needs a biometric on every use and is invalidated when a fingerprint is added or removed or the screen lock changes. expo-secure-store returns `null` on `KeyPermanentlyInvalidatedException`, which the app treats as invalidated: biometrics reset and the "Inicia sesión con tu contraseña" banner shows (ADR-P036 A4, as designed). **Gap:** every other Android error counts as a cancel (`biometric-vault.ts`, iOS-only special case). An OEM that reports invalidation differently, or a fingerprint lockout, makes the button seem to do nothing until five taps reset it.
+2. **`requireAuthentication`.** Writes and reads are correct. Unlinking leaves the Android keystore key, but relinking replaces it (library retry). Not a cause.
+3. **Cleared by refresh or sign-out.** Any 401 on refresh clears the session and biometrics (`finishRestore`, `rotateSession`). The refresh token lives 7 days on Production (`JWT_REFRESH_EXPIRES_IN=7d`), so a linked phone unopened for 7+ days accepts the fingerprint, then asks for the password. A refresh reply lost on a weak network leads to reuse revocation and the same result. A password sign-in on the locked screen, sign-out and password reset also remove biometrics (by design).
+4. **Startup read failure.** `restoreOnce` reads the link marker and sealed-session presence together; both readers turn any error into "absent". One failed read looks like a half state, and `forgetBiometrics` permanently deletes biometrics without a message. The plaintext session was deleted at linking, so the person lands on the password form with no banner and Perfil reads "Desactivado".
+5. **Separate defect:** `refreshUser` writes the session with `saveSession` (plaintext) even while biometrics are linked. The next locked launch deletes it, so nothing breaks, but the session sits unencrypted until then.
+
+### Symptom table (match a future report here)
+
+| What the person sees | Likely cause |
+|---|---|
+| Fingerprint accepted, then "Inicia sesión con tu contraseña" | Refresh 401 (#3): app unopened 7+ days, or a lost refresh reply |
+| That banner at once, with no fingerprint prompt | Key invalidated (#1): fingerprints or screen lock changed |
+| "Entrar con huella digital" seems to do nothing, or keeps asking | An Android error counted as a cancel (#1 gap or lockout) |
+| No fingerprint button, no banner, Perfil switch "Desactivado" | Silent wipe at startup (#4), or an earlier password sign-in (#3) |
+| Banner, but no fingerprint button | The fingerprint is not BIOMETRIC_STRONG, so `canUseBiometricAuthentication()` is false |
+
+**If it returns:** note the row, and whether the app went 7+ days unopened, fingerprints or screen lock changed, or a password sign-in happened. Then capture `adb logcat -c`, reproduce, `adb logcat -d -s ExpoSecureStore:* BiometricPrompt:* BiometricService:* KeyStore:*`. "permanently invalidated" or "Removing entry" lines confirm #1; none points to #3 or #4.
+
+### Hardening (proposed, awaiting owner approval)
+
+- [ ] `refreshUser` persists through `persistSession` (sealed while linked)
+- [ ] A failed SecureStore read at startup keeps biometrics instead of wiping them
+- [ ] Android key-invalidation and lockout errors are handled like iOS, not as a cancel
+- [ ] Regression tests for all three
+
+---
+
 ## [BUG-057] Food Search Finds Dominican Words Only in English
 
 Status: Fixed in PR (codex/bug057-dominican-search-aliases), pending owner review
