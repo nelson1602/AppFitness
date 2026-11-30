@@ -904,3 +904,136 @@ tbody tr:last-child > * {
     border-color: ButtonText;
   }
 }
+
+/* AppFitnessRD branding shared by the staff interface. */
+:root {
+  --brand-navy: #0b1530;
+  --brand-blue: #0a3fa8;
+  --brand-sky: #38b6f5;
+  --brand-ice: #9bebff;
+  --font-display: Sora, var(--font-sans);
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #060a14;
+    --color-surface: #0e1726;
+    --color-chart-bar: var(--brand-sky);
+  }
+}
+
+h1,
+h2,
+h3,
+.brand,
+.tile__value {
+  font-family: var(--font-display);
+}
+
+.sidebar {
+  background: var(--brand-navy);
+  color: #e6edf7;
+  --color-text: #e6edf7;
+  --color-text-muted: #bdcce3;
+  --color-surface: #101e3b;
+  --color-surface-muted: #17294c;
+  --color-border: #364867;
+  --color-border-strong: #788cae;
+  --color-primary: var(--brand-ice);
+  --color-focus: var(--brand-ice);
+}
+
+.sidebar .nav__link[aria-current='page'] {
+  background: linear-gradient(110deg, var(--brand-blue), #0a66c2);
+  color: #fff;
+  box-shadow: none;
+}
+
+.tile,
+.card {
+  border-radius: 1rem;
+}
+
+.tile__value {
+  color: var(--color-primary);
+}
+
+.dashboard-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: clamp(1rem, 3vw, 2rem);
+  margin-bottom: var(--space-4);
+  gap: 0.5rem 1rem;
+  border-radius: 1.4rem;
+  background: linear-gradient(
+    160deg,
+    var(--brand-blue),
+    #1279e0 55%,
+    var(--brand-sky)
+  );
+  color: #fff;
+}
+
+.dashboard-hero h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 4vw, 3rem);
+  letter-spacing: -0.04em;
+  text-shadow: 0 1px 8px rgb(5 33 82 / 55%);
+}
+
+.dashboard-hero__mascot {
+  display: block;
+  width: clamp(5rem, 14vw, 10rem);
+  height: auto;
+  filter: drop-shadow(0 6px 10px rgb(9 37 90 / 35%));
+}
+
+.dashboard-hero__pulse {
+  display: block;
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 30px;
+}
+
+.dashboard-hero__pulse-motion {
+  stroke-dasharray: 150 370;
+  animation: dashboard-pulse 2.4s linear infinite;
+}
+
+@keyframes dashboard-pulse {
+  from {
+    stroke-dashoffset: 520;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-hero__pulse-motion {
+    animation: none;
+  }
+}
+
+@font-face {
+  font-family: Sora;
+  src: url('./assets/Sora_700Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Inter;
+  src: url('./assets/Inter_400Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Inter;
+  src: url('./assets/Inter_700Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
