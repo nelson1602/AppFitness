@@ -237,9 +237,10 @@ describe('catalogue parity', () => {
   // BUG-056: the "Registrado" badge and its accessibility label (+2, 2022).
   // BUG-058: the "too many biometric attempts" notice (+1, 2023).
   // FEATURE-023 S-F: the app trial's banner and prompt (+8, 2031).
-  it('reaches 2031 keys in each language — 1781 shipped plus a 250-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2031);
-    expect(Object.keys(es)).toHaveLength(2031);
+  // ADR-P034 Amendment A item 11: the owner-access card (+2, 2033).
+  it('reaches 2033 keys in each language — 1781 shipped plus a 252-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2033);
+    expect(Object.keys(es)).toHaveLength(2033);
     expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(166);
   });
 

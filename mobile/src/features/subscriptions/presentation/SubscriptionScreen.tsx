@@ -8,7 +8,7 @@ import { AppButton, AppText, Banner, Card, useStageSurface } from '@/shared/pres
 import { useTheme } from '@/shared/theme';
 
 import type { SubscriptionIssue } from '../application/subscription.store';
-import { useSubscriptionStore } from '../subscription-store';
+import { useAppTrial, useSubscriptionStore } from '../subscription-store';
 import { SubscriptionActiveCard } from './SubscriptionActiveCard';
 import { SubscriptionOfferCard } from './SubscriptionOfferCard';
 import { issueCopy, noticeCopy, PENDING_COPY } from './subscription-copy';
@@ -44,6 +44,7 @@ export function SubscriptionScreen() {
         purchasePending: state.purchasePending,
       })),
     );
+  const { owner } = useAppTrial();
   const { load, purchase, restore, manage } = useSubscriptionStore(
     useShallow((state) => ({
       load: state.load,
@@ -98,6 +99,24 @@ export function SubscriptionScreen() {
       <AppText tone="muted">{t('subscription.subtitle')}</AppText>
     </View>
   );
+
+  // ADR-P034 Amendment A item 11: a listed owner/staff account has permanent
+  // access from the server, so there is nothing to buy, restore or manage.
+  if (owner) {
+    return (
+      <View style={{ gap: theme.spacing.lg }}>
+        {header}
+        <Card testID="subscription-owner">
+          <View style={{ gap: theme.spacing.xs }}>
+            <AppText accessibilityRole="header" variant="title" tone="success">
+              {t('subscription.ownerTitle')}
+            </AppText>
+            <AppText tone="muted">{t('subscription.ownerBody')}</AppText>
+          </View>
+        </Card>
+      </View>
+    );
+  }
 
   if (status === 'idle' || status === 'loading') {
     return (
