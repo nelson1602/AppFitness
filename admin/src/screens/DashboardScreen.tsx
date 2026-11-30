@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { errorMessage } from '../api/client';
 import { metricsApi } from '../api/endpoints';
 import type { DashboardMetrics } from '../api/types';
@@ -14,7 +14,8 @@ export function DashboardScreen() {
   );
 
   return (
-    <section aria-labelledby="dashboard-title">
+    <section className="dashboard" aria-labelledby="dashboard-title">
+      <p className="dashboard__breadcrumb">{es.dashboard.breadcrumb}</p>
       <DashboardHero />
       {error ? <ErrorText>{errorMessage(error)}</ErrorText> : null}
       {loading && !data ? <Loading /> : null}
@@ -38,7 +39,11 @@ export function DashboardScreen() {
               value={formatNumber(data.proCount)}
             />
           </ul>
-          <NewPerDayChart series={data.newPerDay} />
+          <RecentActivity series={data.newPerDay} />
+          <details className="dashboard__details">
+            <summary>{es.dashboard.newPerDayTitle}</summary>
+            <NewPerDayChart series={data.newPerDay} />
+          </details>
         </>
       ) : null}
     </section>
@@ -54,12 +59,12 @@ function DashboardHero() {
   return (
     <div className="dashboard-hero">
       <h1 id="dashboard-title">{es.dashboard.title}</h1>
+      <p>{es.dashboard.intro}</p>
       <img className="dashboard-hero__mascot" src={mascot} alt="" />
       <svg
         aria-hidden="true"
         className="dashboard-hero__pulse"
         viewBox="0 0 342 56"
-        preserveAspectRatio="none"
         fill="none"
       >
         <defs>
@@ -101,6 +106,97 @@ function Tile({ label, value }: { label: string; value: string }) {
       <span className="tile__label">{label}</span>
       <span className="tile__value">{value}</span>
     </li>
+  );
+}
+
+function RecentActivity({ series }: { series: DashboardMetrics['newPerDay'] }) {
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const query = search.trim().toLocaleLowerCase('es');
+  const entries = [...series].reverse().filter(({ date, count }) => {
+    const label =
+      count > 0
+        ? es.dashboard.withRegistrations
+        : es.dashboard.withoutRegistrations;
+    const text = [es.dashboard.registration, label, date, formatDay(date)].join(
+      ' ',
+    );
+    return (
+      (!status || status === (count > 0 ? 'with' : 'without')) &&
+      text.toLocaleLowerCase('es').includes(query)
+    );
+  });
+
+  return (
+    <section
+      className="card dashboard-activity"
+      aria-labelledby="activity-title"
+    >
+      <div className="dashboard-activity__header">
+        <h2 id="activity-title">{es.dashboard.activity}</h2>
+        <div className="dashboard-activity__filters">
+          <label>
+            {es.dashboard.searchActivity}
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+          <label>
+            {es.dashboard.registration}
+            <select
+              value={status}
+              onChange={(event) => setStatus(event.target.value)}
+            >
+              <option value="">{es.dashboard.allDays}</option>
+              <option value="with">{es.dashboard.withRegistrations}</option>
+              <option value="without">
+                {es.dashboard.withoutRegistrations}
+              </option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <p className="muted" role="status">
+        {es.dashboard.activityResults(entries.length)}
+      </p>
+      {entries.length ? (
+        <div
+          className="dashboard-activity__table"
+          tabIndex={0}
+          role="region"
+          aria-labelledby="activity-title"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{es.dashboard.activityColumn}</th>
+                <th scope="col">{es.dashboard.date}</th>
+                <th scope="col">{es.dashboard.count}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map(({ date, count }) => (
+                <tr key={date}>
+                  <td>{es.dashboard.registration}</td>
+                  <td>{formatDay(date)}</td>
+                  <td>
+                    <span
+                      className={count ? 'dashboard-activity__count' : 'muted'}
+                    >
+                      {formatNumber(count)}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p>{es.dashboard.noActivityMatches}</p>
+      )}
+    </section>
   );
 }
 
