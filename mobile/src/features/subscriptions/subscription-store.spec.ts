@@ -32,7 +32,12 @@ interface Harness {
  * projection in their production import order, against a session source that
  * notifies listeners in registration order like `session-manager.ts` does.
  */
-function loadHarness(options: { entitled: string[]; signedInAs?: string }): Harness {
+function loadHarness(options: {
+  entitled: string[];
+  signedInAs?: string;
+  /** ADR-P034 Amendment A: the trial end the offline cache holds. */
+  cachedTrialEndsAt?: string;
+}): Harness {
   const listeners = new Set<Listener>();
   let generation = 0;
   let session: FakeSession | null = options.signedInAs
@@ -103,6 +108,11 @@ function loadHarness(options: { entitled: string[]; signedInAs?: string }): Harn
     jest.doMock('react-native-purchases', () => {
       throw new Error('the native SDK must never load in this test');
     });
+    // ADR-P034 Amendment A: the app-trial cache (no SQLite in this harness).
+    jest.doMock('./infrastructure/app-trial-cache', () => ({
+      readCachedTrialEnd: jest.fn(async () => options.cachedTrialEndsAt ?? null),
+      writeCachedTrialEnd: jest.fn(async () => undefined),
+    }));
     jest.doMock('./infrastructure/revenuecat-purchases.adapter', () => ({
       RevenueCatPurchasesAdapter: class {
         constructor() {
@@ -266,5 +276,48 @@ describe('subscription store session lifecycle (BUG-031)', () => {
     expect(harness.constructed).toHaveBeenCalledTimes(1);
     expect(harness.getAccess).toHaveBeenCalledTimes(1);
     expect(harness.access.getEntitlementAccess()).toEqual({ mode: 'active', userId: ACCOUNT_A });
+  });
+
+  // ADR-P034 Amendment A (FEATURE-023 S-F): the app trial is access too.
+  describe('app trial', () => {
+    const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+    const serverTrial = (endsAt: string | null) =>
+      jest.fn().mockImplementation(async (url: string) =>
+        url.endsWith('/subscriptions/status')
+          ? { ok: true, status: 200, json: async () => ({ trial: endsAt ? { endsAt } : null }) }
+          : { ok: true, status: 200 },
+      ) as unknown as typeof fetch;
+
+    it('makes an account without a store subscription writable during its server trial', async () => {
+      globalThis.fetch = serverTrial(inDays(12));
+      const harness = loadHarness({ entitled: [] });
+      harness.startLikeRootLayout();
+      harness.signIn(ACCOUNT_B);
+      await settle();
+
+      expect(harness.access.getEntitlementAccess()).toEqual({ mode: 'active', userId: ACCOUNT_B });
+    });
+
+    it('goes read-only once the server says the trial is over, frozen at its end', async () => {
+      const ended = inDays(-3);
+      globalThis.fetch = serverTrial(ended);
+      const harness = loadHarness({ entitled: [] });
+      harness.startLikeRootLayout();
+      harness.signIn(ACCOUNT_B);
+      await settle();
+
+      expect(harness.access.getEntitlementAccess()).toEqual({ mode: 'read-only', userId: ACCOUNT_B });
+      expect(harness.access.getAccessEndedAt()).toBe(ended);
+    });
+
+    it('uses the cached trial end offline', async () => {
+      globalThis.fetch = jest.fn().mockRejectedValue(new TypeError('Network request failed'));
+      const harness = loadHarness({ entitled: [], cachedTrialEndsAt: inDays(5) });
+      harness.startLikeRootLayout();
+      harness.signIn(ACCOUNT_B);
+      await settle();
+
+      expect(harness.access.getEntitlementAccess()).toEqual({ mode: 'active', userId: ACCOUNT_B });
+    });
   });
 });

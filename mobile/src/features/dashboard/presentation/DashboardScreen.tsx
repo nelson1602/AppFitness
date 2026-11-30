@@ -5,6 +5,7 @@ import { WatchCard } from '@/features/health-connect/presentation/WatchCard';
 import { TabScreen } from '@/features/shell/presentation/tab-screen';
 // Direct import: the barrel would also load the subscription store composition.
 import { SubscriptionAccessNotice } from '@/features/subscriptions/presentation/SubscriptionAccessNotice';
+import { TrialBanner, TrialPrompt } from '@/features/subscriptions/presentation/TrialNotices';
 import {
   rebalanceCoachChange,
   useTodayRebalance,
@@ -82,6 +83,9 @@ export function DashboardScreen() {
       <PlanChangePrompt />
       {/* ADR-P034 Amendment A: everything saved shows, with "Activar Pro". */}
       <SubscriptionAccessNotice readOnlyOnly />
+      {/* From day 20 of the app trial: days left, and a dismissible prompt. */}
+      <TrialBanner />
+      <TrialPrompt />
       <GoalCard goalType={goalType} summary={summary} />
       <CoachCard
         carryOver={carryOver}

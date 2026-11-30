@@ -10,15 +10,77 @@ import {
 const USER_ID = '00000000-0000-4000-8000-00000000aaaa';
 const ENTITLEMENT = 'appfitness_pro';
 const FUTURE = new Date('2026-10-01T00:00:00.001Z');
+/** A trial that ended long ago, so only the mirror can decide. */
+const PAST_TRIAL = { trialStartedAt: new Date('2025-01-01T00:00:00.000Z') };
 
 describe('EntitlementAuthorizationService', () => {
   const findUnique = jest.fn();
+  const findAccount = jest.fn();
   const prisma = {
     subscriptionEntitlement: { findUnique },
+    user: { findUnique: findAccount },
   } as unknown as PrismaService;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    findAccount.mockResolvedValue(PAST_TRIAL);
+  });
+
+  // ADR-P034 Amendment A (FEATURE-023 S-F): the server-recorded app trial.
+  describe('app trial', () => {
+    const NOW = new Date('2026-12-15T12:00:00.000Z');
+
+    beforeEach(() => {
+      jest.useFakeTimers().setSystemTime(NOW);
+      findUnique.mockResolvedValue(null);
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it('allows paid writes during the 30 days, with no mirror at all', async () => {
+      findAccount.mockResolvedValue({
+        trialStartedAt: new Date('2026-11-16T12:00:00.001Z'),
+      });
+      const service = new EntitlementAuthorizationService(
+        prisma,
+        enabledConfig(),
+      );
+      await expect(
+        service.assertPaidMutationAllowed(USER_ID),
+      ).resolves.toBeUndefined();
+      expect(findAccount).toHaveBeenCalledWith({
+        where: { id: USER_ID },
+        select: { trialStartedAt: true },
+      });
+    });
+
+    it.each([
+      ['ended exactly 30 days later', { trialStartedAt: new Date('2026-11-15T12:00:00.000Z') }],
+      ['long over', PAST_TRIAL],
+      ['of a missing account', null],
+    ])('refuses with 402 once the trial is %s', async (_label, account) => {
+      findAccount.mockResolvedValue(account);
+      const service = new EntitlementAuthorizationService(
+        prisma,
+        enabledConfig(),
+      );
+      await expect(
+        service.assertPaidMutationAllowed(USER_ID),
+      ).rejects.toMatchObject({ status: HttpStatus.PAYMENT_REQUIRED });
+    });
+
+    it('never reads the trial when an active mirror already decides', async () => {
+      findUnique.mockResolvedValue({
+        entitlementId: ENTITLEMENT,
+        isActive: true,
+        expiresAt: null,
+      });
+      const service = new EntitlementAuthorizationService(
+        prisma,
+        enabledConfig(),
+      );
+      await service.assertPaidMutationAllowed(USER_ID);
+      expect(findAccount).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps paid-write enforcement dormant while the provider is disabled', async () => {
@@ -119,6 +181,7 @@ describe('ADR-P046: sandbox purchases in production', () => {
   const findUnique = jest.fn();
   const prisma = {
     subscriptionEntitlement: { findUnique },
+    user: { findUnique: jest.fn().mockResolvedValue(PAST_TRIAL) },
   } as unknown as PrismaService;
   const sandboxRow = {
     entitlementId: ENTITLEMENT,

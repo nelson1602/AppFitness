@@ -22,6 +22,7 @@ import {
   type SubscriptionStatusView,
   type WebhookIngestionResult,
 } from '../domain/subscription.types';
+import { appTrialView } from '../domain/app-trial';
 import { entitlementGrantsAccess } from '../domain/entitlement-access';
 
 /**
@@ -141,9 +142,15 @@ export class SubscriptionService {
   ) {}
 
   async getStatus(userId: string): Promise<SubscriptionStatusView> {
-    const row = await this.prisma.subscriptionEntitlement.findUnique({
-      where: { userId },
-    });
+    const [row, account] = await Promise.all([
+      this.prisma.subscriptionEntitlement.findUnique({ where: { userId } }),
+      // ADR-P034 Amendment A: the app trial, reported beside the store mirror.
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { trialStartedAt: true },
+      }),
+    ]);
+    const trial = account ? appTrialView(account.trialStartedAt) : null;
     if (!row) {
       return {
         state: 'UNKNOWN',
@@ -152,6 +159,7 @@ export class SubscriptionService {
         store: null,
         willRenew: null,
         lastReconciledAt: null,
+        trial,
       };
     }
 
@@ -169,6 +177,7 @@ export class SubscriptionService {
       store: row.store,
       willRenew: row.willRenew,
       lastReconciledAt: row.lastReconciledAt.toISOString(),
+      trial,
     };
   }
 

@@ -20,6 +20,8 @@ import {
 const USER_ID = '00000000-0000-4000-8000-00000000aaaa';
 const OTHER_USER_ID = '00000000-0000-4000-8000-00000000bbbb';
 const EVENT_TIME = new Date('2026-09-29T16:00:00.000Z');
+/** ADR-P034 Amendment A: the account's app trial start. */
+const TRIAL_ACCOUNT = { trialStartedAt: new Date('2026-12-01T00:00:00.000Z') };
 
 const activeSnapshot = (): ProviderEntitlementSnapshot => ({
   entitlementId: 'appfitness_pro',
@@ -125,7 +127,7 @@ describe('SubscriptionService', () => {
       update: jest.Mock;
       updateMany: jest.Mock;
     };
-    user: { findMany: jest.Mock };
+    user: { findMany: jest.Mock; findUnique: jest.Mock };
     $transaction: jest.Mock;
   };
   let audit: { record: jest.Mock };
@@ -255,6 +257,8 @@ describe('SubscriptionService', () => {
       },
       user: {
         findMany: jest.fn(() => Promise.resolve(matchedUsers)),
+        // ADR-P034 Amendment A: the account's app trial.
+        findUnique: jest.fn(() => Promise.resolve(TRIAL_ACCOUNT)),
       },
       $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
         callback(prisma),
@@ -341,6 +345,37 @@ describe('SubscriptionService', () => {
       ).rejects.toThrow('unavailable');
       expect(provider.grantPromotional.mock.calls).toHaveLength(0);
     });
+  });
+
+  // ADR-P034 Amendment A (FEATURE-023 S-F): the trial beside the store mirror.
+  it('reports the app trial with or without a mirror, and nothing for a missing account', async () => {
+    // The suite runs on fake timers set once (beforeAll); put its "now" back after.
+    jest.setSystemTime(new Date('2026-12-15T12:00:00.000Z'));
+    try {
+      const trial = {
+        startedAt: '2026-12-01T00:00:00.000Z',
+        endsAt: '2026-12-31T00:00:00.000Z',
+        active: true,
+      };
+      await expect(service.getStatus(USER_ID)).resolves.toMatchObject({
+        state: 'UNKNOWN',
+        trial,
+      });
+
+      entitlementRow = {
+        ...activeSnapshot(),
+        userId: USER_ID,
+        lastProviderEventAt: null,
+        lastFetchedAt: null,
+        lastReconciledAt: EVENT_TIME,
+      };
+      await expect(service.getStatus(USER_ID)).resolves.toMatchObject({ trial });
+
+      prisma.user.findUnique.mockResolvedValueOnce(null);
+      await expect(service.getStatus(USER_ID)).resolves.toMatchObject({ trial: null });
+    } finally {
+      jest.setSystemTime(new Date(EVENT_TIME.getTime() + 24 * 60 * 60 * 1000));
+    }
   });
 
   it('reports UNKNOWN with no mirror, then ACTIVE only before its expiry', async () => {
