@@ -14799,6 +14799,19 @@ screen still shows its data.
     build without a valid public platform key fails at build time, so a build
     can never ship unregulated by accident. Development and e2e builds are
     exempt.
+11. **Owner and staff accounts have permanent access** (owner decision
+    2026-11-30). `PRO_ALLOWLIST_EMAILS` (comma-separated, case-insensitive,
+    same normalization as sign-in) lists them in each hosted environment's
+    variables, never in the repository. A listed account passes the paid-write
+    authorization and `GET /subscriptions/status` reports `state: ACTIVE`,
+    `source: owner`, independent of RevenueCat and of the app trial; the
+    status view's `source` is otherwise `store`, `trial` or `null`. The app
+    treats it as active (cached per account for offline use), shows no trial
+    banner or prompt, and the subscription screen shows "Acceso Pro
+    permanente" with nothing to buy. Unset means nobody; a malformed entry is
+    skipped and the boot log gives counts only, never an address. It is not a
+    RevenueCat promotional: testers keep the backoffice grant (owner decision
+    2), which expires and is audited.
 
 **Risks accepted with this amendment.**
 - The app trial asks for no payment method, so trial-to-paid conversion will
@@ -14812,6 +14825,10 @@ screen still shows its data.
   writes still sync only when the server agrees (Decision 7).
 - A paying user offline for more than three days goes read-only until the
   next online check (provider rule).
+- Owner access (item 11) follows the account's email. Anyone who controls a
+  listed address controls permanent access, so list only addresses the team
+  owns. Removing an address takes effect on the server at once, and in the
+  app at its next status read (sign-in, app start or a new day).
 
 ### Related documents
 

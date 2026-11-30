@@ -1,6 +1,12 @@
 import { Logger, Module } from '@nestjs/common';
 
 import {
+  describeProAllowlist,
+  PRO_ALLOWLIST,
+  type ProAllowlist,
+  resolveProAllowlist,
+} from '../../config/pro-allowlist.config';
+import {
   describeRevenueCatMode,
   REVENUECAT_CONFIG,
   resolveRevenueCatConfig,
@@ -33,6 +39,17 @@ import { ActiveEntitlementGuard } from './presentation/guards/active-entitlement
           `Payments mode: ${describeRevenueCatMode(config)}`,
         );
         return config;
+      },
+    },
+    {
+      provide: PRO_ALLOWLIST,
+      useFactory: (): ProAllowlist => {
+        const allowlist = resolveProAllowlist();
+        // ADR-P034 Amendment A item 11: a count only, never an address.
+        new Logger('Subscriptions').log(
+          `Owner access: ${describeProAllowlist(allowlist)}`,
+        );
+        return allowlist;
       },
     },
     {

@@ -103,6 +103,57 @@ describe('access combiner: store entitlement or app trial', () => {
   });
 });
 
+// ADR-P034 Amendment A item 11: PRO_ALLOWLIST_EMAILS owner/staff accounts.
+describe('access combiner: owner access', () => {
+  it('is active for a listed account with no store entitlement and the trial long over', () => {
+    const out = target();
+    const combiner = createAccessCombiner(out, () => NOW);
+    combiner.begin(A);
+    combiner.setTrial(A, iso(-300), true);
+    combiner.set(A, false, iso(-200));
+    expect(out.set).toHaveBeenLastCalledWith(A, true);
+  });
+
+  it('stays active on every re-check, whatever the date', () => {
+    const out = target();
+    let now = NOW;
+    const combiner = createAccessCombiner(out, () => now);
+    combiner.begin(A);
+    combiner.setTrial(A, null, true);
+    combiner.set(A, false);
+    now = NOW + 1000 * 86_400_000;
+    combiner.republish();
+    expect(out.set).toHaveBeenLastCalledWith(A, true);
+    expect(out.set).not.toHaveBeenCalledWith(A, false, expect.anything());
+  });
+
+  it('goes back to the trial rules once the server no longer lists the account', () => {
+    const out = target();
+    const combiner = createAccessCombiner(out, () => NOW);
+    combiner.begin(A);
+    combiner.setTrial(A, iso(-10), true);
+    combiner.set(A, false);
+    combiner.setTrial(A, iso(-10), false);
+    expect(out.set).toHaveBeenLastCalledWith(A, false, iso(-10));
+  });
+
+  it("never lends one account's owner access to another", () => {
+    const out = target();
+    const combiner = createAccessCombiner(out, () => NOW);
+    combiner.begin(A);
+    combiner.setTrial(B, null, true);
+    combiner.setTrial(A, null);
+    combiner.set(A, false);
+    expect(out.set).toHaveBeenLastCalledWith(A, false);
+  });
+
+  it('defaults to not an owner', () => {
+    const combiner = createAccessCombiner(target(), () => NOW);
+    combiner.setTrial(A, iso(5));
+    expect(combiner.state.getState().trial).toEqual({ endsAt: iso(5), owner: false });
+  });
+});
+
 describe('trial days left', () => {
   it.each([
     [iso(30), 30],

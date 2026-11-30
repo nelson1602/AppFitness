@@ -23,18 +23,27 @@ export interface AccessSourcesState {
   /** The provider's last word for `userId`, or `null` before it spoke. */
   readonly provider: { readonly active: boolean; readonly endedAt: string | null } | null;
   /**
-   * The app trial for `userId`: `undefined` while unknown, `{ endsAt: null }`
-   * when the server reports none.
+   * What the server reports for `userId`: `undefined` while unknown. `endsAt`
+   * is the app trial's end (`null` for none); `owner` is a listed owner/staff
+   * account with permanent access (ADR-P034 Amendment A item 11).
    */
-  readonly trial: { readonly endsAt: string | null } | undefined;
+  readonly trial: ServerAccess | undefined;
+}
+
+export interface ServerAccess {
+  readonly endsAt: string | null;
+  readonly owner: boolean;
 }
 
 const INITIAL: AccessSourcesState = { userId: null, provider: null, trial: undefined };
 
 export interface AccessCombiner extends EntitlementAccessPublisher {
   readonly state: StoreApi<AccessSourcesState>;
-  /** The server's (or the cached) trial end for `userId`; `null` for none. */
-  setTrial(userId: string, endsAt: string | null): void;
+  /**
+   * The server's (or the cached) answer for `userId`: the trial end (`null`
+   * for none) and whether the account is a listed owner.
+   */
+  setTrial(userId: string, endsAt: string | null, owner?: boolean): void;
   /** Re-evaluates the trial against the clock (a new day, a return to the app). */
   republish(): void;
 }
@@ -67,7 +76,7 @@ export function createAccessCombiner(
   const publish = () => {
     const { userId, provider, trial } = state.getState();
     if (userId === null || provider === null) return;
-    if (provider.active || trialActive(trial?.endsAt, now())) {
+    if (provider.active || trial?.owner === true || trialActive(trial?.endsAt, now())) {
       target.set(userId, true);
       return;
     }
@@ -104,10 +113,10 @@ export function createAccessCombiner(
       state.setState(INITIAL);
       target.reset();
     },
-    setTrial: (userId, endsAt) => {
+    setTrial: (userId, endsAt, owner = false) => {
       const current = state.getState();
       if (current.userId !== null && current.userId !== userId) return;
-      state.setState({ userId, provider: current.provider, trial: { endsAt } });
+      state.setState({ userId, provider: current.provider, trial: { endsAt, owner } });
       publish();
     },
     republish: publish,

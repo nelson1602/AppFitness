@@ -17,7 +17,12 @@ import { logError } from '@/shared/infrastructure/logging';
 
 import { createAccessCombiner, trialDaysLeft } from './application/access-sources';
 import { createSubscriptionStore, type SubscriptionState } from './application/subscription.store';
-import { readCachedTrialEnd, writeCachedTrialEnd } from './infrastructure/app-trial-cache';
+import {
+  readCachedOwner,
+  readCachedTrialEnd,
+  writeCachedOwner,
+  writeCachedTrialEnd,
+} from './infrastructure/app-trial-cache';
 import {
   getSubscriptionAvailability,
   loadServerAppTrial,
@@ -67,23 +72,27 @@ bindStoreToSession(() => {
 });
 
 /**
- * Reads the account's app trial from the server, caching it for offline use;
- * offline, the cached end stands in (none cached: no trial known).
+ * Reads the account's app trial and owner access from the server, caching both
+ * for offline use; offline, the cached answer stands in (none cached: no trial
+ * known, not an owner).
  */
 async function loadAppTrial(): Promise<void> {
-  const owner = getSessionSnapshot();
-  if (!owner) return;
-  const stillOwner = () => getSessionSnapshot()?.userId === owner.userId;
+  const session = getSessionSnapshot();
+  if (!session) return;
+  const stillCurrent = () => getSessionSnapshot()?.userId === session.userId;
   try {
-    const { userId, endsAt } = await loadServerAppTrial();
-    if (!stillOwner() || userId !== owner.userId) return;
-    accessCombiner.setTrial(userId, endsAt);
-    await writeCachedTrialEnd(userId, endsAt).catch((error: unknown) =>
-      logError('subscriptions.trialCache', error),
+    const { userId, endsAt, owner } = await loadServerAppTrial();
+    if (!stillCurrent() || userId !== session.userId) return;
+    accessCombiner.setTrial(userId, endsAt, owner);
+    await Promise.all([writeCachedTrialEnd(userId, endsAt), writeCachedOwner(userId, owner)]).catch(
+      (error: unknown) => logError('subscriptions.trialCache', error),
     );
   } catch {
-    const cached = await readCachedTrialEnd(owner.userId).catch(() => null);
-    if (stillOwner()) accessCombiner.setTrial(owner.userId, cached);
+    const [cached, owner] = await Promise.all([
+      readCachedTrialEnd(session.userId).catch(() => null),
+      readCachedOwner(session.userId).catch(() => false),
+    ]);
+    if (stillCurrent()) accessCombiner.setTrial(session.userId, cached, owner);
   }
 }
 
@@ -113,8 +122,13 @@ export function initializeSubscriptionAccessEnforcement(): void {
     void subscriptionStore.getState().load();
     void loadAppTrial();
   }
-  // The trial ends on a date: re-check it each new local day.
-  if (available) onLocalDayChange(() => accessCombiner.republish());
+  // The trial ends on a date: re-check it each new local day, and re-read the
+  // server's answer then (an owner listed or removed since takes effect).
+  if (available)
+    onLocalDayChange(() => {
+      accessCombiner.republish();
+      if (getSessionSnapshot()) void loadAppTrial();
+    });
 }
 
 export function useSubscriptionStore<T>(selector: (state: SubscriptionState) => T): T {
@@ -126,6 +140,11 @@ export interface AppTrialView {
   readonly daysLeft: number | null;
   /** Whether the provider reports a store subscription (then no trial message). */
   readonly subscribed: boolean;
+  /**
+   * A listed owner/staff account (ADR-P034 Amendment A item 11): permanent
+   * access, so no trial message and no paywall.
+   */
+  readonly owner: boolean;
 }
 
 /**
@@ -135,7 +154,8 @@ export interface AppTrialView {
 export function useAppTrial(): AppTrialView {
   const trialEndsAt = useStore(accessCombiner.state, (s) => s.trial?.endsAt ?? null);
   const subscribed = useStore(accessCombiner.state, (s) => s.provider?.active === true);
+  const owner = useStore(accessCombiner.state, (s) => s.trial?.owner === true);
   // Day granularity: the local day re-renders this, and the count is read then.
   useLocalDay((s) => s.today);
-  return { daysLeft: trialDaysLeft(trialEndsAt), subscribed };
+  return { daysLeft: owner ? null : trialDaysLeft(trialEndsAt), subscribed, owner };
 }

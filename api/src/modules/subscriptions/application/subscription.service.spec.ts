@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { SubscriptionWebhookStatus } from '@prisma/client';
 
+import { resolveProAllowlist } from '../../../config/pro-allowlist.config';
 import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../database/prisma.service';
 import type {
@@ -21,7 +22,12 @@ const USER_ID = '00000000-0000-4000-8000-00000000aaaa';
 const OTHER_USER_ID = '00000000-0000-4000-8000-00000000bbbb';
 const EVENT_TIME = new Date('2026-09-29T16:00:00.000Z');
 /** ADR-P034 Amendment A: the account's app trial start. */
-const TRIAL_ACCOUNT = { trialStartedAt: new Date('2026-12-01T00:00:00.000Z') };
+const TRIAL_ACCOUNT = {
+  email: 'person@example.com',
+  trialStartedAt: new Date('2026-12-01T00:00:00.000Z'),
+};
+/** ADR-P034 Amendment A item 11: nobody listed unless a test says so. */
+const NO_OWNERS = resolveProAllowlist({});
 
 const activeSnapshot = (): ProviderEntitlementSnapshot => ({
   entitlementId: 'appfitness_pro',
@@ -277,6 +283,7 @@ describe('SubscriptionService', () => {
       audit as unknown as AuditService,
       provider,
       { provider: 'disabled' },
+      NO_OWNERS,
     );
   });
 
@@ -339,6 +346,7 @@ describe('SubscriptionService', () => {
         audit as unknown as AuditService,
         { ...provider, enabled: false },
         { provider: 'disabled' },
+        NO_OWNERS,
       );
       await expect(
         off.staffChangePromotional(USER_ID, { grant: 'weekly' }),
@@ -360,6 +368,7 @@ describe('SubscriptionService', () => {
       await expect(service.getStatus(USER_ID)).resolves.toMatchObject({
         state: 'UNKNOWN',
         trial,
+        source: 'trial',
       });
 
       entitlementRow = {
@@ -380,6 +389,76 @@ describe('SubscriptionService', () => {
     } finally {
       jest.setSystemTime(new Date(EVENT_TIME.getTime() + 24 * 60 * 60 * 1000));
     }
+  });
+
+  // ADR-P034 Amendment A item 11: PRO_ALLOWLIST_EMAILS owner/staff accounts.
+  describe('owner access in the status view', () => {
+    const owners = resolveProAllowlist({
+      PRO_ALLOWLIST_EMAILS: 'Person@Example.com',
+    });
+    const withOwners = () =>
+      new SubscriptionService(
+        prisma as unknown as PrismaService,
+        audit as unknown as AuditService,
+        provider,
+        { provider: 'disabled' },
+        owners,
+      );
+
+    it('reports a listed account ACTIVE from "owner", with no mirror and no trial left', async () => {
+      // EVENT_TIME + 1 day is before TRIAL_ACCOUNT's trial; end it explicitly.
+      prisma.user.findUnique.mockResolvedValueOnce({
+        email: 'PERSON@example.com',
+        trialStartedAt: new Date('2025-01-01T00:00:00.000Z'),
+      });
+      await expect(withOwners().getStatus(USER_ID)).resolves.toMatchObject({
+        state: 'ACTIVE',
+        source: 'owner',
+        trial: { active: false },
+      });
+    });
+
+    it('keeps a listed account ACTIVE over an expired store mirror', async () => {
+      entitlementRow = {
+        ...activeSnapshot(),
+        expiresAt: new Date('2020-01-01T00:00:00.000Z'),
+        userId: USER_ID,
+        lastProviderEventAt: null,
+        lastFetchedAt: null,
+        lastReconciledAt: EVENT_TIME,
+      };
+      await expect(withOwners().getStatus(USER_ID)).resolves.toMatchObject({
+        state: 'ACTIVE',
+        source: 'owner',
+      });
+    });
+
+    it('leaves an unlisted account to the store and the trial', async () => {
+      prisma.user.findUnique.mockResolvedValueOnce({
+        email: 'someone@example.com',
+        trialStartedAt: new Date('2025-01-01T00:00:00.000Z'),
+      });
+      await expect(withOwners().getStatus(USER_ID)).resolves.toMatchObject({
+        state: 'UNKNOWN',
+        source: null,
+      });
+
+      entitlementRow = {
+        ...activeSnapshot(),
+        userId: USER_ID,
+        lastProviderEventAt: null,
+        lastFetchedAt: null,
+        lastReconciledAt: EVENT_TIME,
+      };
+      prisma.user.findUnique.mockResolvedValueOnce({
+        email: 'someone@example.com',
+        trialStartedAt: new Date('2025-01-01T00:00:00.000Z'),
+      });
+      await expect(withOwners().getStatus(USER_ID)).resolves.toMatchObject({
+        state: 'ACTIVE',
+        source: 'store',
+      });
+    });
   });
 
   it('reports UNKNOWN with no mirror, then ACTIVE only before its expiry', async () => {
@@ -495,6 +574,7 @@ describe('SubscriptionService', () => {
         rejectSandbox: true,
         sandboxAllowedUserIds: new Set<string>(),
       },
+      NO_OWNERS,
     );
     await expect(production.getStatus(USER_ID)).resolves.toMatchObject({
       state: 'INACTIVE',

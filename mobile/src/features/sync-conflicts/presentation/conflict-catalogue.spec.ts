@@ -246,9 +246,10 @@ describe('catalogue parity', () => {
   // ADR-P053: "Pregúntale al Coach", slice 1 (+36, 2126); slice 2, "Cambia este
   // plato" and the meal's "Cambiar plato" (+12, 2138).
   // FEATURE-023 S-F: the app trial's banner and prompt (+8, 2146).
-  it('reaches 2146 keys in each language — 1781 shipped plus a 365-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2146);
-    expect(Object.keys(es)).toHaveLength(2146);
+  // ADR-P034 Amendment A item 11: the owner-access card (+2, 2148).
+  it('reaches 2148 keys in each language — 1781 shipped plus a 367-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2148);
+    expect(Object.keys(es)).toHaveLength(2148);
     expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(166);
   });
 
