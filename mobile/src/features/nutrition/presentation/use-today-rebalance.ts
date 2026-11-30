@@ -8,6 +8,7 @@ import { useWeeklyPlanStore } from '@/features/weekly-plan/application/weekly-pl
 import { effectivePlanDay } from '@/features/weekly-plan/domain/adherence';
 import type { CoachChange } from '@/features/weekly-plan/domain/realtime-recalc';
 import { localDateOf } from '@/features/weekly-plan/domain/week';
+import { useIsReadOnly } from '@/shared/application/view-clock';
 
 import { useDietaryPreferenceStore } from '../application/dietary-preference.store';
 import { useFoodLogStore } from '../application/food-log.store';
@@ -57,12 +58,15 @@ export function useTodayRebalance(): TodayRebalance | null {
   const skippedKey = useSkippedMealsStore((s) => s.key);
   const skippedSlots = useSkippedMealsStore((s) => s.slots);
   const userId = getSession()?.user.id ?? null;
+  // ADR-P034 Amendment A: without access the plan shows as saved, unadjusted.
+  const readOnly = useIsReadOnly();
 
   useEffect(() => {
     void useSkippedMealsStore.getState().load(today);
   }, [today, userId]);
 
   return useMemo(() => {
+    if (readOnly) return null;
     if (!targets || !current || logStatus !== 'ready' || logDate !== today) return null;
     const effective = effectivePlanDay(revisions, today);
     if (!effective || effective.day.meals.length === 0) return null;
@@ -105,6 +109,7 @@ export function useTodayRebalance(): TodayRebalance | null {
       carryOver,
     };
   }, [
+    readOnly,
     targets,
     carryOver,
     current,

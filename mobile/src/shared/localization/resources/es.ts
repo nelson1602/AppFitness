@@ -2287,7 +2287,7 @@ export const es = {
   'subscription.readOnlyTitle': 'AppFitnessRD está en modo de solo lectura',
   'subscription.readOnlyBody':
     'Tus datos guardados están seguros y disponibles. Renueva o restaura tu suscripción para guardar cambios, sincronizar ediciones, resolver conflictos o generar un plan nuevo de iCoach.',
-  'subscription.open': 'Ver suscripción',
+  'subscription.open': 'Activar Pro',
   'subscription.requiredTitle': 'Necesitas una suscripción activa para guardar esto',
   'subscription.requiredKeptBody':
     'Lo que registraste sigue guardado en tu teléfono y se sincronizará cuando tu suscripción esté activa.',

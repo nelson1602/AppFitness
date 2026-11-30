@@ -1,6 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import type { HomeSummary } from '@/features/dashboard/domain/home-summary';
+import {
+  configureEntitlementEnforcement,
+  setEntitlementAccess,
+} from '@/shared/application/entitlement-access';
 import { en } from '@/shared/localization/resources/en';
 import { es } from '@/shared/localization/resources/es';
 import { useTheme } from '@/shared/theme';
@@ -224,6 +228,26 @@ describe('ProgressTab (v8.1, approved prototype)', () => {
     expect(mockRecompute).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('Peso guardado')).toBeOnTheScreen();
     expect(screen.getByTestId('progress-today-weight').props.value).toBe('');
+  });
+
+  // ADR-P034 Amendment A (FEATURE-023 S-A): saved progress shows; no new weight.
+  it('shows saved progress without access, with "Activate Pro", and locks today\'s weight', async () => {
+    configureEntitlementEnforcement(true);
+    setEntitlementAccess('user-1', false);
+    try {
+      await render(<ProgressTab />);
+
+      expect(screen.getByTestId('subscription-access-notice')).toBeOnTheScreen();
+      expect(screen.getByText('Activate Pro')).toBeOnTheScreen();
+      await fireEvent.changeText(screen.getByTestId('progress-today-weight'), '70');
+      await fireEvent.press(screen.getByTestId('progress-today-weight-save'));
+      expect(mockAddBodyWeight).not.toHaveBeenCalled();
+      expect(screen.getByTestId('progress-today-weight-save')).toBeDisabled();
+    } finally {
+      await act(async () => {
+        configureEntitlementEnforcement(false);
+      });
+    }
   });
 
   it.each([

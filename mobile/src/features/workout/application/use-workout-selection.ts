@@ -59,8 +59,27 @@ export function useWorkoutSelection(): WorkoutSelectionState {
     if (!saved || live.status !== 'ready') return live;
     return { ...live, routine: { ...saved, progression: live.routine.progression } };
   }, [generationAllowed, live, planRevisions]);
+  const savedWithoutAccess = useMemo(
+    () => (generationAllowed ? null : planAsRoutine(planRevisions)),
+    [generationAllowed, planRevisions],
+  );
 
-  if (!generationAllowed) return { kind: 'subscription' };
+  // ADR-P034 Amendment A: without access nothing is generated, but the saved
+  // week still shows as it was.
+  if (!generationAllowed) {
+    return savedWithoutAccess
+      ? {
+          kind: 'ready',
+          selection: {
+            status: 'ready',
+            routine: savedWithoutAccess,
+            availableEquipment: [],
+            unsupportedEquipment: [],
+          },
+          sessionMinutes: profile?.sessionDurationMins ?? null,
+        }
+      : { kind: 'subscription' };
+  }
   if (
     dashboardStatus === 'idle' ||
     dashboardStatus === 'loading' ||

@@ -2260,7 +2260,7 @@ export const en = {
   'subscription.readOnlyTitle': 'AppFitnessRD is in read-only mode',
   'subscription.readOnlyBody':
     'Your saved data is safe and available. Renew or restore your subscription to save changes, sync edits, resolve conflicts, or generate a new iCoach plan.',
-  'subscription.open': 'View subscription',
+  'subscription.open': 'Activate Pro',
   'subscription.requiredTitle': 'You need an active subscription to save this',
   'subscription.requiredKeptBody':
     'What you logged is still saved on your phone and will sync once your subscription is active.',

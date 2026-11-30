@@ -64,7 +64,13 @@ export function GeneratedWorkoutPlan() {
       </Banner>
     );
   }
-  return <GeneratedWorkoutPlanView selection={state.selection} />;
+  return (
+    <>
+      {/* ADR-P034 Amendment A: the saved week shows, with "Activar Pro". */}
+      <SubscriptionAccessNotice readOnlyOnly />
+      <GeneratedWorkoutPlanView selection={state.selection} />
+    </>
+  );
 }
 
 /**

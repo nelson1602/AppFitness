@@ -18,11 +18,20 @@ export class EntitlementRequiredError extends Error {
 }
 
 let snapshot: EntitlementAccessSnapshot = { mode: 'unregulated', userId: null };
+/**
+ * In `read-only`: when access ended, as the provider reported it (ISO), or
+ * `null` when unknown. The read-only view clock freezes on it (ADR-P034
+ * Amendment A item 3). `null` in every other mode.
+ */
+let accessEndedAt: string | null = null;
 const listeners = new Set<() => void>();
 
-function publish(next: EntitlementAccessSnapshot): void {
-  if (next.mode === snapshot.mode && next.userId === snapshot.userId) return;
+function publish(next: EntitlementAccessSnapshot, endedAt: string | null = null): void {
+  if (next.mode === snapshot.mode && next.userId === snapshot.userId && endedAt === accessEndedAt) {
+    return;
+  }
   snapshot = next;
+  accessEndedAt = endedAt;
   for (const listener of listeners) listener();
 }
 
@@ -37,16 +46,33 @@ export function beginEntitlementCheck(userId: string): void {
   publish({ mode: 'checking', userId });
 }
 
-/** Publishes only provider evidence already protected by session-generation checks. */
-export function setEntitlementAccess(userId: string, active: boolean): void {
+/**
+ * Publishes only provider evidence already protected by session-generation
+ * checks. `endedAt` is when access ended, when the provider says so; it is
+ * kept only for `read-only`.
+ */
+export function setEntitlementAccess(
+  userId: string,
+  active: boolean,
+  endedAt: string | null = null,
+): void {
   if (snapshot.mode === 'unregulated') return;
-  publish({ mode: active ? 'active' : 'read-only', userId });
+  publish({ mode: active ? 'active' : 'read-only', userId }, active ? null : validInstant(endedAt));
+}
+
+function validInstant(value: string | null): string | null {
+  return value !== null && Number.isFinite(Date.parse(value)) ? value : null;
 }
 
 /** Account transitions fail closed until the new owner's provider read finishes. */
 export function resetEntitlementAccess(): void {
   if (snapshot.mode === 'unregulated') return;
   publish({ mode: 'checking', userId: null });
+}
+
+/** When read-only access ended, if the provider said; otherwise `null`. */
+export function getAccessEndedAt(): string | null {
+  return accessEndedAt;
 }
 
 export function getEntitlementAccess(): EntitlementAccessSnapshot {

@@ -41,8 +41,19 @@ export type SubscriptionReporter = (scope: string, error: unknown) => void;
 export interface EntitlementAccessPublisher {
   configure(enabled: boolean): void;
   begin(userId: string): void;
-  set(userId: string, active: boolean): void;
+  /** `endedAt`: when inactive, the provider's expiry, if it reported one. */
+  set(userId: string, active: boolean, endedAt?: string | null): void;
   reset(): void;
+}
+
+/** Publishes provider access, carrying a known expiry only for inactive access. */
+function publishAccess(
+  publisher: EntitlementAccessPublisher,
+  userId: string,
+  access: PurchaseAccessSnapshot,
+): void {
+  if (!access.isActive && access.expiresAt) publisher.set(userId, false, access.expiresAt);
+  else publisher.set(userId, access.isActive);
 }
 
 const NOOP_ACCESS_PUBLISHER: EntitlementAccessPublisher = {
@@ -275,7 +286,7 @@ export function createSubscriptionStore(
         if (!current()) return;
         const reload = reloadOrSettle(owner, reloadsLeft);
         if (reload) return reload;
-        entitlementAccess.set(owner.userId, access.isActive);
+        publishAccess(entitlementAccess, owner.userId, access);
         if (access.isActive) {
           await reconcileActiveAccess(owner);
           if (!current()) return;
@@ -355,7 +366,7 @@ export function createSubscriptionStore(
         try {
           const access = await gateway.restore();
           if (sessions.isSessionCurrent(owner))
-            entitlementAccess.set(owner.userId, access.isActive);
+            publishAccess(entitlementAccess, owner.userId, access);
           if (access.isActive) {
             if (sessions.isSessionCurrent(owner)) await reconcileActiveAccess(owner);
             publish(owner, {

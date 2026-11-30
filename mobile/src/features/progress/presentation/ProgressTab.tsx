@@ -5,9 +5,10 @@ import { loadHomeData, useHomeData } from '@/features/dashboard/application/use-
 import { isoWeekStart } from '@/features/icoach/domain/progress-analysis';
 import { useGoalStore } from '@/features/profile/application/goal.store';
 import { TabScreen } from '@/features/shell/presentation/tab-screen';
-import { useLocalDay } from '@/shared/application/local-day';
+import { SubscriptionAccessNotice } from '@/features/subscriptions/presentation/SubscriptionAccessNotice';
+import { useIsReadOnly, useViewDay } from '@/shared/application/view-clock';
 import { useLocalization } from '@/shared/localization';
-import { Banner } from '@/shared/presentation';
+import { Banner, PaidWriteDisabledProvider } from '@/shared/presentation';
 
 import { canSeedDevHistory } from '@/features/weekly-plan/application/dev-history-seed';
 import { useWeeklyPlanStore } from '@/features/weekly-plan/application/weekly-plan.store';
@@ -33,7 +34,9 @@ export function ProgressTab() {
   const bodyMeasurements = useProgressStore((s) => s.bodyMeasurements);
   const weekActivity = useProgressStore((s) => s.weekActivity);
   const targetWeightKg = useGoalStore((s) => s.goal?.targetWeightKg ?? null);
-  const today = useLocalDay((s) => s.today);
+  // ADR-P034 Amendment A: in read-only the week summary is the frozen week.
+  const today = useViewDay();
+  const readOnly = useIsReadOnly();
   const { summary, currentWeightKg } = useHomeData();
   const pastWeeks = useWeeklyPlanStore((s) => s.pastWeeks);
   const seedHistory = useWeeklyPlanStore((s) => s.seedHistory);
@@ -76,14 +79,18 @@ export function ProgressTab() {
 
   return (
     <TabScreen>
-      <WeightPanel
-        chart={buildWeightChart(bodyWeights, targetWeightKg)}
-        currentWeightKg={currentWeightKg}
-        hasTarget={targetWeightKg !== null}
-        onSave={saveTodayWeight}
-        saveFailed={error !== null && status === 'ready'}
-        saving={status === 'saving'}
-      />
+      {/* ADR-P034 Amendment A: saved progress shows; today's weight is locked. */}
+      <SubscriptionAccessNotice readOnlyOnly />
+      <PaidWriteDisabledProvider disabled={readOnly}>
+        <WeightPanel
+          chart={buildWeightChart(bodyWeights, targetWeightKg)}
+          currentWeightKg={currentWeightKg}
+          hasTarget={targetWeightKg !== null}
+          onSave={saveTodayWeight}
+          saveFailed={error !== null && status === 'ready'}
+          saving={status === 'saving'}
+        />
+      </PaidWriteDisabledProvider>
       <MeasurementsPanel tiles={buildMeasurementTiles(bodyMeasurements)} />
       <WeekSummaryPanel week={week} />
       <PastWeeksPanel

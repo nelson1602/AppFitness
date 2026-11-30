@@ -429,4 +429,51 @@ describe('GeneratedWorkoutPlan — the saved week (ADR-P042, v8 Block 3)', () =>
       screen.getByText(/After 2 successful sessions: increase load by 2.5%/),
     ).toBeOnTheScreen();
   });
+
+  // ADR-P034 Amendment A (FEATURE-023 S-A): locked, never hidden.
+  it('shows the saved week without access, with "Activate Pro", generating nothing', async () => {
+    mockLanguage = 'en';
+    mockDashboardState = {
+      status: 'ready',
+      data: {
+        wellness: 'absent',
+        assessment: { assessment: { training: { excludedMovements: [] } } },
+      },
+      refresh: mockRefreshDashboard,
+    };
+    mockProfileState = {
+      status: 'ready',
+      profile: { equipment: ['dumbbell'], sessionDurationMins: 45 },
+      load: mockLoadProfile,
+    };
+    mockSaved = {
+      ...readySelection.routine,
+      schedule: readySelection.routine.schedule.map((day) =>
+        day.weekday === 'THURSDAY'
+          ? { weekday: 'THURSDAY', kind: 'TRAINING', sessionKey: 'session.full_body_1' }
+          : day,
+      ),
+      progression: [],
+    };
+    mockRevisions = [{ id: 'week-1' }];
+    const select = jest.spyOn(
+      jest.requireActual('../application/workout-routine.service'),
+      'selectWorkoutRoutine',
+    );
+    // Returned only after the test restores access, when the screen re-renders.
+    select.mockClear().mockReturnValue(readySelection);
+    configureEntitlementEnforcement(true);
+    setEntitlementAccess('user-1', false);
+    try {
+      await render(<GeneratedWorkoutPlan />);
+
+      expect(screen.getByTestId('subscription-access-notice')).toBeOnTheScreen();
+      expect(screen.getByLabelText('Thursday: Session 1 · Full body')).toBeOnTheScreen();
+      expect(select).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => {
+        configureEntitlementEnforcement(false);
+      });
+    }
+  });
 });

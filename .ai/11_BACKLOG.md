@@ -3455,7 +3455,7 @@ The minimum smartwatch integration for Play review (owner decisions, 2026-11-17)
 
 ## [FEATURE-023] Hard Paywall: One-Month Trial, Then Read-Only (ADR-P034 Amendment A)
 
-Status: Proposed — plan only, awaiting owner approval (codex/hard-paywall-plan)
+Status: In progress — ADR-P034 Amendment A accepted; S-A to S-E approved (owner, 2026-11-30); S-A on codex/paywall-s-a
 Priority: P1
 Type: Feature
 Owner: Engineering
@@ -3481,13 +3481,16 @@ After the trial there is no free tier. Without `appfitness_pro`, nothing writes 
 
 ### Slices (each with tests, after approval)
 
-- [ ] S-A Frozen read-only clock; saved plan and routine visible; no new revision; rebalance, carry-over and the real-time week frozen; tab controls disabled with one call to action; mobile route scope test
+- [x] S-A Frozen read-only clock (provider expiry, else first seen read-only per account); the saved week shows on Nutrición, Plan alimentario, Entrenamientos, Plan completo and Inicio; no new revision or regeneration; rebalance, carry-over, activity bonus, moves and Coach changes not recalculated; "Activar Pro" on every product screen; today's weight and the evaluation locked; mobile route scope test (codex/paywall-s-a)
 - [ ] S-B Health Connect gate plus a last-synced snapshot; notifications rule version with the single "Activa Pro" item
 - [ ] S-C Paywall with monthly + annual (annual highlighted, saving from store prices, trial only when eligible)
 - [ ] S-D Data export in Perfil (share sheet, no new dependency)
 - [ ] S-E Maestro `subscription-expired-readonly.yml` on the emulator; API scope test widened
-- [ ] Owner, consoles: RevenueCat annual product in offering `default`; Play base plans and trial offers; App Store group
-- [ ] Owner decisions: trial start (store trial with a payment method, or app-granted), existing testers on activation, medical free text in the export
+- [ ] S-F App trial (owner decision 1): server-side trial start per account (migration, existing accounts = creation date), the server's paid-write authorization accepts an active trial, the app reads and caches the trial end, the day-20 dismissible prompt and the Inicio days-left banner, and the frozen instant uses the trial end. Needs its own go-ahead on the order (it is the decision behind S-A..S-E, not one of them)
+- [ ] S-G Build-time check: a release build without a valid public RevenueCat key fails
+- [ ] Owner, consoles: RevenueCat annual product in offering `default`; Play base plans each with a 10-day free trial for new customers; App Store group with the same introductory offer
+- [ ] Owner: promotional Pro for existing testers from the backoffice before activation (decision 2)
+- [x] Owner decisions (2026-11-30): app-granted 30-day trial with the day-20 prompt and a 10-day store trial; testers get promotional Pro; the export excludes medical free text
 - [ ] Activation gate (separate, not in this feature): Railway provider secrets, build key, FEATURE-012 S-5/S-6 evidence and counsel (ADR-P034 D12)
 
 ---

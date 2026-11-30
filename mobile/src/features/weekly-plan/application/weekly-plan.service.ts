@@ -6,6 +6,7 @@ import {
 } from '@/features/nutrition/infrastructure/food-log.repository';
 import { listBodyWeights } from '@/features/progress/infrastructure/progress.repository';
 import { listRecentWorkoutLogs } from '@/features/workout/infrastructure/workout.repository';
+import { hasPaidMutationAccess } from '@/shared/application/entitlement-access';
 
 import { computeWeekAdherence, type WeekAdherence, type WeekLogs } from '../domain/adherence';
 import { buildWeeklyPlanContent } from '../domain/build-plan';
@@ -125,6 +126,14 @@ async function saveRevision(
   );
 }
 
+/** The most recent saved week among `past` (newest week first), read-only. */
+function latestSavedWeek(past: readonly WeeklyPlan[]): CurrentPlanResult {
+  const newest = past[0]?.weekStart;
+  if (newest === undefined) return { status: 'gap' };
+  const revisions = past.filter((revision) => revision.weekStart === newest);
+  return { status: 'ready', revisions, current: revisions[revisions.length - 1] };
+}
+
 /**
  * This week's plan. Created once, on the first call of the week (offline
  * included), from the data at that moment; afterwards it is only read
@@ -141,6 +150,9 @@ export async function ensureCurrentWeekPlan(now: Date = new Date()): Promise<Cur
   }
 
   const past = await listPastPlanRevisions(userId, weekStart);
+  // ADR-P034 Amendment A: without access no plan is generated; the last saved
+  // week stays visible as it was (or nothing, before the first save).
+  if (!hasPaidMutationAccess(userId)) return latestSavedWeek(past);
   const byWeek = (week: string) => past.filter((revision) => revision.weekStart === week);
   const lastWeek = byWeek(previousWeekStart(weekStart));
   const weekBefore = byWeek(previousWeekStart(previousWeekStart(weekStart)));

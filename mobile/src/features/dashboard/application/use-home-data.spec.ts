@@ -6,6 +6,7 @@ import { useGoalStore } from '@/features/profile/application/goal.store';
 import { useProfileStore } from '@/features/profile/application/profile.store';
 import { useProgressStore } from '@/features/progress/application/progress.store';
 import { useWellnessSafetyProfileStore } from '@/features/wellness/application/wellness-safety-profile.store';
+import { useWeeklyPlanStore } from '@/features/weekly-plan/application/weekly-plan.store';
 import { useWorkoutStore } from '@/features/workout/application/workout.store';
 
 import { checkLocalDay } from '@/shared/application/local-day';
@@ -291,6 +292,66 @@ describe('useHomeData', () => {
       expect(result.current.summary.coach).toBe('no-plan');
     },
   );
+
+  // ADR-P034 Amendment A (FEATURE-023 S-A): locked, never hidden; nothing recalculated.
+  describe('read-only', () => {
+    const week = ['19', '20', '21', '22', '23', '24', '25'].map((d) => `2026-10-${d}`);
+    const saved = {
+      id: 'plan-1',
+      userId: 'u1',
+      weekStart: '2026-10-19',
+      revision: 1,
+      effectiveFrom: '2026-10-19',
+      trigger: 'WEEKLY',
+      loadStep: 0,
+      ruleVersions: {},
+      createdAt: '2026-10-19T08:00:00.000Z',
+      plan: {
+        days: week.map((date, i) => ({
+          date,
+          meals: [],
+          workout:
+            i === 0
+              ? { kind: 'TRAINING', sessionKey: 'saved-a', focusKey: 'f', exercises: [] }
+              : { kind: 'RECOVERY', recovery: 'FULL_REST' },
+        })),
+      },
+    };
+
+    afterEach(() => useWeeklyPlanStore.setState({ revisions: [] }));
+
+    it('shows the saved week as it was, generating nothing', async () => {
+      mockMode = 'read-only';
+      useWeeklyPlanStore.setState({ revisions: [saved] as never });
+
+      const { result } = await renderHook(() => useHomeData(NOW));
+
+      expect(mockSelect).not.toHaveBeenCalled();
+      expect(result.current.routine?.sessions.map((s) => s.key)).toEqual(['saved-a']);
+    });
+
+    it('keeps logged activity visible but adds no bonus and reports no Coach change', async () => {
+      mockMode = 'read-only';
+      mockStores.workout = {
+        ...mockStores.workout,
+        workoutLogs: [
+          {
+            id: 'run',
+            name: 'Correr 15 min',
+            startedAt: localIso(23, 9),
+            finishedAt: localIso(23, 10),
+          },
+        ],
+        activitySets: { run: [] },
+      };
+
+      const { result } = await renderHook(() => useHomeData(NOW));
+
+      expect(result.current.summary.calories?.activityBonus ?? 0).toBe(0);
+      expect(result.current.latestChange).toBeNull();
+      expect(result.current.carryOver).toBeNull();
+    });
+  });
 
   it("passes today's evaluation: BMI and macros eaten against the iCoach targets", async () => {
     const { result } = await renderHook(() => useHomeData(NOW));

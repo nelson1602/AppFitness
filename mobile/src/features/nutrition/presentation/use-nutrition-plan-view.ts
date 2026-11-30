@@ -6,8 +6,9 @@ import { useProfileStore } from '@/features/profile/application/profile.store';
 import type { DataRequirement } from '@/features/dashboard/domain/dashboard.types';
 import { useWeeklyPlanStore } from '@/features/weekly-plan/application/weekly-plan.store';
 import { effectivePlanDay } from '@/features/weekly-plan/domain/adherence';
-import { localDateOf, weekDates } from '@/features/weekly-plan/domain/week';
+import { weekDates } from '@/features/weekly-plan/domain/week';
 import { useEntitlementAccess } from '@/shared/application/use-entitlement-access';
+import { useViewDay } from '@/shared/application/view-clock';
 
 import { useDietaryPreferenceStore } from '../application/dietary-preference.store';
 import { selectMealPlan } from '../application/meal-plan.service';
@@ -25,7 +26,8 @@ export type NutritionPlanViewState =
   | { kind: 'gap'; missing: readonly DataRequirement[] }
   | {
       kind: 'ready';
-      plan: MealPlan;
+      /** The live plan; `null` in read-only, where only the saved week shows. */
+      plan: MealPlan | null;
       days: readonly ViewDay[];
       todayIndex: number;
       /** Whether this week's plan is saved (days 1–7); false before the first save. */
@@ -56,16 +58,19 @@ export function useNutritionPlanView() {
   const plan = useWeeklyPlanStore();
   const currentPlan = plan.current;
   const planRevisions = plan.revisions;
-  const today = localDateOf(new Date().toISOString());
+  // ADR-P034 Amendment A: in read-only "today" is the frozen instant's day.
+  const today = useViewDay();
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const entitlement = useEntitlementAccess();
   const generationAllowed = entitlement.mode === 'unregulated' || entitlement.mode === 'active';
+  const readOnly = entitlement.mode === 'read-only';
 
   useEffect(() => {
     void refresh();
     void loadPreferences();
     void useWeeklyPlanStore.getState().load();
-  }, [refresh, loadPreferences]);
+    // Reloaded when access settles, so a week the check held back is built.
+  }, [refresh, loadPreferences, entitlement.mode]);
 
   const userId = getSession()?.user.id ?? null;
   const profileCountry = useProfileStore((s) => s.profile?.country);
@@ -87,8 +92,8 @@ export function useNutritionPlanView() {
   );
 
   const days = useMemo<ViewDay[]>(() => {
-    if (selection.status !== 'ready') return [];
-    const live = selection.plan.days;
+    // Read-only has no live plan: the saved week shows on its own.
+    const live = selection.status === 'ready' ? selection.plan.days : [];
     const fromLive = (index: number): ViewDay => {
       const day = live[index];
       return {
@@ -142,7 +147,12 @@ export function useNutritionPlanView() {
   if (status === 'web-unavailable' || prefStatus === 'web-unavailable') {
     state = { kind: 'web-unavailable' };
   } else if (!generationAllowed) {
-    state = { kind: 'subscription' };
+    // ADR-P034 Amendment A: locked, never hidden — the saved week shows as it
+    // was; with nothing saved yet there is only the call to action.
+    state =
+      readOnly && currentPlan && shownDays.length > 0
+        ? { kind: 'ready', plan: null, days: shownDays, todayIndex, saved: true }
+        : { kind: 'subscription' };
   } else if (status === 'loading' || status === 'idle' || preferencesLoading) {
     state = { kind: 'loading' };
   } else if (error || selection.status === 'error') {
@@ -167,8 +177,9 @@ export function useNutritionPlanView() {
     isDone: (slot: MealSlot) => (shownDay?.date ? done.has(`${shownDay.date}|${slot}`) : false),
     /** ADR-P040 Addendum BUG-056: food logged under this meal outside the plan. */
     isLogged: (slot: MealSlot) => (shownDay?.date ? logged.has(`${shownDay.date}|${slot}`) : false),
+    // No meal action is offered without access (ADR-P034 Amendment A).
     onEaten:
-      plan.current && shownDay?.date
+      !readOnly && plan.current && shownDay?.date
         ? (slot: MealSlot) => {
             // v10-B / v11-A: a fitted or adjusted meal logs the portions shown.
             const meal = shownDay.meals.find((candidate) => candidate.slot === slot);
@@ -183,7 +194,7 @@ export function useNutritionPlanView() {
         : null,
     /** v10-B, a covered day: eat the light option instead of the meal. */
     onLightOption:
-      plan.current && shownDay?.date
+      !readOnly && plan.current && shownDay?.date
         ? (slot: MealSlot) => {
             const option = shownDay.meals.find((candidate) => candidate.slot === slot)?.rebalance
               ?.lightOption;
@@ -196,7 +207,7 @@ export function useNutritionPlanView() {
         : null,
     /** v10-B: skip a pending meal today ("Omitir"). */
     onSkip:
-      shownDay?.isToday && shownDay.date
+      !readOnly && shownDay?.isToday && shownDay.date
         ? (slot: MealSlot) => {
             void useSkippedMealsStore.getState().skip(shownDay.date as string, slot);
           }

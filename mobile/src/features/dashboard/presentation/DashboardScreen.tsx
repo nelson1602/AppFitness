@@ -3,6 +3,8 @@ import { useCallback } from 'react';
 
 import { WatchCard } from '@/features/health-connect/presentation/WatchCard';
 import { TabScreen } from '@/features/shell/presentation/tab-screen';
+// Direct import: the barrel would also load the subscription store composition.
+import { SubscriptionAccessNotice } from '@/features/subscriptions/presentation/SubscriptionAccessNotice';
 import {
   rebalanceCoachChange,
   useTodayRebalance,
@@ -78,6 +80,8 @@ export function DashboardScreen() {
   return (
     <TabScreen>
       <PlanChangePrompt />
+      {/* ADR-P034 Amendment A: everything saved shows, with "Activar Pro". */}
+      <SubscriptionAccessNotice readOnlyOnly />
       <GoalCard goalType={goalType} summary={summary} />
       <CoachCard
         carryOver={carryOver}
