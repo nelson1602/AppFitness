@@ -135,6 +135,7 @@ export interface AppTrialView {
 export function useAppTrial(): AppTrialView {
   const trialEndsAt = useStore(accessCombiner.state, (s) => s.trial?.endsAt ?? null);
   const subscribed = useStore(accessCombiner.state, (s) => s.provider?.active === true);
+  // Day granularity: the local day re-renders this, and the count is read then.
   useLocalDay((s) => s.today);
-  return { daysLeft: trialDaysLeft(trialEndsAt, Date.now()), subscribed };
+  return { daysLeft: trialDaysLeft(trialEndsAt), subscribed };
 }

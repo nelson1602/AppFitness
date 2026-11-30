@@ -369,10 +369,14 @@ describe('SubscriptionService', () => {
         lastFetchedAt: null,
         lastReconciledAt: EVENT_TIME,
       };
-      await expect(service.getStatus(USER_ID)).resolves.toMatchObject({ trial });
+      await expect(service.getStatus(USER_ID)).resolves.toMatchObject({
+        trial,
+      });
 
       prisma.user.findUnique.mockResolvedValueOnce(null);
-      await expect(service.getStatus(USER_ID)).resolves.toMatchObject({ trial: null });
+      await expect(service.getStatus(USER_ID)).resolves.toMatchObject({
+        trial: null,
+      });
     } finally {
       jest.setSystemTime(new Date(EVENT_TIME.getTime() + 24 * 60 * 60 * 1000));
     }
