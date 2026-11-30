@@ -28,6 +28,15 @@ the provider App User ID; it sends no email, username or health/fitness
 attributes. Real purchase validation requires a fresh native development/store
 build and store sandbox configuration—Expo Go is not evidence.
 
+**Release builds need the key** (ADR-P034 Amendment A item 10, FEATURE-023
+S-G). `app.config.js` runs `scripts/check-release-revenuecat-key.js`: an EAS
+build (cloud or `eas build --local`) of any profile except `development` and
+`e2e` fails unless the platform key is set with the right prefix and no Test
+Store key is present. Set `EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY` (and the iOS
+key for iOS) as an EAS environment variable for the profile's environment
+(`internal` uses `development`, `production` uses `production`). `expo start`,
+`expo export`, CI and Jest are not EAS builds and are unaffected.
+
 The `/subscription` screen (S-3, dashboard entry "Subscription") renders the
 store offer, purchase, restore and management through that boundary. Without a
 matching key it shows that subscriptions are unavailable and never displays an
