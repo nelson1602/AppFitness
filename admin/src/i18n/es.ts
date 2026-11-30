@@ -3,7 +3,7 @@
 
 export const es = {
   app: {
-    name: 'AppFitness',
+    name: 'AppFitnessRD',
     subtitle: 'Backoffice',
     loading: 'Cargando…',
     skipToContent: 'Saltar al contenido',
