@@ -156,7 +156,13 @@ function Routes({
     case paths.login:
       return hasHome ? <Loading /> : <p>{es.app.noAccess}</p>;
     case paths.dashboard:
-      return guard('metrics.read', <DashboardScreen />);
+      return guard(
+        'metrics.read',
+        <DashboardScreen
+          canReadUsers={can(me, 'users.read')}
+          canReadAudit={can(me, 'audit.read')}
+        />,
+      );
     case paths.users:
       return guard(
         'users.read',
