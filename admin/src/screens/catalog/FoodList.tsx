@@ -1,3 +1,4 @@
+import { catalogFoodName, type CatalogLanguage } from './catalogLanguage';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { errorMessage } from '../../api/client';
@@ -31,7 +32,13 @@ function isListStatus(value: string): value is ListStatus {
   return (LIST_STATUSES as readonly string[]).includes(value);
 }
 
-export function FoodList({ onNotice }: { onNotice: NotifyFn }) {
+export function FoodList({
+  onNotice,
+  language,
+}: {
+  onNotice: NotifyFn;
+  language: CatalogLanguage;
+}) {
   const [q, setQ] = useState('');
   const [kind, setKind] = useState<FoodKind | ''>('');
   const [status, setStatus] = useState<ListStatus | ''>('');
@@ -142,7 +149,7 @@ export function FoodList({ onNotice }: { onNotice: NotifyFn }) {
           {data.items.length === 0 ? (
             <p>{t.empty}</p>
           ) : (
-            <FoodTable foods={data.items} />
+            <FoodTable foods={data.items} language={language} />
           )}
           <Pagination
             page={data.page}
@@ -156,7 +163,13 @@ export function FoodList({ onNotice }: { onNotice: NotifyFn }) {
   );
 }
 
-function FoodTable({ foods }: { foods: CatalogFoodView[] }) {
+function FoodTable({
+  foods,
+  language,
+}: {
+  foods: CatalogFoodView[];
+  language: CatalogLanguage;
+}) {
   const t = es.catalog.foods;
   return (
     <div className="table-wrap">
@@ -177,7 +190,9 @@ function FoodTable({ foods }: { foods: CatalogFoodView[] }) {
           {foods.map((food) => (
             <tr key={food.id}>
               <th scope="row">
-                <a href={href(paths.catalogFood(food.id))}>{food.name}</a>
+                <a href={href(paths.catalogFood(food.id))}>
+                  {catalogFoodName(food, language)}
+                </a>
               </th>
               <td>{food.brand ?? es.common.dash}</td>
               <td>{es.catalog.kinds[food.kind]}</td>

@@ -1,3 +1,4 @@
+import { catalogExerciseLabels, type CatalogLanguage } from './catalogLanguage';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { errorMessage } from '../../api/client';
@@ -12,7 +13,7 @@ import { es } from '../../i18n/es';
 const PAGE_SIZE = 25;
 
 /** Read-only: phones receive the exercise catalogue with the app. */
-export function ExerciseList() {
+export function ExerciseList({ language }: { language: CatalogLanguage }) {
   const [q, setQ] = useState('');
   const [query, setQuery] = useState<ExerciseListQuery>({
     q: '',
@@ -59,7 +60,7 @@ export function ExerciseList() {
           {data.items.length === 0 ? (
             <p>{t.empty}</p>
           ) : (
-            <ExerciseTable exercises={data.items} />
+            <ExerciseTable exercises={data.items} language={language} />
           )}
           <Pagination
             page={data.page}
@@ -73,7 +74,13 @@ export function ExerciseList() {
   );
 }
 
-function ExerciseTable({ exercises }: { exercises: CatalogExercise[] }) {
+function ExerciseTable({
+  exercises,
+  language,
+}: {
+  exercises: CatalogExercise[];
+  language: CatalogLanguage;
+}) {
   const t = es.catalog.exercises;
   return (
     <div className="table-wrap">
@@ -88,14 +95,17 @@ function ExerciseTable({ exercises }: { exercises: CatalogExercise[] }) {
           </tr>
         </thead>
         <tbody>
-          {exercises.map((exercise) => (
-            <tr key={exercise.id}>
-              <th scope="row">{exercise.name}</th>
-              <td>{exercise.muscleGroup}</td>
-              <td>{exercise.category}</td>
-              <td>{exercise.instructions ?? es.common.dash}</td>
-            </tr>
-          ))}
+          {exercises.map((exercise) => {
+            const labels = catalogExerciseLabels(exercise, language);
+            return (
+              <tr key={exercise.id}>
+                <th scope="row">{labels.name}</th>
+                <td>{labels.muscleGroup}</td>
+                <td>{labels.category}</td>
+                <td>{exercise.instructions ?? es.common.dash}</td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
