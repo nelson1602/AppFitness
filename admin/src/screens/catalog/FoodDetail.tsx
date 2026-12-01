@@ -78,10 +78,12 @@ export function FoodDetail({
       <p>
         <a href={href(paths.catalog)}>{es.catalog.detail.back}</a>
       </p>
-      <h1 id="catalog-food-title">
-        {food ? catalogFoodName(food, language) : es.catalog.title}
-      </h1>
-      {languageControl}
+      <div className="catalog-heading">
+        <h1 id="catalog-food-title">
+          {food ? catalogFoodName(food, language) : es.catalog.title}
+        </h1>
+        {languageControl}
+      </div>
       <Banner message={notice} onDismiss={onDismissNotice} />
       {error ? <ErrorText>{errorMessage(error)}</ErrorText> : null}
       {loading && !data ? <Loading /> : null}

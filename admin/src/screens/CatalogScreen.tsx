@@ -23,7 +23,7 @@ const panelId = (tab: Tab) => `catalog-panel-${tab}`;
 export function CatalogScreen({ foodId }: { foodId?: string }) {
   const [language, setLanguage] = useState<CatalogLanguage>('es');
   const languageControl = (
-    <div className="field">
+    <div className="field catalog-language">
       <label htmlFor="catalog-language">{es.catalog.language}</label>
       <select
         id="catalog-language"
@@ -74,8 +74,10 @@ export function CatalogScreen({ foodId }: { foodId?: string }) {
 
   return (
     <section aria-labelledby="catalog-title">
-      <h1 id="catalog-title">{es.catalog.title}</h1>
-      {languageControl}
+      <div className="catalog-heading">
+        <h1 id="catalog-title">{es.catalog.title}</h1>
+        {languageControl}
+      </div>
       <Banner message={message} onDismiss={() => setNotice(null)} />
       <div className="tabs" role="tablist" aria-label={es.catalog.tabsLabel}>
         {TABS.map((value) => (
