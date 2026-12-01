@@ -85,11 +85,14 @@ La pestaña activa muestra su nombre; las demás, solo el ícono.
   - **Registrar comida:** botones de comida centrados; categorías Frecuentes, Todos, Bebidas, Dulces, Comida rápida, Frituras, Básicos, Platos y Mis alimentos con barra deslizable visible; búsqueda; porciones; favoritos con estrella; veces registrado; **"¿No lo encuentras? Crear alimento"** (nombre, porción, calorías) que se guarda en la base del usuario.
   - La base de alimentos debe crecer con tres fuentes: USDA FoodData Central (importación fijada según ADR-P013), una base de alimentos dominicanos (cada uno con su fuente documentada y nombre en español e inglés) y los alimentos creados por el usuario. Lo que más registra el usuario aparece primero. Open Food Facts no se usa.
 - **Progreso:** gráfica de peso con línea de meta, registrar peso, medidas y resumen semanal.
-  - **Semanas anteriores (plan vs. lo cumplido):** lista de las semanas pasadas, cada una con un anillo de cumplimiento (verde ≥ 85 %, cian ≥ 65 %, naranja menos), "X de Y entrenamientos · N % de las comidas". Al tocar una semana se abre el detalle:
-    - **Entrenamientos:** cada sesión que el iCoach planificó (día y nombre) con "Cumplido" o "No realizado".
-    - **Alimentación:** % de comidas del plan cumplidas, días dentro de la meta de calorías (de 7), promedio diario contra la meta.
-    - **Peso:** cambio en la semana.
-    - **iCoach:** una frase con lo que ajustó para la semana siguiente (mantener la carga si faltaron entrenamientos, subirla si se cumplió todo; recordar la meta de calorías si hubo pocos días dentro).
+  - **Semanas anteriores (plan vs. lo cumplido):** lista de las semanas pasadas, cada una con un anillo de cumplimiento (verde ≥ 85 %, cian ≥ 65 %, naranja menos), "X de Y entrenamientos · N % de las comidas". El domingo encabeza la lista la semana en curso con "Provisional". Al tocar una semana se abre su **reporte semanal del Coach** (Pro, ADR-P052):
+    - **Comidas del plan:** % total y por comida (Desayuno, Almuerzo, Merienda, Cena: "X de Y · N %").
+    - **Entrenamientos:** cada sesión que el Coach planificó (día y nombre) con "Cumplido" o "No realizado", y "+N entrenamientos extra".
+    - **Calorías:** promedio diario contra la meta, días registrados y días dentro de la meta (de 7).
+    - **Peso:** cambio en la semana, si te acercaste o te alejaste de tu meta, y cuánto falta.
+    - **Lo que ajustó el Coach:** "Durante la semana" (plan actualizado, sesión movida) y "Para la semana siguiente" (carga, calorías, días). Cada línea es una frase con el cambio y su razón; "¿Por qué?" muestra la regla.
+    - El reporte de la semana en curso se abre el domingo y es provisional hasta la medianoche; las semanas terminadas quedan guardadas tal como se cerraron.
+    - Sin Pro (solo lectura) los reportes anteriores se siguen viendo, con un único "Activar Pro"; no se crean reportes nuevos.
     - Cumplimiento = 50 % entrenamientos realizados / planificados + 50 % comidas del plan cumplidas.
 
 ### Plan semanal guardado

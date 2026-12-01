@@ -3479,6 +3479,38 @@ Common Dominican foods have no bundled catalogue entry, so searching them in Spa
 
 ---
 
+## [FEATURE-025] Sunday Coach Report (Weekly Report, Pro, ADR-P052)
+
+Status: In progress — slice 1 on feat/weekly-report (not pushed)
+Priority: P1 (owner 2026-12-01)
+Type: Feature
+Owner: Mobile
+Created: 2026-12-01
+Updated: 2026-12-01
+
+### Description
+
+A deterministic weekly report built from local data (rule `weekly-report@1.0.0`, no language model). It covers meal adherence by slot, workouts done against planned, weight against the goal, average calories against the target, and what the Coach adjusted, each with a plain reason and its rule under "¿Por qué?". It opens on Sunday, and past weeks keep a frozen local copy. It is Pro under ADR-P034 Amendment A: past reports stay readable in read-only.
+
+### Acceptance Criteria
+
+- [x] Slice 1:
+  - rule and tests;
+  - SQLite migration 011 (snapshots, never rewritten);
+  - report screen;
+  - "Semanas anteriores" opens the reports (owner decision 1);
+  - es/en copy;
+  - read-only behaviour.
+- [ ] Slice 2: Inicio card "Tu reporte semanal está listo", shown from Sunday until opened or until Tuesday ends.
+- [ ] Slice 3 (after #289): Sunday reminder through ADR-P050, off by default, 18:00, quiet hours respected, opening the report.
+- [ ] Later (new rule version): list meal rebalance, carry-over, the R2 bonus and R4 lightening from a local journal (ADR-P052 item 7).
+
+### Related Documents
+
+ADR-P052, ADR-P042, ADR-P034, ADR-P050, `docs/design/README.md`
+
+---
+
 ## [BUG-058] Biometric Sign-In Failure on Android (Cannot Reproduce)
 
 Status: Cannot reproduce — diagnosis kept for matching if it returns; hardening implemented on codex/bug058-biometric-hardening (not yet pushed)

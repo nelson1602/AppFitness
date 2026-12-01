@@ -35,7 +35,6 @@ jest.mock('@/features/weekly-plan/domain/adherence', () => ({
 jest.mock('@/features/weekly-plan/application/weekly-plan.service', () => ({
   ensureCurrentWeekPlan: jest.fn(() => new Promise(() => undefined)),
   loadWeekLogs: jest.fn(),
-  loadPastWeeks: jest.fn(),
   loadTodayOverlay: jest.fn(),
   pendingPlanChanges: jest.fn(),
   regenerateCurrentWeek: jest.fn(),
