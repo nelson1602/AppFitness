@@ -418,7 +418,7 @@ export const es = {
   catalog: {
     title: 'Catálogo',
     tabsLabel: 'Secciones del catálogo',
-    language: 'Idioma de los nombres',
+    language: 'Idioma',
     spanish: 'Español',
     english: 'English',
     foodsTab: 'Alimentos',
