@@ -6,6 +6,7 @@ import {
   requireSessionSnapshot,
   type SessionSnapshot,
 } from '@/features/authentication';
+import { subscribeEntitlementAccess } from '@/shared/application/entitlement-access';
 import { isDatabaseUnsupportedOnWebError } from '@/shared/infrastructure/database/web-unsupported';
 import { logError } from '@/shared/infrastructure/logging';
 
@@ -86,3 +87,12 @@ export function selectReport(state: WeeklyReportState, weekStart: string): Weekl
 
 // Reports belong to one account; a session change drops them.
 bindStoreToSession(() => useWeeklyReportStore.setState(INITIAL));
+
+// Pro access resolves after launch (ADR-P034 S-4): once loaded, the reports
+// follow it, so read-only's "Activar Pro" (and, with access, freezing and the
+// Sunday report) never wait for the next screen focus (emulator, 2026-12-01).
+subscribeEntitlementAccess(() => {
+  if (useWeeklyReportStore.getState().status !== 'idle') {
+    void useWeeklyReportStore.getState().load();
+  }
+});
