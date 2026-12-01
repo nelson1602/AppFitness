@@ -15,6 +15,28 @@ const dashboard = {
 };
 
 describe('App', () => {
+  it('opens the compact menu and closes it after navigation or Escape', async () => {
+    const user = userEvent.setup();
+    mockFetch({
+      'GET auth/me': { body: makeMe(['metrics.read']) },
+      'GET metrics/dashboard': { body: dashboard },
+    });
+
+    render(<App />);
+    const menu = await screen.findByRole('button', { name: es.nav.label });
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+    await user.click(menu);
+    expect(menu).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard('{Escape}');
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+    expect(menu).toHaveFocus();
+
+    await user.click(menu);
+    await user.click(screen.getByRole('link', { name: es.nav.dashboard }));
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
   it('shows the login screen when there is no session (401 on /auth/me)', async () => {
     mockFetch({ 'GET auth/me': { status: 401, body: { statusCode: 401 } } });
 
