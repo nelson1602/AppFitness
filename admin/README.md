@@ -25,6 +25,20 @@ Spanish UI; every string lives in `src/i18n/es.ts`.
 - The build emits no inline scripts or styles, so a strict CSP
   (`script-src 'self'; style-src 'self'`) works.
 
+## Install on a phone
+
+Open the deployed HTTPS backoffice at `/admin/` on the intended environment.
+
+- iPhone (Safari): Share → Add to Home Screen, enable Open as Web App when
+  offered, then tap Add.
+- Android (Chrome): open the browser menu and choose Install app or Add to
+  Home screen.
+
+The installed app opens in standalone mode and may ask you to sign in again.
+It requires a network connection and uses the existing same-origin API,
+MFA, session limits, and permissions. It has no service worker or offline
+storage of account data.
+
 ## Development
 
 ```bash

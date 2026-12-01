@@ -1,11 +1,11 @@
-import { existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
-import { Logger } from '@nestjs/common';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { Response } from 'express';
+import { Logger } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import type { Response } from "express";
 
-import { resolveAdminConfig } from '../admin.config';
+import { resolveAdminConfig } from "../admin.config";
 
 /**
  * Serves the built backoffice SPA (`admin/dist`) at /admin (ADR-P049), only
@@ -17,27 +17,27 @@ export function configureAdminSpa(
   app: NestExpressApplication,
   env: NodeJS.ProcessEnv = process.env,
 ): void {
-  const logger = new Logger('AdminSpa');
+  const logger = new Logger("AdminSpa");
   const config = resolveAdminConfig(env);
   if (!config.enabled) return;
   const dir = resolve(
-    config.staticDir ?? join(process.cwd(), '..', 'admin', 'dist'),
+    config.staticDir ?? join(process.cwd(), "..", "admin", "dist"),
   );
-  if (!existsSync(join(dir, 'index.html'))) {
-    logger.warn('Backoffice SPA build not found; /admin is not served');
+  if (!existsSync(join(dir, "index.html"))) {
+    logger.warn("Backoffice SPA build not found; /admin is not served");
     return;
   }
   app.useStaticAssets(dir, {
-    prefix: '/admin',
-    index: 'index.html',
+    prefix: "/admin",
+    index: "index.html",
     fallthrough: true,
     setHeaders: (response: Response, path: string) => {
-      // index.html must always be revalidated; hashed assets can be cached.
+      // Only Vite's hashed build assets may be cached as immutable.
       response.setHeader(
-        'Cache-Control',
-        path.endsWith('index.html')
-          ? 'no-cache'
-          : 'public, max-age=31536000, immutable',
+        "Cache-Control",
+        dirname(path) === join(dir, "assets")
+          ? "public, max-age=31536000, immutable"
+          : "no-cache",
       );
     },
   });
