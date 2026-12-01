@@ -15731,6 +15731,35 @@ reviewed alias table:
 5. Extending the table is a reviewed code change. The server's
    `ES_EN_FOOD_TERMS` is unchanged.
 
+### Amendment BUG-059 — Spanish Names and Spanish-First Ranking
+
+Accepted: 2026-12-01 by the project owner. Decisions:
+1. Spanish names are made at display time; the stored name is unchanged.
+2. Ranking changes on both the server and the phone.
+3. A name is translated all or nothing.
+4. All branded USDA products wait behind "Ver más".
+
+With the app in Spanish, searching "maduro" still listed USDA's English names first ("Maduros sweet plantain chips", "Plantain, raw"). BUG-057 only widened search; it changed no displayed name.
+
+1. **Spanish display names for USDA foods**, rule `food-names-es@1.0.0` in `mobile/.../nutrition/domain/food-names-es.ts`. It is pure and deterministic, and a change in wording is a new rule version.
+   - **Generic foods:** the first comma segment is the food (singular when more segments follow), and later segments describe it. "Plantains, yellow, raw" reads "Plátano maduro, crudo".
+   - **Branded foods:** these have a brand or an all-capitals description. The brand is shown apart, segments naming the brand or repeating the product are dropped, and English noun order becomes Spanish. "MADUROS SWEET PLANTAIN CHIPS, MADUROS" reads "Chips de plátano maduro".
+   - **Word tables:** reviewed tables of nouns (with gender), adjectives, multi-word foods and food-specific meanings ("yellow"/"sweet" plantain → "maduro").
+   - **All or nothing:** any unknown word keeps the English name.
+   - **Applied at one point.** `shownFoodName` / `loggedFoodName` apply the rule in Spanish to USDA foods, so search results, saved foods and logged items all read in Spanish. A USDA food is one from `fdc` results or with a `fdc.` key, also while it is chosen and not yet saved.
+   - **English is unchanged.** Open Food Facts is unchanged; it already sends `product_name_es`.
+2. **The stored name is unchanged (ADR-P012).** The server derives `food_name_snapshot` from the catalogue food and never takes a phone-sent name, so the USDA description stays the stored source name. Older logs read in Spanish too.
+3. **Spanish-first ranking, on the server.** `externalRank` is the source group × 2, plus 1 for a partial match. The groups, in order:
+   1. the shared catalogue's own foods and custom foods;
+   2. Open Food Facts with a Spanish name;
+   3. other Open Food Facts;
+   4. generic USDA;
+   5. branded USDA.
+   
+   Stored foods are ranked together with live hits by their key (`storedFoodGroup`: `fdc.` ranks with USDA, `off.` with Open Food Facts), before the limit, so an imported USDA food no longer pushes Spanish results out of the 15.
+4. **On the phone.** `orderRemoteResults` applies the same groups as a safety net. It hides branded USDA products behind "Ver más productos (N)" unless they are all there is or the search names their brand. Within a group the server order stays.
+5. **Shipping.** The phone side is JS only, with no native change, so it ships via EAS Update to builds with expo-updates. The server side ships with an API deploy; no migration, no contract change.
+
 ### Related Documents
 
 ADR-P012, ADR-P013, ADR-P014, ADR-P034, ADR-P040 D9/D10, `docs/design/FOCUS.md` Block B item 7, `api/DEPLOYMENT.md`

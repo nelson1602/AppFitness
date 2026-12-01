@@ -1593,6 +1593,7 @@ export const es = {
   'nutrition.search.sourceMine': 'Tuyo',
   'nutrition.search.sourceFdc': 'USDA',
   'nutrition.search.sourceOff': 'Open Food Facts',
+  'nutrition.search.more': 'Ver más productos ({n})',
   'nutrition.search.saveError':
     'No pudimos guardar este alimento. Inténtalo de nuevo en un momento.',
   'nutrition.search.saveOffline':

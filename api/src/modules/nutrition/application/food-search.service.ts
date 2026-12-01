@@ -17,10 +17,12 @@ import {
   type ExternalFoodSource,
   type FoodSearchResult,
   externalCatalogKey,
+  externalRank,
   foldText,
   isValidExternalSourceId,
   queryWords,
   rankExternal,
+  storedFoodGroup,
   toSearchResult,
   translateQueryToEnglish,
 } from '../catalog/external-food';
@@ -122,9 +124,15 @@ export class FoodSearchService {
       dbWords.filter((w) => w !== ''),
       limit,
     );
-    const results: FoodSearchResult[] = dbRows.map((row) =>
-      this.rowToResult(row, userId),
-    );
+    // BUG-059: stored foods and live hits are ranked together by source
+    // (Spanish first, USDA last) before the limit, so it never cuts Spanish
+    // results. A stored food ranks as a full match within its source group.
+    const entries: { result: FoodSearchResult; rank: number; order: number }[] =
+      dbRows.map((row, order) => ({
+        result: this.rowToResult(row, userId),
+        rank: storedFoodGroup(row.catalogKey, row.brand) * 2,
+        order,
+      }));
 
     const [off, fdc] = await Promise.all([
       this.searchOff(query, limit),
@@ -157,17 +165,22 @@ export class FoodSearchService {
       }
     }
     const seenFoodIds = new Set(dbRows.map((row) => row.id));
-    for (const item of ranked) {
-      if (results.length >= limit) break;
+    ranked.forEach((item, index) => {
       const key = externalCatalogKey(item.source, item.sourceId);
       const row = imported.get(key);
+      const rank = externalRank(item, query);
+      const order = dbRows.length + index;
       if (!row) {
-        if (!retiredKeys.has(key)) results.push(toSearchResult(item));
+        if (!retiredKeys.has(key))
+          entries.push({ result: toSearchResult(item), rank, order });
       } else if (!seenFoodIds.has(row.id)) {
         seenFoodIds.add(row.id);
-        results.push(this.rowToResult(row, userId));
+        entries.push({ result: this.rowToResult(row, userId), rank, order });
       }
-    }
+    });
+    const results = entries
+      .sort((a, b) => a.rank - b.rank || a.order - b.order)
+      .map((entry) => entry.result);
     return { results: results.slice(0, limit), external };
   }
 

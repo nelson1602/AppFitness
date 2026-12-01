@@ -181,3 +181,48 @@ describe('names shown for foods outside the bundled catalogue (v11-B item c)', (
     expect(item.name).toBe('Chicharron De Cerdo');
   });
 });
+
+// BUG-059: USDA foods read in Spanish when the app is in Spanish; the stored
+// name (the server's snapshot) never changes.
+describe('USDA names in Spanish (BUG-059)', () => {
+  it('translates a USDA search result in Spanish only', () => {
+    expect(shownFoodName('Plantains, yellow, raw', null, 'es', 'usda').name).toBe(
+      'Plátano maduro, crudo',
+    );
+    expect(shownFoodName('Plantains, yellow, raw', null, 'en', 'usda').name).toBe(
+      'Plantains, yellow, raw',
+    );
+    // Not USDA: sentence case as before.
+    expect(shownFoodName('Plantain, raw', null, 'es').name).toBe('Plantain, raw');
+  });
+
+  it('keeps the English name when a word is unknown', () => {
+    expect(shownFoodName('Yuca cups', 'GOYA', 'es', 'usda')).toEqual({
+      name: 'Yuca cups',
+      brandInName: false,
+    });
+  });
+
+  it('names a logged USDA item in Spanish, its brand apart, from the stored snapshot', () => {
+    const item = {
+      catalogKey: 'fdc.2345678',
+      name: 'MADUROS SWEET PLANTAIN CHIPS, MADUROS',
+      brand: 'GOYA',
+    };
+    expect(loggedFoodName(item, 'es')).toBe('Chips de plátano maduro (GOYA)');
+    expect(loggedFoodName(item, 'en')).toBe('Maduros sweet plantain chips, maduros (GOYA)');
+    expect(item.name).toBe('MADUROS SWEET PLANTAIN CHIPS, MADUROS');
+  });
+
+  it('translates a USDA food while it is chosen and not yet saved', () => {
+    expect(loggedFoodName({ catalogKey: 'pending:fdc:1002', name: 'Plantain, raw' }, 'es')).toBe(
+      'Plátano crudo',
+    );
+    expect(
+      loggedFoodName({ catalogKey: 'pending:catalog:fdc.1002', name: 'Plantain, raw' }, 'es'),
+    ).toBe('Plátano crudo');
+    expect(loggedFoodName({ catalogKey: 'off.7501', name: 'Plantain, raw' }, 'es')).toBe(
+      'Plantain, raw',
+    );
+  });
+});
