@@ -197,42 +197,89 @@ export function Shell({
   children: ReactNode;
 }) {
   const items = visibleNav(me);
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className="shell">
       <a className="skip-link" href="#main" onClick={skipToMain}>
         {es.app.skipToContent}
       </a>
-      <header className="sidebar">
-        <p className="brand">
-          {es.app.name} <span className="muted">{es.app.subtitle}</span>
-        </p>
-        <nav aria-label={es.nav.label}>
-          <ul className="nav">
-            {items.map((item) => (
-              <li key={item.key}>
-                <a
-                  className="nav__link"
-                  href={href(item.path)}
-                  aria-current={currentPath === item.path ? 'page' : undefined}
-                >
-                  {item.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="account">
-          <p className="account__email">
-            <span className="visually-hidden">{es.nav.signedInAs} </span>
-            {me.email}
+      <header
+        className="sidebar"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && menuOpen) {
+            setMenuOpen(false);
+            document.getElementById('sidebar-toggle')?.focus();
+          }
+        }}
+      >
+        <div className="sidebar__heading">
+          <p className="brand">
+            {es.app.name} <span className="muted">{es.app.subtitle}</span>
           </p>
           <button
+            id="sidebar-toggle"
+            className="button button--secondary sidebar__toggle"
             type="button"
-            className="button button--secondary button--block"
-            onClick={() => void onLogout()}
+            aria-label={es.nav.label}
+            aria-expanded={menuOpen}
+            aria-controls="sidebar-links"
+            onClick={() => setMenuOpen((open) => !open)}
           >
-            {es.nav.logout}
+            <svg
+              aria-hidden="true"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <path
+                d={
+                  menuOpen ? 'M6 6l12 12M18 6L6 18' : 'M4 6h16M4 12h16M4 18h16'
+                }
+              />
+            </svg>
           </button>
+        </div>
+        <div id="sidebar-links" className="sidebar__links" data-open={menuOpen}>
+          <nav aria-label={es.nav.label}>
+            <ul className="nav">
+              {items.map((item) => (
+                <li key={item.key}>
+                  <a
+                    className="nav__link"
+                    href={href(item.path)}
+                    onClick={() => {
+                      if (menuOpen) {
+                        setMenuOpen(false);
+                        document.getElementById('main')?.focus();
+                      }
+                    }}
+                    aria-current={
+                      currentPath === item.path ? 'page' : undefined
+                    }
+                  >
+                    {item.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="account">
+            <p className="account__email">
+              <span className="visually-hidden">{es.nav.signedInAs} </span>
+              {me.email}
+            </p>
+            <button
+              type="button"
+              className="button button--secondary button--block"
+              onClick={() => void onLogout()}
+            >
+              {es.nav.logout}
+            </button>
+          </div>
         </div>
       </header>
       <main id="main" className="content" tabIndex={-1}>
