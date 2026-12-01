@@ -63,6 +63,11 @@ export function coachLineText(
         from: weekday(line.params?.from),
         to: weekday(line.params?.to),
       });
+    case 'week.movedPending':
+      return interpolate(t('weeklyReport.line.movedPending'), {
+        from: weekday(line.params?.from),
+        to: weekday(line.params?.to),
+      });
     case 'week.updated.targets':
       return interpolate(t('weeklyReport.line.targets'), { day });
     case 'week.updated.moreDays':

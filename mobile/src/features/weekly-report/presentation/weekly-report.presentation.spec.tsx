@@ -201,6 +201,32 @@ describe('weekly report screen (ADR-P052)', () => {
     expect(screen.queryByTestId('weekly-report-line-next.progression.keep-rule')).toBeNull();
   });
 
+  it('words a session the Coach moved before it was done, and spaces its rule', async () => {
+    mockState.history = [
+      report({
+        coach: [
+          {
+            code: 'week.movedPending',
+            date: '2026-11-23',
+            params: { from: '2026-11-23', to: '2026-11-29' },
+            ruleId: 'realtime-recalc@1.0.0 R3',
+          },
+        ],
+      }),
+    ];
+    await render(<WeeklyReportScreen weekStart="2026-11-23" />);
+    expect(screen.getByTestId('weekly-report-coach')).toHaveTextContent(
+      /Moví tu entrenamiento del lunes al domingo porque el lunes no se hizo\./,
+    );
+    await fireEvent.press(
+      screen.getByTestId('weekly-report-line-week.movedPending-2026-11-23-why'),
+    );
+    const rule = screen.getByTestId('weekly-report-line-week.movedPending-2026-11-23-rule');
+    expect(rule).toHaveTextContent('Regla: realtime-recalc@1.0.0 R3');
+    const margins = [rule.props.style].flat(3) as ({ marginBottom?: number } | undefined)[];
+    expect(margins.some((style) => (style?.marginBottom ?? 0) > 0)).toBe(true);
+  });
+
   it('says "Sin ajustes." for a section with no adjustment', async () => {
     mockState.history = [report({ coach: [] })];
     await render(<WeeklyReportScreen weekStart="2026-11-23" />);

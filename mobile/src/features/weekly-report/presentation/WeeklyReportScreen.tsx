@@ -319,7 +319,13 @@ function CoachLineRow({ line, text }: { line: CoachLine; text: string }) {
         </AppText>
       </Pressable>
       {open ? (
-        <AppText tone="onStageVariant" testID={`${id}-rule`} variant="caption">
+        // Space below, so the rule never reads as the next line's heading.
+        <AppText
+          style={{ marginBottom: spacing.md }}
+          tone="onStageVariant"
+          testID={`${id}-rule`}
+          variant="caption"
+        >
           {interpolate(t('weeklyReport.rule'), { rule: line.ruleId })}
         </AppText>
       ) : null}

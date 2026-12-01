@@ -17,6 +17,8 @@ import {
 import {
   completedMoves,
   computeWeekProgress,
+  rescheduleSkippedSessions,
+  type SessionMove,
   REALTIME_RECALC_RULE_VERSION,
   type ProgressLog,
 } from '@/features/weekly-plan/domain/realtime-recalc';
@@ -159,12 +161,49 @@ function weightTrend(logs: WeekLogs, weekStart: string, targetKg: number | null)
   return { changeKg, latestKg, targetKg, remainingKg, direction };
 }
 
-/** Mid-week: confirmed plan updates and sessions done on another day. */
+/**
+ * R3 as it happened: the week replayed day by day, each day seeing only the
+ * workouts logged before it, the same way the plan moved skipped sessions on
+ * screen. Returns each skipped session's last destination, so a session the
+ * Coach moved is listed as soon as it moved, done or not.
+ */
+function movedSessions(
+  trainingDays: readonly { date: string; sessionKey: string }[],
+  progressLogs: readonly ProgressLog[],
+  dates: string[],
+  chosenTrainingDays: number,
+): Map<string, SessionMove> {
+  const latest = new Map<string, SessionMove>();
+  for (const today of dates) {
+    const before = progressLogs.filter((log) => log.localDate < today);
+    const doneBefore = completedMoves({ weekDates: dates, trainingDays, logs: before });
+    const moves = rescheduleSkippedSessions({
+      weekDates: dates,
+      trainingDays,
+      fulfilledDates: computeWeekProgress({ weekDates: dates, trainingDays, logs: before })
+        .fulfilledDates,
+      today,
+      chosenTrainingDays,
+      occupiedDates: doneBefore.map((move) => move.to),
+    });
+    for (const move of moves) {
+      // A session that lost its day to another one is no longer moved there.
+      for (const [from, held] of latest) {
+        if (held.to === move.to && from !== move.from) latest.delete(from);
+      }
+      latest.set(move.from, move);
+    }
+  }
+  return latest;
+}
+
+/** Mid-week: confirmed plan updates and sessions the Coach moved (done or not). */
 function weekLines(
   revisions: readonly WeeklyPlan[],
   progressLogs: readonly ProgressLog[],
   sessions: readonly SessionResult[],
   dates: string[],
+  chosenTrainingDays: number,
 ): CoachLine[] {
   const lines: CoachLine[] = [];
   for (const revision of [...revisions].sort((a, b) => a.revision - b.revision)) {
@@ -184,17 +223,30 @@ function weekLines(
       });
     }
   }
-  const moves = completedMoves({
-    weekDates: dates,
-    trainingDays: sessions.map((session) => ({
-      date: session.date,
-      sessionKey: session.sessionKey,
-    })),
-    logs: progressLogs,
-  });
-  for (const move of moves) {
+  const trainingDays = sessions.map((session) => ({
+    date: session.date,
+    sessionKey: session.sessionKey,
+  }));
+  const done = completedMoves({ weekDates: dates, trainingDays, logs: progressLogs });
+  for (const move of done) {
     lines.push({
       code: 'week.moved',
+      date: move.from,
+      params: { from: move.from, to: move.to },
+      ruleId: `${REALTIME_RECALC_RULE_VERSION} R3`,
+    });
+  }
+  const fulfilled = new Set(sessions.filter((session) => session.done).map((s) => s.date));
+  const doneFrom = new Set(done.map((move) => move.from));
+  for (const move of movedSessions(
+    trainingDays,
+    progressLogs,
+    dates,
+    chosenTrainingDays,
+  ).values()) {
+    if (doneFrom.has(move.from) || fulfilled.has(move.from)) continue;
+    lines.push({
+      code: 'week.movedPending',
       date: move.from,
       params: { from: move.from, to: move.to },
       ruleId: `${REALTIME_RECALC_RULE_VERSION} R3`,
@@ -283,7 +335,13 @@ export function buildWeeklyReport(input: WeeklyReportInput): WeeklyReport | null
     },
     weight: weightTrend(input.logs, weekStart, input.targetWeightKg),
     coach: [
-      ...weekLines(input.revisions, progressLogs, adherence.sessions, dates),
+      ...weekLines(
+        input.revisions,
+        progressLogs,
+        adherence.sessions,
+        dates,
+        latest.plan.inputs.trainingDays,
+      ),
       ...nextNotes.map(nextLine).filter((line): line is CoachLine => line !== null),
     ],
   };

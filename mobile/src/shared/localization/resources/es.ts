@@ -282,6 +282,8 @@ export const es = {
   'weeklyReport.rule': 'Regla: {rule}',
   'weeklyReport.line.moved':
     'Moví tu entrenamiento del {from} al {to} porque el {from} no se hizo, y lo completaste.',
+  'weeklyReport.line.movedPending':
+    'Moví tu entrenamiento del {from} al {to} porque el {from} no se hizo.',
   'weeklyReport.line.updated': 'El {day} actualicé tu plan porque cambiaste {what}.',
   'weeklyReport.line.targets':
     'El {day} ajusté tus calorías y macros porque tu último peso o tu evaluación cambiaron.',

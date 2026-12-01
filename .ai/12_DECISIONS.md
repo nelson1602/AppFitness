@@ -16084,7 +16084,9 @@ The owner asked for a Sunday Coach report: plan adherence by meal slot, workouts
    - **Weight:** the change over the week, the latest weigh-in, the distance to the goal, and the direction (`toward`, `away`, or `steady` below 0.1 kg).
    - **Calories:** the logged days.
    - **Coach lines:** each is a `{code, params, ruleId, date?}`:
-     - during the week: confirmed plan updates (`plan-update (ADR-P042 D3)`, `realtime-recalc@1.0.0 R6` for new targets, `plan-days@1.0.0` for an accepted day) and sessions done on another day (`realtime-recalc@1.0.0 R3`);
+     - during the week: confirmed plan updates (`plan-update (ADR-P042 D3)`, `realtime-recalc@1.0.0 R6` for new targets, `plan-days@1.0.0` for an accepted day) and sessions the Coach moved (`realtime-recalc@1.0.0 R3`).
+       - **Moved sessions** are listed as soon as they are moved, done or not (owner, 2026-12-01). The week is replayed day by day, each day seeing only the workouts logged before it; each skipped session keeps its last destination, and a session that lost that day to another is dropped.
+       - "Days in force" are the plan's training days. A session done on its new day reads "lo completaste".
      - for the following week: the notes it was actually built with (`plan-progression@1.0.0`, `plan-days@1.0.0`).
 3. **Local snapshot (owner decision 2).** SQLite migration 011 adds `weekly_reports (user_id, week_start)`, holding the report JSON and its rule version.
    - **When a week is frozen:** once it has ended and the following week either has a plan or has also ended (`canFreeze`).

@@ -228,7 +228,7 @@ describe('weekly report (ADR-P052, weekly-report@1.0.0)', () => {
           ],
         }),
       );
-      expect(report?.coach).toEqual([
+      expect(report?.coach.filter((line) => line.code.startsWith('next.'))).toEqual([
         {
           code: 'next.progression.keep',
           params: { missed: 2 },
@@ -258,7 +258,8 @@ describe('weekly report (ADR-P052, weekly-report@1.0.0)', () => {
     });
 
     it('says nothing about a following week that never had a plan', () => {
-      expect(buildWeeklyReport(input({ nextWeekNotes: null }))?.coach).toEqual([]);
+      const coach = buildWeeklyReport(input({ nextWeekNotes: null }))?.coach ?? [];
+      expect(coach.filter((line) => line.code.startsWith('next.'))).toEqual([]);
     });
 
     it('lists confirmed plan updates and sessions done on another day, by date', () => {
@@ -284,8 +285,72 @@ describe('weekly report (ADR-P052, weekly-report@1.0.0)', () => {
           params: { from: WEEK, to: '2026-11-24' },
           ruleId: 'realtime-recalc@1.0.0 R3',
         },
+        // Wednesday's session was skipped too: moved, not done (Friday lost Sunday to it).
+        {
+          code: 'week.movedPending',
+          date: '2026-11-25',
+          params: { from: '2026-11-25', to: '2026-11-29' },
+          ruleId: 'realtime-recalc@1.0.0 R3',
+        },
         { code: 'week.updated.goal', date: '2026-11-26', ruleId: 'plan-update (ADR-P042 D3)' },
         { code: 'week.updated.targets', date: '2026-11-26', ruleId: 'realtime-recalc@1.0.0 R6' },
+      ]);
+    });
+
+    it('lists a session as soon as the Coach moves it, before it is done', () => {
+      // Monday skipped; Wednesday and Friday done: Monday ends up on Sunday.
+      const report = buildWeeklyReport(
+        input({
+          logs: logs({
+            workouts: [
+              linked('2026-11-25', '2026-11-25', 'session.full_body_2', 'w2'),
+              linked('2026-11-27', '2026-11-27', 'session.full_body_3', 'w3'),
+            ],
+          }),
+        }),
+      );
+      expect(report?.coach.filter((line) => line.code.startsWith('week.'))).toEqual([
+        {
+          code: 'week.movedPending',
+          date: WEEK,
+          params: { from: WEEK, to: '2026-11-29' },
+          ruleId: 'realtime-recalc@1.0.0 R3',
+        },
+      ]);
+    });
+
+    it('drops a move once another session takes that day', () => {
+      // Nothing done all week: Sunday holds the earliest skipped session only.
+      const report = buildWeeklyReport(input());
+      expect(report?.coach.filter((line) => line.code.startsWith('week.'))).toEqual([
+        {
+          code: 'week.movedPending',
+          date: WEEK,
+          params: { from: WEEK, to: '2026-11-29' },
+          ruleId: 'realtime-recalc@1.0.0 R3',
+        },
+      ]);
+    });
+
+    it('lists the move as done once the session is done on its new day', () => {
+      const report = buildWeeklyReport(
+        input({
+          logs: logs({
+            workouts: [
+              linked('2026-11-29', WEEK, 'session.full_body_1', 'w1'),
+              linked('2026-11-25', '2026-11-25', 'session.full_body_2', 'w2'),
+              linked('2026-11-27', '2026-11-27', 'session.full_body_3', 'w3'),
+            ],
+          }),
+        }),
+      );
+      expect(report?.coach.filter((line) => line.code.startsWith('week.'))).toEqual([
+        {
+          code: 'week.moved',
+          date: WEEK,
+          params: { from: WEEK, to: '2026-11-29' },
+          ruleId: 'realtime-recalc@1.0.0 R3',
+        },
       ]);
     });
   });
