@@ -1326,6 +1326,8 @@ export const en = {
   'nutrition.rebalance.before': 'was',
   'nutrition.rebalance.dayAdjusted':
     "You're at {consumed} of {target}. The iCoach adjusted your pending meals.",
+  'nutrition.rebalance.unplaced':
+    "{kcal} don't fit in today's meals. Tomorrow the iCoach may raise your target a little.",
   'nutrition.rebalance.dayCovered':
     "You're at {consumed} of {target}. You've covered today's calories.",
   'nutrition.rebalance.preview':

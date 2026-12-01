@@ -255,6 +255,7 @@ export function withRebalance(days: readonly ViewDay[], today: TodayRebalance | 
         status: rebalance.status,
         consumedCalories: rebalance.consumedCalories,
         targetCalories: rebalance.targetCalories,
+        unplacedCalories: rebalance.unplacedCalories,
       },
       carryOver: today.carryOver,
     };

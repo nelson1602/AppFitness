@@ -147,6 +147,7 @@ describe('rebalance on screen (ADR-P040 v10-B)', () => {
       status: 'covered',
       consumedCalories: 2511,
       targetCalories: 2430,
+      unplacedCalories: 0,
     });
     const snack = today.meals.find((m) => m.slot === 'SNACK')!;
     expect(snack.rebalance?.status).toBe('covered');
@@ -502,5 +503,51 @@ describe('BUG-056 on screen: food logged off the plan closes its meal ("Registra
       'accessibilityLabel',
       'Breakfast: logged outside the plan',
     );
+  });
+});
+
+// Addendum BUG-060: dinner skipped, breakfast and lunch eaten — the snack is
+// held at its ceiling and the day says what does not fit today.
+describe('a meal held at its ceiling (meal-rebalance@1.4.0)', () => {
+  const ate = MEALS[0].totals.calories + MEALS[1].totals.calories;
+  const dinnerSkipped = (): TodayRebalance => ({
+    date: TODAY,
+    carryOver: null,
+    rebalance: rebalanceToday({
+      meals: MEALS,
+      closedSlots: new Set<MealSlot>(['BREAKFAST', 'LUNCH', 'DINNER']),
+      targetCalories: 2430,
+      proteinTargetG: 150,
+      consumed: { calories: ate, proteinG: 70, carbsG: 200, fatG: 50 },
+      country: 'DO',
+      preferences: [],
+    }),
+    trigger: null,
+    skipped: ['DINNER'],
+    eaten: {},
+  });
+
+  it('says how many kcal do not fit today, in Spanish and English', async () => {
+    mockLanguage = 'es';
+    const today = withRebalance([DAY], dinnerSkipped())[0];
+    const unplaced = dinnerSkipped().rebalance.unplacedCalories;
+    expect(unplaced).toBeGreaterThan(0);
+    await render(<MealPlanPanel day={today} isDone={eaten} onEaten={jest.fn()} />);
+    expect(screen.getByTestId('plan-rebalance-unplaced')).toHaveTextContent(
+      new RegExp(`no caben hoy en tus comidas\\. Mañana el iCoach puede subir un poco tu meta\\.`),
+    );
+    mockLanguage = 'en';
+    await screen.rerender(<MealPlanPanel day={today} isDone={eaten} onEaten={jest.fn()} />);
+    expect(screen.getByTestId('plan-rebalance-unplaced')).toHaveTextContent(
+      /don't fit in today's meals\. Tomorrow the iCoach may raise your target a little\./,
+    );
+  });
+
+  it('shows no such line when everything fits', async () => {
+    mockLanguage = 'es';
+    await render(
+      <MealPlanPanel day={withRebalance([DAY], repro())[0]} isDone={eaten} onEaten={jest.fn()} />,
+    );
+    expect(screen.queryByTestId('plan-rebalance-unplaced')).toBeNull();
   });
 });

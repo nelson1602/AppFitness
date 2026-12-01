@@ -3507,6 +3507,53 @@ ADR-P045 (Amendment BUG-059), ADR-P012, BUG-057
 
 ---
 
+## [BUG-060] The Rebalance Puts About 1,050 kcal on Merienda When Cena Is Skipped
+
+Status: Fixed on codex/bug060-rebalance-meal-cap
+Priority: P1
+Type: Bug
+Owner: Mobile
+Created: 2026-12-01
+Updated: 2026-12-01
+
+### Description
+
+Found on the emulator: with breakfast and lunch eaten and dinner skipped, the only pending meal (merienda) was scaled to about 1,050 kcal, because the rebalance had no ceiling per meal. See ADR-P040 Addendum BUG-060 (`meal-rebalance@1.4.0`).
+
+### Acceptance Criteria
+
+- [x] A pending meal scaled up gets at most the lower of 1.5 × its planned kcal and its share of the day's target (merienda 20 %, others 40 %), never less than planned.
+- [x] What a meal can't take goes to the other pending meals today, under their own ceilings.
+- [x] What none can take is not planned today. Nutrición says so, and the existing carry-over may add it back.
+- [x] Scaling down and every other rebalance rule are unchanged.
+- [ ] Once #296 merges: the Coach's skip preview shows the same "no caben hoy" line (it uses this rule).
+
+### Notes
+
+- **Nutrición "Omitir" below the safe minimum (owner item 3):** on main, Nutrición offers "Omitir" only once the day is covered (eaten ≥ target), so skipping there can never take the day below the safe minimum and a warning could not show. Only the Coach's skip (#296) can, and it already refuses "Omitir" then. No code; reported to the owner.
+
+---
+
+## [TASK] "Siguiente comida" Should Use the Reminder Meal Times
+
+Status: Open — waits for #289 (local reminders)
+Priority: P3
+Type: Task
+Owner: Mobile
+Created: 2026-12-01
+Updated: 2026-12-01
+
+### Description
+
+"Pregúntale al Coach" (#296) picks the next open meal by meal order (desayuno, almuerzo, merienda, cena). At 1 pm it still answered for desayuno when desayuno wasn't logged. It should use the person's reminder meal times from #289 (default 07:30, 12:30, 16:00, 19:30, editable), picking the open meal whose time is closest ahead, else the latest one passed.
+
+### Acceptance Criteria
+
+- [ ] The next open meal follows the reminder meal times, in both "¿Qué como con las kcal que me quedan?" and the skip preview.
+- [ ] Without reminder settings, the defaults apply.
+
+---
+
 ## [BUG-058] Biometric Sign-In Failure on Android (Cannot Reproduce)
 
 Status: Cannot reproduce — diagnosis kept for matching if it returns; hardening implemented on codex/bug058-biometric-hardening (not yet pushed)
