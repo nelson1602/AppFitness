@@ -133,6 +133,10 @@ const ACCEPTED_BYPASS: Readonly<Record<string, string>> = {
   // content as-is; it owns no copy and no numeric value of its own.
   'src/features/authentication/presentation/auth-screen.tsx#AuthScreen: children':
     'the wrapped auth screen content — a composition slot, not a value',
+  // ADR-P053: a Coach question's card renders its answer as-is; the answer
+  // formats its own numbers.
+  'src/features/coach-ask/presentation/AskCoachScreen.tsx#Question: children':
+    'the question’s answer — a composition slot, not a value',
   // ADR-P034 S-4: the write boundary wraps a whole route and renders it as-is;
   // like the slots above it owns no copy and no numeric value of its own.
   'src/features/subscriptions/presentation/SubscriptionWriteBoundary.tsx#SubscriptionWriteBoundary: children':

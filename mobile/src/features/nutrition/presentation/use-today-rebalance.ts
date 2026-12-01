@@ -11,7 +11,7 @@ import { localDateOf } from '@/features/weekly-plan/domain/week';
 
 import { useDietaryPreferenceStore } from '../application/dietary-preference.store';
 import { useFoodLogStore } from '../application/food-log.store';
-import { rebalanceToday } from '../application/meal-rebalance.service';
+import { rebalanceToday, type TodayRebalanceInput } from '../application/meal-rebalance.service';
 import { useSkippedMealsStore } from '../application/skipped-meals.store';
 import type { LoggedMealItem } from '../domain/food-log';
 import { closedMealSlots, offPlanSlotKeys } from '../domain/meal-slot-status';
@@ -33,6 +33,13 @@ export interface TodayRebalance {
   eaten: Partial<Record<MealSlot, { foods: MealPlanFood[]; totals: MealMacros }>>;
   /** ADR-P040 Addendum v11-B: today's carry-over, for the day header. */
   carryOver: CarryOverMessage | null;
+  /**
+   * ADR-P053: what the rebalance was computed from, so "Pregúntale al Coach"
+   * can preview a change (a skipped meal) with the same rule.
+   */
+  input?: TodayRebalanceInput;
+  /** The engine's safe minimum for today (ADR-P040). */
+  floorCalories?: number;
 }
 
 /**
@@ -77,7 +84,7 @@ export function useTodayRebalance(): TodayRebalance | null {
       },
       MEAL_SLOTS,
     );
-    const rebalance = rebalanceToday({
+    const input: TodayRebalanceInput = {
       meals: effective.day.meals,
       closedSlots,
       targetCalories: targets.calories,
@@ -91,7 +98,8 @@ export function useTodayRebalance(): TodayRebalance | null {
       },
       country: effective.plan.plan.inputs.country ?? profileCountry,
       preferences: prefStatus === 'ready' ? preferences : [],
-    });
+    };
+    const rebalance = rebalanceToday(input);
     const trigger =
       items
         .filter((item) => !item.planned)
@@ -103,6 +111,8 @@ export function useTodayRebalance(): TodayRebalance | null {
       skipped,
       eaten: eatenBySlot(items),
       carryOver,
+      input,
+      floorCalories: effective.plan.plan.targets.floorCalories,
     };
   }, [
     targets,

@@ -3479,6 +3479,32 @@ Common Dominican foods have no bundled catalogue entry, so searching them in Spa
 
 ---
 
+## [FEATURE-026] "Pregúntale al Coach": Guided Questions (Pro, ADR-P053)
+
+Status: In progress — feat/ask-coach (not pushed)
+Priority: P1 (owner 2026-12-01)
+Type: Feature
+Owner: Mobile
+Created: 2026-12-01
+Updated: 2026-12-01
+
+### Description
+
+Guided Coach questions with no free text and no language model. Each answer comes from a versioned deterministic rule over today's plan and log, says why ("¿Por qué?" shows the rule), and offers one action that applies it. It is Pro: in read-only the questions are visible but disabled, with one "Activar Pro".
+
+### Acceptance Criteria
+
+- [x] Slice 1: "¿Qué como con las kcal que me quedan?" (`coach-ask-remaining@1.0.0`) and "Me salté una comida o un entreno" (`coach-ask-skip@1.0.0`), the `/ask-coach` screen, the Inicio entry, es/en.
+- [ ] Slice 2: "Cambia este plato" (equivalent swap, then the rebalance; phone-only per account and day).
+- [ ] Slice 3: "Me duele X hoy", behind a feature flag kept off until a qualified professional approves the red-flag list.
+- [ ] Slice 4 (after #293): "¿Por qué cambió mi plan?".
+
+### Related Documents
+
+ADR-P053, ADR-P034, ADR-P040, ADR-P042, ADR-P031
+
+---
+
 ## [BUG-058] Biometric Sign-In Failure on Android (Cannot Reproduce)
 
 Status: Cannot reproduce — diagnosis kept for matching if it returns; hardening implemented on codex/bug058-biometric-hardening (not yet pushed)

@@ -77,6 +77,10 @@ La pestaña activa muestra su nombre; las demás, solo el ícono.
 - **Inicio:**
   - Tarjeta "Tu meta te espera" con anillo de entrenamientos de la semana (naranja; **verde al completar la semana**) y avance de peso hacia la meta.
   - iCoach: recomendación del día con los ajustes por salud. Botón "Empezar"; al terminar el de hoy, "Entrenamiento de hoy completado"; al completar la semana, **"Entrenamientos de esta semana completados"**.
+  - **Pregúntale al Coach (Pro, ADR-P053):** botón en la tarjeta del Coach que abre preguntas guiadas, sin texto libre. Cada respuesta dice qué hacer con números de tu día, tiene "¿Por qué?" (la razón y la regla) y un botón que lo aplica:
+    - "¿Qué como con las kcal que me quedan?": hasta 3 platos del catálogo que caben en tu próxima comida, sin tus alimentos excluidos; "Registrar".
+    - "Me salté una comida o un entreno": cómo queda el día si omites una comida ("Omitir"; no se ofrece si quedarías por debajo de tu mínimo seguro) y adónde pasó un entrenamiento no hecho ("Ver entrenamientos").
+    - Sin Pro (solo lectura) las preguntas se ven pero están desactivadas, con un único "Activar Pro".
   - Resumen de entrenamiento y calorías, evaluación del día (IMC, presión, macros), accesos rápidos y "Próximamente".
 - **Entrenamientos:** semana del iCoach, series que se marcan una por una con descanso de 90 s, y al tocar un ejercicio se despliega la demostración del muñeco con 3 pasos de técnica.
 - **Nutrición:**

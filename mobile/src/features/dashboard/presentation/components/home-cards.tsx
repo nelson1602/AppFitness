@@ -33,6 +33,7 @@ import {
 } from '@/shared/presentation';
 import { useTheme } from '@/shared/theme';
 import { formatWeight, useUnits } from '@/shared/units';
+import { AskCoachEntry } from '@/features/coach-ask/presentation/AskCoachEntry';
 
 import type { HomeEvaluation } from '../../application/use-home-data';
 import type { HomeSummary } from '../../domain/home-summary';
@@ -300,6 +301,8 @@ export function CoachCard({
           <Chip label={t('home.coach.weekDone')} testID="home-coach-week-done" tone="cyan" />
         ) : null}
       </View>
+      {/* ADR-P053: "Pregúntale al Coach". */}
+      <AskCoachEntry />
     </GlassCard>
   );
 }
