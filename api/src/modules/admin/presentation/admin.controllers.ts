@@ -41,6 +41,7 @@ import {
   FoodListQuery,
   GrantPromotionalDto,
   InviteTokenDto,
+  RecentActivityQuery,
   StaffLoginDto,
   TotpCodeDto,
   UpdateRoleDto,
@@ -359,6 +360,19 @@ export class AdminUsersController {
   @Get('metrics/dashboard')
   dashboard() {
     return this.metrics.dashboard();
+  }
+
+  @RequirePermission('metrics.read')
+  @Get('metrics/activity')
+  recentActivity(
+    @CurrentStaff() staff: StaffContext,
+    @Query() query: RecentActivityQuery,
+  ) {
+    return this.metrics.recentActivity(
+      staff.permissions,
+      query.limit,
+      query.type,
+    );
   }
 
   @RequirePermission('audit.read')
