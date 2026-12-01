@@ -309,6 +309,7 @@ export function FoodLogAddForm({
               setSelectedBrand(result.brand);
               setPending(result);
             }}
+            query={query.trim()}
             results={remote}
             status={remoteStatus}
           />

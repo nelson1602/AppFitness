@@ -3479,6 +3479,34 @@ Common Dominican foods have no bundled catalogue entry, so searching them in Spa
 
 ---
 
+## [BUG-059] Food Search Shows English USDA Names in Spanish
+
+Status: Fixed on codex/bug059-spanish-food-names (not pushed)
+Priority: P1
+Type: Bug
+Owner: Mobile / Backend
+Created: 2026-12-01
+Updated: 2026-12-01
+
+### Description
+
+With the app in Spanish, searching "maduro" listed USDA's English names first ("Maduros sweet plantain chips", "Plantain, raw"). BUG-057 added search aliases only; no displayed name changed. See ADR-P045 Amendment BUG-059.
+
+### Acceptance Criteria
+
+- [x] In Spanish, USDA foods read in Spanish in search results, saved foods and logged items (`food-names-es@1.0.0`, all or nothing); in English nothing changes.
+- [x] The stored name stays the USDA description, the server's snapshot (ADR-P012).
+- [x] Results run in this order: shared catalogue and own foods, Spanish Open Food Facts, other Open Food Facts, generic USDA, branded USDA. This applies on the server before the limit and on the phone.
+- [x] Branded USDA products wait behind "Ver más productos (N)" unless they are all there is or the search names their brand.
+- [x] The design README no longer says Open Food Facts is unused (ADR-P045 reinstated it).
+- [ ] Grow the word tables in reviewed batches as new untranslated names show up (each wording change is a new rule version).
+
+### Related Documents
+
+ADR-P045 (Amendment BUG-059), ADR-P012, BUG-057
+
+---
+
 ## [BUG-058] Biometric Sign-In Failure on Android (Cannot Reproduce)
 
 Status: Cannot reproduce — diagnosis kept for matching if it returns; hardening implemented on codex/bug058-biometric-hardening (not yet pushed)

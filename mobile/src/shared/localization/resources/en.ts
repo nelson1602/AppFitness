@@ -1579,6 +1579,7 @@ export const en = {
   'nutrition.search.sourceMine': 'Yours',
   'nutrition.search.sourceFdc': 'USDA',
   'nutrition.search.sourceOff': 'Open Food Facts',
+  'nutrition.search.more': 'See more products ({n})',
   'nutrition.search.saveError': 'We couldn’t save this food. Try again in a moment.',
   'nutrition.search.saveOffline':
     'We couldn’t save this food. Check your connection and try again.',
