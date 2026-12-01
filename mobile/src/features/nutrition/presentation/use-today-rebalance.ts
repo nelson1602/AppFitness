@@ -11,8 +11,15 @@ import { localDateOf } from '@/features/weekly-plan/domain/week';
 
 import { useDietaryPreferenceStore } from '../application/dietary-preference.store';
 import { useFoodLogStore } from '../application/food-log.store';
-import { rebalanceToday, type TodayRebalanceInput } from '../application/meal-rebalance.service';
+import {
+  lighterDishesFor,
+  plannedFoodFilter,
+  rebalanceToday,
+  type TodayRebalanceInput,
+} from '../application/meal-rebalance.service';
+import { swapsFor, useMealSwapsStore } from '../application/meal-swaps.store';
 import { useSkippedMealsStore } from '../application/skipped-meals.store';
+import { applyMealSwaps, type MealSwaps } from '../domain/meal-swap';
 import type { LoggedMealItem } from '../domain/food-log';
 import { closedMealSlots, offPlanSlotKeys } from '../domain/meal-slot-status';
 import { MEAL_SLOTS, type MealMacros, type MealPlanFood, type MealSlot } from '../domain/meal-plan';
@@ -40,6 +47,10 @@ export interface TodayRebalance {
   input?: TodayRebalanceInput;
   /** The engine's safe minimum for today (ADR-P040). */
   floorCalories?: number;
+  /** ADR-P053 slice 2: today's dish swaps ("Cambia este plato"), already applied to `input.meals`. */
+  swaps?: MealSwaps;
+  /** Today's meals as the saved plan has them, before any swap (the swap's yardstick). */
+  plannedMeals?: TodayRebalanceInput['meals'];
 }
 
 /**
@@ -63,10 +74,13 @@ export function useTodayRebalance(): TodayRebalance | null {
   const preferences = useDietaryPreferenceStore((s) => s.preferences);
   const skippedKey = useSkippedMealsStore((s) => s.key);
   const skippedSlots = useSkippedMealsStore((s) => s.slots);
+  const swapsKey = useMealSwapsStore((s) => s.key);
+  const swapsState = useMealSwapsStore((s) => s.swaps);
   const userId = getSession()?.user.id ?? null;
 
   useEffect(() => {
     void useSkippedMealsStore.getState().load(today);
+    void useMealSwapsStore.getState().load(today);
   }, [today, userId]);
 
   return useMemo(() => {
@@ -84,8 +98,16 @@ export function useTodayRebalance(): TodayRebalance | null {
       },
       MEAL_SLOTS,
     );
+    const country = effective.plan.plan.inputs.country ?? profileCountry;
+    const activePreferences = prefStatus === 'ready' ? preferences : [];
+    // ADR-P053 slice 2: a meal swapped with "Cambia este plato" is that dish today.
+    const swaps = swapsFor({ key: swapsKey, swaps: swapsState }, userId, today);
+    const dishes = lighterDishesFor(country, plannedFoodFilter(activePreferences));
+    const meals = applyMealSwaps(effective.day.meals, swaps, (slot, dishId) =>
+      dishes(slot).find((dish) => dish.dishId === dishId),
+    );
     const input: TodayRebalanceInput = {
-      meals: effective.day.meals,
+      meals,
       closedSlots,
       targetCalories: targets.calories,
       carryOverUp: targets.carryOver > 0,
@@ -96,8 +118,8 @@ export function useTodayRebalance(): TodayRebalance | null {
         carbsG: totals.carbsG,
         fatG: totals.fatG,
       },
-      country: effective.plan.plan.inputs.country ?? profileCountry,
-      preferences: prefStatus === 'ready' ? preferences : [],
+      country,
+      preferences: activePreferences,
     };
     const rebalance = rebalanceToday(input);
     const trigger =
@@ -113,6 +135,8 @@ export function useTodayRebalance(): TodayRebalance | null {
       carryOver,
       input,
       floorCalories: effective.plan.plan.targets.floorCalories,
+      swaps,
+      plannedMeals: effective.day.meals,
     };
   }, [
     targets,
@@ -124,6 +148,8 @@ export function useTodayRebalance(): TodayRebalance | null {
     revisions,
     skippedKey,
     skippedSlots,
+    swapsKey,
+    swapsState,
     userId,
     mealSlotsDone,
     totals,

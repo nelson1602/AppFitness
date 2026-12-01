@@ -3495,7 +3495,7 @@ Guided Coach questions with no free text and no language model. Each answer come
 ### Acceptance Criteria
 
 - [x] Slice 1: "¿Qué como con las kcal que me quedan?" (`coach-ask-remaining@1.0.0`) and "Me salté una comida o un entreno" (`coach-ask-skip@1.0.0`), the `/ask-coach` screen, the Inicio entry, es/en.
-- [ ] Slice 2: "Cambia este plato" (equivalent swap, then the rebalance; phone-only per account and day).
+- [x] Slice 2: "Cambia este plato" (`coach-ask-swap@1.0.0`): an equivalent swap, then the rebalance; phone-only per account and day; "Cambiar plato" on today's open meals in Nutrición.
 - [ ] Slice 3: "Me duele X hoy", behind a feature flag kept off until a qualified professional approves the red-flag list.
 - [ ] Slice 4 (after #293): "¿Por qué cambió mi plan?".
 

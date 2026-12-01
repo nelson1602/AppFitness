@@ -16087,7 +16087,13 @@ The owner asked for guided Coach questions: no free text and no language model, 
 3. **`coach-ask-skip@1.0.0` — "Me salté una comida o un entreno"**
    - **Meal:** previews "Omitir" with today's rebalance with that meal closed, showing the other meals' new kcal. When the day would end below the engine's safe minimum (`floorCalories`), it says so and offers no "Omitir". Action: "Omitir mi {comida}" (the existing skipped-meals store).
    - **Workout:** for each of this week's sessions before today that wasn't done, it shows where R3 (`realtime-recalc@1.0.0`) moved it, or that the week has no room left. Action: "Ver entrenamientos".
-4. **Phone-only changes (owner decision 2).** Applied answers use the existing local stores (food log, skipped meals). A dish swap (slice 2) is stored on the phone per account and day, never synced; the saved plan is never edited mid-week (ADR-P042 D2).
+4. **Phone-only changes (owner decision 2).** Applied answers use the existing local stores (food log, skipped meals). A dish swap is stored on the phone per account and day, never synced; the saved plan is never edited mid-week (ADR-P042 D2).
+   - **`coach-ask-swap@1.0.0` — "Cambia este plato" (slice 2), today's open meals only.**
+     - **What it offers:** catalogue dishes for the same meal, adapted to exclusions, within ±10 % of the saved plan's meal kcal and with at least 80 % of its protein; up to 3, closest first, then richest in protein. The yardstick is the saved plan's meal, never a previous swap, so swaps can't drift.
+     - **Applying it:** "Cambiar" stores the swap (`app_metadata` key `meal-swaps:<userId>:<date>`, an overlay like "Omitir"). `applyMealSwaps` puts the dish into today's rebalance input, so the other open meals are re-portioned around it, Nutrición shows it ("Cambiado hoy"), and "Lo comí" logs it.
+     - **Undo:** "Volver al plato del plan".
+     - **No longer offered:** a swap whose dish later becomes excluded is ignored.
+     - **Entry from the meal:** today's open meals in Nutrición get "Cambiar plato", which opens the question on that meal. It stays visible but disabled in read-only.
 5. **Pro (ADR-P034 Amendment A, owner decision 4).** In read-only the entry and the questions stay visible but disabled, with one "Activar Pro"; nothing is computed or applied. While access is unknown, they are disabled with no call to action.
 6. **Later slices.**
    - "Me duele X hoy" (`coach-ask-pain@1.0.0`) is built behind a feature flag that stays **off** until a qualified professional approves the red-flag list (owner decision 1). The review doc is sent separately. The injury map (ADR-P040 D5) is still pending review, and ADR-P031 D4 stands.

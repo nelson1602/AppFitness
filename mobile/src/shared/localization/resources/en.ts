@@ -285,6 +285,16 @@ export const en = {
   'coachAsk.remaining.openPlan': 'See my plan',
   'coachAsk.remaining.why':
     'You have {remaining} left today and the plan gives your {slot} {budget}. I only show dishes within that, at least half of it, and without foods you excluded.',
+  'coachAsk.swap.question': 'Change this dish',
+  'coachAsk.swap.pick': 'Which of today’s meals do you want to change?',
+  'coachAsk.swap.current': 'Today’s {slot} has {kcal}. Equivalent dishes:',
+  'coachAsk.swap.none': 'No other dish is equivalent to today’s {slot} ({kcal}).',
+  'coachAsk.swap.apply': 'Swap',
+  'coachAsk.swap.applied': 'Done: today your {slot} is {dish}. The other meals adjust.',
+  'coachAsk.swap.swapped': 'Today you swapped your {slot} for {dish}.',
+  'coachAsk.swap.undo': 'Back to the planned dish',
+  'coachAsk.swap.why':
+    'I only show {slot} dishes with similar calories (±10%) and at least 80% of its protein, without foods you excluded. Then today’s other meals adjust so you stay within your target.',
   'coachAsk.skip.question': 'I skipped a meal or a workout. What now?',
   'coachAsk.skip.meal': 'A meal',
   'coachAsk.skip.workout': 'A workout',
@@ -1391,6 +1401,9 @@ export const en = {
   'nutrition.plan.eaten': 'Eaten ✓',
   // BUG-056: food logged under the meal outside the plan closes it.
   'nutrition.plan.logged': 'Logged',
+  'nutrition.plan.changeDish': 'Change dish',
+  'nutrition.plan.changeDishA11y': 'Change the {meal} dish',
+  'nutrition.plan.swappedToday': 'Changed today',
   'nutrition.plan.loggedAccessibility': '{meal}: logged outside the plan',
   'nutrition.plan.adjusted': 'Adjusted by iCoach: {from} → {to}',
   'nutrition.plan.adjustedRemoved': 'Adjusted by iCoach: no {from}',

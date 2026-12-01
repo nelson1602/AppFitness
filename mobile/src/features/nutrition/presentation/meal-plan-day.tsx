@@ -65,6 +65,8 @@ export interface PlanMeal {
   };
   /** Today only: skipped with "Omitir". */
   skipped?: boolean;
+  /** Today only (ADR-P053): swapped with "Cambia este plato"; shown and logged as the new dish. */
+  swapped?: boolean;
 }
 
 /** One day as the screen shows it: saved (days 1–7) or preview (days 8–15). */
@@ -250,6 +252,8 @@ function MealRow({
   onEaten,
   onLightOption = null,
   onSkip = null,
+  onChangeDish = null,
+  changeDishDisabled = false,
 }: {
   meal: PlanMeal;
   dayIndex: number;
@@ -259,6 +263,10 @@ function MealRow({
   onEaten: (() => void) | null;
   onLightOption?: (() => void) | null;
   onSkip?: (() => void) | null;
+  /** ADR-P053: "Cambiar plato" on an open meal today (opens Pregúntale al Coach). */
+  onChangeDish?: (() => void) | null;
+  /** Read-only: the button stays visible but disabled (ADR-P034 Amendment A). */
+  changeDishDisabled?: boolean;
 }) {
   const theme = useTheme();
   const { colors, radius, spacing } = theme;
@@ -453,6 +461,26 @@ function MealRow({
       {(meal.substitutions ?? []).map((substitution, index) => (
         <SubstitutionLine key={`${substitution.from}-${index}`} substitution={substitution} />
       ))}
+      {meal.swapped ? (
+        <AppText tone="muted" testID={`plan-swapped-${dayIndex}-${meal.slot}`} variant="caption">
+          {t('nutrition.plan.swappedToday')}
+        </AppText>
+      ) : null}
+      {onChangeDish && !done && !logged && !skipped ? (
+        <View style={[styles.row, { paddingBottom: spacing.xs }]}>
+          <AppButton
+            accessibilityLabel={interpolate(t('nutrition.plan.changeDishA11y'), {
+              meal: slotLabel,
+            })}
+            disabled={changeDishDisabled}
+            onPress={onChangeDish}
+            testID={`plan-change-dish-${dayIndex}-${meal.slot}`}
+            variant="secondary"
+          >
+            {t('nutrition.plan.changeDish')}
+          </AppButton>
+        </View>
+      ) : null}
       {open ? (
         <View
           style={{
@@ -509,6 +537,8 @@ export function MealPlanPanel({
   onEaten,
   onLightOption = null,
   onSkip = null,
+  onChangeDish = null,
+  changeDishDisabled = false,
   extras = [],
   footer = null,
 }: {
@@ -521,6 +551,9 @@ export function MealPlanPanel({
   onLightOption?: ((slot: MealSlot) => void) | null;
   /** ADR-P040 v10-B: skip a pending meal today. */
   onSkip?: ((slot: MealSlot) => void) | null;
+  /** ADR-P053: "Cambiar plato" on an open meal today. */
+  onChangeDish?: ((slot: MealSlot) => void) | null;
+  changeDishDisabled?: boolean;
   extras?: readonly PlanExtra[];
   /** Rendered at the end of the panel (the tab's "Registrar comida"). */
   footer?: ReactNode;
@@ -601,6 +634,8 @@ export function MealPlanPanel({
             onEaten={onEaten && !day.preview && !day.isFuture ? () => onEaten(meal.slot) : null}
             onLightOption={onLightOption && day.isToday ? () => onLightOption(meal.slot) : null}
             onSkip={onSkip && day.isToday ? () => onSkip(meal.slot) : null}
+            onChangeDish={onChangeDish && day.isToday ? () => onChangeDish(meal.slot) : null}
+            changeDishDisabled={changeDishDisabled}
           />
         </View>
       ))}

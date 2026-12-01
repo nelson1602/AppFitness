@@ -13,6 +13,7 @@ const mockPush = jest.fn();
 const mockNavigate = jest.fn();
 const mockMarkMealEaten = jest.fn(async () => true);
 const mockSkip = jest.fn(async () => undefined);
+const mockSwap = jest.fn(async () => undefined);
 
 jest.mock('expo-router', () => ({
   router: {
@@ -28,6 +29,9 @@ jest.mock('@/features/weekly-plan/application/weekly-plan.store', () => ({
 }));
 jest.mock('@/features/nutrition/application/skipped-meals.store', () => ({
   useSkippedMealsStore: { getState: () => ({ skip: mockSkip }) },
+}));
+jest.mock('@/features/nutrition/application/meal-swaps.store', () => ({
+  useMealSwapsStore: { getState: () => ({ swap: mockSwap }) },
 }));
 jest.mock('@/shared/localization', () => {
   const { en } = jest.requireActual('@/shared/localization/resources/en') as {
@@ -90,6 +94,19 @@ const today = (over: Partial<CoachToday> = {}): CoachToday => ({
     },
   ],
   floorCalories: 1500,
+  swapMeal: (slot) => ({
+    slot,
+    currentCalories: 640,
+    options: [
+      {
+        dishId: 'moro_guandules_pollo',
+        dishNameKey: 'nutrition.dish.moro_guandules_pollo',
+        foods: FOODS,
+        totals: { calories: 610, proteinG: 30, carbsG: 70, fatG: 15 },
+      },
+    ],
+  }),
+  swappedTo: () => undefined,
   ...over,
 });
 
@@ -135,6 +152,44 @@ describe('Pregúntale al Coach (ADR-P053)', () => {
     await fireEvent.press(screen.getByTestId('ask-coach-q-remaining-toggle'));
     expect(screen.getByTestId('ask-coach-remaining-covered')).toHaveTextContent(
       /Ya cubriste tu meta de hoy/,
+    );
+  });
+
+  it('"Cambia este plato": equivalent dishes for a meal, applied as today’s swap', async () => {
+    await render(<AskCoachScreen />);
+    await fireEvent.press(screen.getByTestId('ask-coach-q-swap-toggle'));
+    await fireEvent.press(screen.getByTestId('ask-coach-swap-slot-LUNCH'));
+    expect(screen.getByTestId('ask-coach-swap-answer')).toHaveTextContent(
+      /Tu almuerzo de hoy tiene 640 kcal\. Platos equivalentes:.*Moro de guandules con pollo guisado/,
+    );
+    await fireEvent.press(screen.getByTestId('ask-coach-swap-apply-moro_guandules_pollo'));
+    expect(mockSwap).toHaveBeenCalledWith('2026-12-01', 'LUNCH', 'moro_guandules_pollo');
+    expect(screen.getByTestId('ask-coach-swap-applied')).toHaveTextContent(
+      'Listo: hoy tu almuerzo es Moro de guandules con pollo guisado. Las otras comidas se ajustan.',
+    );
+    await fireEvent.press(screen.getByTestId('ask-coach-swap-why'));
+    expect(screen.getByTestId('ask-coach-swap-why-body')).toHaveTextContent(
+      /Regla: coach-ask-swap@1\.0\.0 · meal-rebalance@1\.3\.0/,
+    );
+  });
+
+  it('opens on the meal a "Cambiar plato" came from, and offers to undo a swap', async () => {
+    mockToday = today({
+      swappedTo: (slot) => (slot === 'DINNER' ? 'moro_habichuelas_pechuga' : undefined),
+    });
+    await render(<AskCoachScreen initialQuestion="swap" initialSlot="DINNER" />);
+    expect(screen.getByTestId('ask-coach-swap-current')).toHaveTextContent(
+      'Hoy cambiaste tu cena por Moro de habichuelas con pechuga a la plancha.',
+    );
+    await fireEvent.press(screen.getByTestId('ask-coach-swap-undo'));
+    expect(mockSwap).toHaveBeenCalledWith('2026-12-01', 'DINNER', null);
+  });
+
+  it('says so when no dish is equivalent', async () => {
+    mockToday = today({ swapMeal: (slot) => ({ slot, currentCalories: 640, options: [] }) });
+    await render(<AskCoachScreen initialQuestion="swap" initialSlot="LUNCH" />);
+    expect(screen.getByTestId('ask-coach-swap-answer')).toHaveTextContent(
+      /No hay otro plato equivalente a tu almuerzo de hoy \(640 kcal\)\./,
     );
   });
 

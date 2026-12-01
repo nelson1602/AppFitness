@@ -236,10 +236,11 @@ describe('catalogue parity', () => {
   // "update required" screen's title, body and action (+3, 2020).
   // BUG-056: the "Registrado" badge and its accessibility label (+2, 2022).
   // BUG-058: the "too many biometric attempts" notice (+1, 2023).
-  // ADR-P053: "Pregúntale al Coach", slice 1 (+36, 2059).
-  it('reaches 2059 keys in each language — 1781 shipped plus a 278-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2059);
-    expect(Object.keys(es)).toHaveLength(2059);
+  // ADR-P053: "Pregúntale al Coach", slice 1 (+36, 2059); slice 2, "Cambia este
+  // plato" and the meal's "Cambiar plato" (+12, 2071).
+  it('reaches 2071 keys in each language — 1781 shipped plus a 290-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2071);
+    expect(Object.keys(es)).toHaveLength(2071);
     expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(166);
   });
 

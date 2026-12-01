@@ -20,6 +20,9 @@ import {
   type SkipMealAnswer,
   type SkipWorkoutAnswer,
 } from '../domain/skip';
+import { answerSwap, type SwapAnswer } from '../domain/swap';
+
+const ZERO = { calories: 0, proteinG: 0, carbsG: 0, fatG: 0 };
 
 export interface MissedWorkout {
   date: string;
@@ -38,6 +41,10 @@ export interface CoachToday {
   missedWorkouts: MissedWorkout[];
   /** The engine's safe minimum for today. */
   floorCalories: number;
+  /** Equivalent dishes for an open meal ("Cambia este plato"). */
+  swapMeal: (slot: MealSlot) => SwapAnswer;
+  /** The dish an open meal is swapped to today, if any. */
+  swappedTo: (slot: MealSlot) => string | undefined;
 }
 
 /**
@@ -68,9 +75,8 @@ export function useCoachToday(): CoachToday | null {
       planned.get(slot)?.totals.calories ??
       0;
     const next = openSlots[0];
-    const dishes = next
-      ? lighterDishesFor(input.country, plannedFoodFilter(input.preferences))(next)
-      : [];
+    const dishesFor = lighterDishesFor(input.country, plannedFoodFilter(input.preferences));
+    const dishes = next ? dishesFor(next) : [];
     const remaining = answerRemaining({
       remainingCalories: rebalance.remainingCalories,
       next: next ? { slot: next, budgetCalories: budgetOf(next) } : null,
@@ -116,6 +122,21 @@ export function useCoachToday(): CoachToday | null {
         }),
       }));
 
+    // "Cambia este plato": equivalence is measured against the saved plan's
+    // meal, never a previous swap, so repeated swaps cannot drift.
+    const original = new Map((rebalanced.plannedMeals ?? input.meals).map((m) => [m.slot, m]));
+    const swappedTo = (slot: MealSlot) => rebalanced.swaps?.[slot];
+    const swapMeal = (slot: MealSlot): SwapAnswer => {
+      const meal = original.get(slot) ?? planned.get(slot);
+      const current = swappedTo(slot);
+      const answer = answerSwap({
+        slot,
+        current: { dishId: meal?.dishId, totals: meal?.totals ?? ZERO },
+        dishes: dishesFor(slot),
+      });
+      return { ...answer, options: answer.options.filter((dish) => dish.dishId !== current) };
+    };
+
     return {
       today: rebalanced.date,
       remaining,
@@ -123,6 +144,8 @@ export function useCoachToday(): CoachToday | null {
       skipMeal,
       missedWorkouts,
       floorCalories: rebalanced.floorCalories ?? 0,
+      swapMeal,
+      swappedTo,
     };
   }, [rebalanced, revisions, routine, week]);
 }

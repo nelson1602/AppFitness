@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { MealSlot } from '@/features/nutrition/domain/meal-plan';
 import { useWeeklyPlanStore } from '@/features/weekly-plan/application/weekly-plan.store';
+import { useMealSwapsStore } from '@/features/nutrition/application/meal-swaps.store';
 import { useSkippedMealsStore } from '@/features/nutrition/application/skipped-meals.store';
 import {
   formatDate,
@@ -20,6 +21,7 @@ import { useCoachAccess } from '../application/coach-access';
 import { type CoachToday, useCoachToday } from '../application/use-coach-today';
 import { COACH_ASK_REMAINING_RULE_VERSION, type DishOption } from '../domain/remaining';
 import { COACH_ASK_SKIP_RULE_VERSION } from '../domain/skip';
+import { COACH_ASK_SWAP_RULE_VERSION } from '../domain/swap';
 
 export const SLOT_LABEL: Record<MealSlot, TranslationKey> = {
   BREAKFAST: 'nutrition.plan.breakfast',
@@ -28,12 +30,24 @@ export const SLOT_LABEL: Record<MealSlot, TranslationKey> = {
   DINNER: 'nutrition.plan.dinner',
 };
 
-type QuestionId = 'remaining' | 'skip';
+export type QuestionId = 'remaining' | 'swap' | 'skip';
 
 const QUESTIONS: readonly { id: QuestionId; key: TranslationKey }[] = [
   { id: 'remaining', key: 'coachAsk.remaining.question' },
+  { id: 'swap', key: 'coachAsk.swap.question' },
   { id: 'skip', key: 'coachAsk.skip.question' },
 ];
+
+const MEAL_SLOT_IDS: readonly string[] = ['BREAKFAST', 'LUNCH', 'SNACK', 'DINNER'];
+
+/** A deep link's question and meal (`/ask-coach?q=swap&slot=LUNCH`), when valid. */
+export function parseAskCoachParams(
+  q: string | undefined,
+  slot: string | undefined,
+): { question: QuestionId | null; slot: MealSlot | null } {
+  const question = QUESTIONS.some((candidate) => candidate.id === q) ? (q as QuestionId) : null;
+  return { question, slot: slot && MEAL_SLOT_IDS.includes(slot) ? (slot as MealSlot) : null };
+}
 
 /**
  * "Pregúntale al Coach" (ADR-P053): guided questions only, no free text and no
@@ -41,12 +55,19 @@ const QUESTIONS: readonly { id: QuestionId; key: TranslationKey }[] = [
  * and log, says why, and offers one action that applies it. In read-only the
  * questions stay visible but disabled, with one "Activar Pro".
  */
-export function AskCoachScreen() {
+export function AskCoachScreen({
+  initialQuestion = null,
+  initialSlot = null,
+}: {
+  /** Opened from a meal's "Cambiar plato": that question, that meal. */
+  initialQuestion?: QuestionId | null;
+  initialSlot?: MealSlot | null;
+} = {}) {
   const { spacing } = useTheme();
   const { t } = useLocalization();
   const access = useCoachAccess();
   const today = useCoachToday();
-  const [open, setOpen] = useState<QuestionId | null>(null);
+  const [open, setOpen] = useState<QuestionId | null>(initialQuestion);
   const enabled = access === 'allowed';
 
   return (
@@ -78,6 +99,8 @@ export function AskCoachScreen() {
             <AppText tone="onStageVariant">{t('coachAsk.noPlan')}</AppText>
           ) : question.id === 'remaining' ? (
             <RemainingAnswerView today={today} />
+          ) : question.id === 'swap' ? (
+            <SwapAnswerView initialSlot={initialSlot} today={today} />
           ) : (
             <SkipAnswerView today={today} />
           )}
@@ -273,6 +296,131 @@ function RemainingAnswerView({ today }: { today: CoachToday }) {
         rule={COACH_ASK_REMAINING_RULE_VERSION}
         testID="ask-coach-remaining"
       />
+    </View>
+  );
+}
+
+function SwapAnswerView({
+  today,
+  initialSlot,
+}: {
+  today: CoachToday;
+  initialSlot: MealSlot | null;
+}) {
+  const theme = useTheme();
+  const { colors, radius, spacing } = theme;
+  const { language, t } = useLocalization();
+  const [slot, setSlot] = useState<MealSlot | null>(
+    initialSlot && today.openSlots.includes(initialSlot) ? initialSlot : null,
+  );
+  const [applied, setApplied] = useState<string | null>(null);
+  const kcal = (value: number) => formatKcalQuantity(value, language);
+  const slotName = (value: MealSlot) => t(SLOT_LABEL[value]).toLocaleLowerCase(language);
+  const dishName = (dishId: string) => t(`nutrition.dish.${dishId}` as TranslationKey);
+
+  if (today.openSlots.length === 0) {
+    return <AppText tone="onStage">{t('coachAsk.skip.noOpenMeals')}</AppText>;
+  }
+  const answer = slot ? today.swapMeal(slot) : null;
+  const current = slot ? today.swappedTo(slot) : undefined;
+  const apply = (dishId: string | null) => {
+    if (!slot) return;
+    void useMealSwapsStore.getState().swap(today.today, slot, dishId);
+    setApplied(dishId ?? 'plan');
+  };
+
+  return (
+    <View style={{ gap: spacing.sm }} testID="ask-coach-swap">
+      <AppText tone="onStageVariant">{t('coachAsk.swap.pick')}</AppText>
+      <View style={[styles.row, styles.wrap, { gap: spacing.sm }]}>
+        {today.openSlots.map((value) => (
+          <AppButton
+            key={value}
+            accessibilityState={{ selected: slot === value }}
+            onPress={() => {
+              setSlot(value);
+              setApplied(null);
+            }}
+            testID={`ask-coach-swap-slot-${value}`}
+            variant={slot === value ? 'primary' : 'stage-secondary'}
+          >
+            {t(SLOT_LABEL[value])}
+          </AppButton>
+        ))}
+      </View>
+      {answer && slot ? (
+        <View style={{ gap: spacing.sm }} testID="ask-coach-swap-answer">
+          {current ? (
+            <View style={{ gap: spacing.xs }}>
+              <AppText testID="ask-coach-swap-current" tone="onStage">
+                {interpolate(t('coachAsk.swap.swapped'), {
+                  slot: slotName(slot),
+                  dish: dishName(current),
+                })}
+              </AppText>
+              <AppButton
+                onPress={() => apply(null)}
+                testID="ask-coach-swap-undo"
+                variant="stage-link"
+              >
+                {t('coachAsk.swap.undo')}
+              </AppButton>
+            </View>
+          ) : null}
+          <AppText tone="onStage">
+            {interpolate(
+              t(answer.options.length > 0 ? 'coachAsk.swap.current' : 'coachAsk.swap.none'),
+              { slot: slotName(slot), kcal: kcal(answer.currentCalories) },
+            )}
+          </AppText>
+          {answer.options.map((option) => (
+            <View
+              key={option.dishId}
+              style={{
+                backgroundColor: withAlpha(colors.onStage, 0.05),
+                borderRadius: radius.field,
+                gap: spacing.xs,
+                padding: spacing.sm,
+              }}
+              testID={`ask-coach-swap-option-${option.dishId}`}
+            >
+              <AppText tone="onStage" variant="label">
+                {t(option.dishNameKey as TranslationKey)}
+              </AppText>
+              <AppText tone="onStageVariant" variant="caption">
+                {interpolate(t('coachAsk.remaining.option'), {
+                  kcal: kcal(option.totals.calories),
+                  protein: formatNumber(Math.round(option.totals.proteinG), language),
+                })}
+              </AppText>
+              <AppButton
+                onPress={() => apply(option.dishId)}
+                testID={`ask-coach-swap-apply-${option.dishId}`}
+                variant="stage-secondary"
+              >
+                {t('coachAsk.swap.apply')}
+              </AppButton>
+            </View>
+          ))}
+          {applied && applied !== 'plan' ? (
+            <AppText
+              accessibilityLiveRegion="polite"
+              testID="ask-coach-swap-applied"
+              tone="onStage"
+            >
+              {interpolate(t('coachAsk.swap.applied'), {
+                slot: slotName(slot),
+                dish: dishName(applied),
+              })}
+            </AppText>
+          ) : null}
+          <Why
+            reason={interpolate(t('coachAsk.swap.why'), { slot: slotName(slot) })}
+            rule={`${COACH_ASK_SWAP_RULE_VERSION} · meal-rebalance@1.3.0`}
+            testID="ask-coach-swap"
+          />
+        </View>
+      ) : null}
     </View>
   );
 }

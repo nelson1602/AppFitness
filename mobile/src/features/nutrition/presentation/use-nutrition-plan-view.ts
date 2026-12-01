@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 
 import { getSession } from '@/features/authentication';
@@ -172,8 +173,11 @@ export function useNutritionPlanView() {
         ? (slot: MealSlot) => {
             // v10-B / v11-A: a fitted or adjusted meal logs the portions shown.
             const meal = shownDay.meals.find((candidate) => candidate.slot === slot);
+            // ADR-P053: a swapped meal logs the dish it was swapped to.
             const adjusted =
-              meal?.fitted === true || (meal?.rebalance && meal.rebalance.status !== 'covered');
+              meal?.fitted === true ||
+              meal?.swapped === true ||
+              (meal?.rebalance && meal.rebalance.status !== 'covered');
             void plan.markMealEaten(
               shownDay.date as string,
               slot,
@@ -194,6 +198,15 @@ export function useNutritionPlanView() {
             }
           }
         : null,
+    /** ADR-P053: "Cambiar plato" opens Pregúntale al Coach on that meal. */
+    onChangeDish:
+      shownDay?.isToday && shownDay.date && plan.current
+        ? (slot: MealSlot) => {
+            router.push({ pathname: '/ask-coach', params: { q: 'swap', slot } });
+          }
+        : null,
+    /** Read-only: "Cambiar plato" stays visible but disabled (ADR-P034 Amendment A). */
+    changeDishDisabled: !generationAllowed,
     /** v10-B: skip a pending meal today ("Omitir"). */
     onSkip:
       shownDay?.isToday && shownDay.date
@@ -214,7 +227,22 @@ export function withRebalance(days: readonly ViewDay[], today: TodayRebalance | 
   return days.map((day) => {
     if (day.date !== today.date) return day;
     const { rebalance } = today;
-    const meals = day.meals.map((meal) => {
+    const meals = day.meals.map((planned) => {
+      // ADR-P053: a meal swapped with "Cambia este plato" is that dish today.
+      const swappedTo = today.swaps?.[planned.slot]
+        ? today.input?.meals.find((candidate) => candidate.slot === planned.slot)
+        : undefined;
+      const meal =
+        swappedTo && swappedTo.dishId === today.swaps?.[planned.slot]
+          ? {
+              ...planned,
+              dishId: swappedTo.dishId,
+              foods: swappedTo.foods,
+              totals: swappedTo.totals,
+              substitutions: undefined,
+              swapped: true,
+            }
+          : planned;
       // An eaten meal shows what was logged for it (its rebalanced portions).
       const logged = today.eaten[meal.slot];
       if (logged) return { ...meal, foods: logged.foods, totals: logged.totals };

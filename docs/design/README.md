@@ -79,6 +79,7 @@ La pestaña activa muestra su nombre; las demás, solo el ícono.
   - iCoach: recomendación del día con los ajustes por salud. Botón "Empezar"; al terminar el de hoy, "Entrenamiento de hoy completado"; al completar la semana, **"Entrenamientos de esta semana completados"**.
   - **Pregúntale al Coach (Pro, ADR-P053):** botón en la tarjeta del Coach que abre preguntas guiadas, sin texto libre. Cada respuesta dice qué hacer con números de tu día, tiene "¿Por qué?" (la razón y la regla) y un botón que lo aplica:
     - "¿Qué como con las kcal que me quedan?": hasta 3 platos del catálogo que caben en tu próxima comida, sin tus alimentos excluidos; "Registrar".
+    - "Cambia este plato": para una comida de hoy, hasta 3 platos equivalentes (calorías parecidas, ±10 %, y al menos el 80 % de su proteína); "Cambiar" la reemplaza solo hoy y las otras comidas se ajustan; "Volver al plato del plan" la deshace. También se abre con "Cambiar plato" en cada comida pendiente de hoy en Nutrición; la comida muestra "Cambiado hoy".
     - "Me salté una comida o un entreno": cómo queda el día si omites una comida ("Omitir"; no se ofrece si quedarías por debajo de tu mínimo seguro) y adónde pasó un entrenamiento no hecho ("Ver entrenamientos").
     - Sin Pro (solo lectura) las preguntas se ven pero están desactivadas, con un único "Activar Pro".
   - Resumen de entrenamiento y calorías, evaluación del día (IMC, presión, macros), accesos rápidos y "Próximamente".
