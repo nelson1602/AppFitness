@@ -3481,7 +3481,7 @@ Common Dominican foods have no bundled catalogue entry, so searching them in Spa
 
 ## [FEATURE-025] Sunday Coach Report (Weekly Report, Pro, ADR-P052)
 
-Status: In progress — slice 1 on feat/weekly-report (not pushed)
+Status: In progress — slices 1 and 2 on feat/weekly-report (not pushed); slice 3 waits for #289
 Priority: P1 (owner 2026-12-01)
 Type: Feature
 Owner: Mobile
@@ -3501,7 +3501,7 @@ A deterministic weekly report built from local data (rule `weekly-report@1.0.0`,
   - "Semanas anteriores" opens the reports (owner decision 1);
   - es/en copy;
   - read-only behaviour.
-- [ ] Slice 2: Inicio card "Tu reporte semanal está listo", shown from Sunday until opened or until Tuesday ends.
+- [x] Slice 2: Inicio card "Tu reporte semanal está listo", shown from Sunday until opened or until Tuesday ends; in read-only, one "Activar Pro" on Sunday.
 - [ ] Slice 3 (after #289): Sunday reminder through ADR-P050, off by default, 18:00, quiet hours respected, opening the report.
 - [ ] Later (new rule version): list meal rebalance, carry-over, the R2 bonus and R4 lightening from a local journal (ADR-P052 item 7).
 

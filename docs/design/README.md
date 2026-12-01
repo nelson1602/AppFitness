@@ -75,6 +75,7 @@ La pestaña activa muestra su nombre; las demás, solo el ícono.
   de volver.
 - **Encabezado:** fecha, saludo y campanita con el número de notificaciones sin leer. Al tocarla se abre la lista; cada notificación lleva a su pantalla y hay "Marcar todo como leído".
 - **Inicio:**
+  - **Reporte semanal (Pro, ADR-P052):** del domingo al martes, arriba de todo, "Tu reporte semanal está listo" con "Ver reporte" (el domingo, la semana en curso; lunes y martes, la semana pasada) hasta que se abre ese reporte. Sin Pro, el domingo muestra "Los reportes semanales son parte de Pro" con "Activar Pro".
   - Tarjeta "Tu meta te espera" con anillo de entrenamientos de la semana (naranja; **verde al completar la semana**) y avance de peso hacia la meta.
   - iCoach: recomendación del día con los ajustes por salud. Botón "Empezar"; al terminar el de hoy, "Entrenamiento de hoy completado"; al completar la semana, **"Entrenamientos de esta semana completados"**.
   - Resumen de entrenamiento y calorías, evaluación del día (IMC, presión, macros), accesos rápidos y "Próximamente".

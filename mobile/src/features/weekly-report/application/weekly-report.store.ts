@@ -10,6 +10,7 @@ import { isDatabaseUnsupportedOnWebError } from '@/shared/infrastructure/databas
 import { logError } from '@/shared/infrastructure/logging';
 
 import type { WeeklyReport } from '../domain/weekly-report';
+import { getSeenReportWeek, markReportWeekSeen } from '../infrastructure/report-seen.repository';
 import { loadWeeklyReports, reportAccessFor, type ReportAccess } from './weekly-report.service';
 
 export type WeeklyReportStatus = 'idle' | 'loading' | 'ready' | 'error' | 'web-unavailable';
@@ -21,7 +22,11 @@ export interface WeeklyReportState {
   /** This week's provisional report on Sunday, with Pro. */
   current: WeeklyReport | null;
   access: ReportAccess;
+  /** The last week whose report was opened (the Inicio card stops offering it). */
+  seenWeek: string | null;
   load: (now?: Date) => Promise<void>;
+  /** The person opened this week's report. */
+  markSeen: (weekStart: string) => Promise<void>;
 }
 
 const INITIAL = {
@@ -29,6 +34,7 @@ const INITIAL = {
   history: [] as WeeklyReport[],
   current: null,
   access: 'unknown' as ReportAccess,
+  seenWeek: null,
 };
 
 export const useWeeklyReportStore = create<WeeklyReportState>((set, get) => ({
@@ -40,9 +46,12 @@ export const useWeeklyReportStore = create<WeeklyReportState>((set, get) => ({
     try {
       owner = requireSessionSnapshot();
       const access = reportAccessFor(owner.userId);
-      const { history, current } = await loadWeeklyReports(owner.userId, access, now);
+      const [{ history, current }, seenWeek] = await Promise.all([
+        loadWeeklyReports(owner.userId, access, now),
+        getSeenReportWeek(owner.userId),
+      ]);
       if (!isSessionCurrent(owner)) return;
-      set({ status: 'ready', history, current, access });
+      set({ status: 'ready', history, current, access, seenWeek });
     } catch (error) {
       if (owner && !isSessionCurrent(owner)) return;
       if (isDatabaseUnsupportedOnWebError(error)) {
@@ -51,6 +60,20 @@ export const useWeeklyReportStore = create<WeeklyReportState>((set, get) => ({
       }
       logError('weeklyReport.load', error);
       set({ status: 'error' });
+    }
+  },
+
+  markSeen: async (weekStart) => {
+    const seen = get().seenWeek;
+    if (seen !== null && seen >= weekStart) return;
+    // The card hides at once; the write follows.
+    set({ seenWeek: weekStart });
+    try {
+      const owner = requireSessionSnapshot();
+      const stored = await markReportWeekSeen(owner.userId, weekStart);
+      if (isSessionCurrent(owner)) set({ seenWeek: stored });
+    } catch (error) {
+      if (!isDatabaseUnsupportedOnWebError(error)) logError('weeklyReport.markSeen', error);
     }
   },
 }));

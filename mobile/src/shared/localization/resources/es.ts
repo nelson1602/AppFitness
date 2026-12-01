@@ -302,6 +302,11 @@ export const es = {
   'weeklyReport.locked':
     'Los reportes nuevos son parte de Pro. Tus reportes anteriores siguen aquí.',
   'weeklyReport.activatePro': 'Activar Pro',
+  'weeklyReport.card.title': 'Tu reporte semanal está listo',
+  'weeklyReport.card.body': 'Mira cómo te fue en la semana y lo que ajustó el Coach.',
+  'weeklyReport.card.open': 'Ver reporte',
+  'weeklyReport.card.lockedTitle': 'Reporte semanal del Coach',
+  'weeklyReport.card.lockedBody': 'Los reportes semanales son parte de Pro.',
   'evaluation.eyebrow': 'EVALUACIÓN FÍSICA · PASO {step} DE {total}',
   'evaluation.eyebrowUpdate': 'ACTUALIZAR EVALUACIÓN · PASO {step} DE {total}',
   'evaluation.step.measures': 'Medidas',

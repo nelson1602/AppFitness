@@ -45,6 +45,12 @@ export function WeeklyReportScreen({ weekStart }: { weekStart: string }) {
     }
   }, []);
 
+  // Slice 2: once shown, the Inicio card stops offering this week.
+  const shown = report?.weekStart ?? null;
+  useEffect(() => {
+    if (shown !== null) void useWeeklyReportStore.getState().markSeen(shown);
+  }, [shown]);
+
   return (
     // The stage screen scrolls; this is its content.
     <View style={{ gap: spacing.md }}>

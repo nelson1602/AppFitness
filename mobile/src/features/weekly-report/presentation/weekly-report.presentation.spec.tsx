@@ -3,21 +3,29 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import type { ReportAccess } from '../application/weekly-report.service';
 import type { WeeklyReport } from '../domain/weekly-report';
 import { PastWeeksPanel } from './PastWeeksPanel';
+import { WeeklyReportCard } from './WeeklyReportCard';
 import { WeeklyReportScreen } from './WeeklyReportScreen';
 
 const mockPush = jest.fn();
 const mockLoad = jest.fn(async () => undefined);
+const mockMarkSeen = jest.fn(async (_week: string) => undefined);
+let mockToday = '2026-11-29';
 let mockState: {
   status: string;
   history: WeeklyReport[];
   current: WeeklyReport | null;
   access: ReportAccess;
+  seenWeek: string | null;
 };
 
 jest.mock('expo-router', () => ({ router: { push: (...args: unknown[]) => mockPush(...args) } }));
+jest.mock('@/shared/application/local-day', () => ({
+  ...jest.requireActual('@/shared/application/local-day'),
+  useLocalDay: (select: (s: { today: string }) => unknown) => select({ today: mockToday }),
+}));
 jest.mock('../application/weekly-report.store', () => {
   const actual = jest.requireActual('../application/weekly-report.store');
-  const state = () => ({ ...mockState, load: mockLoad });
+  const state = () => ({ ...mockState, load: mockLoad, markSeen: mockMarkSeen });
   const useWeeklyReportStore = (select: (s: ReturnType<typeof state>) => unknown) =>
     select(state());
   useWeeklyReportStore.getState = state;
@@ -83,7 +91,14 @@ const report = (over: Partial<WeeklyReport> = {}): WeeklyReport => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockState = { status: 'ready', history: [report()], current: null, access: 'allowed' };
+  mockToday = '2026-11-29';
+  mockState = {
+    status: 'ready',
+    history: [report()],
+    current: null,
+    access: 'allowed',
+    seenWeek: null,
+  };
 });
 
 describe('Semanas anteriores (ADR-P042 D7, ADR-P052 decision 1)', () => {
@@ -212,7 +227,7 @@ describe('weekly report screen (ADR-P052)', () => {
   });
 
   it('says a missing week is not available, and loads the reports when opened cold', async () => {
-    mockState = { status: 'idle', history: [], current: null, access: 'allowed' };
+    mockState = { status: 'idle', history: [], current: null, access: 'allowed', seenWeek: null };
     await render(<WeeklyReportScreen weekStart="2026-11-23" />);
     expect(mockLoad).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('weekly-report-unavailable')).toBeNull();
@@ -221,5 +236,47 @@ describe('weekly report screen (ADR-P052)', () => {
     expect(screen.getByTestId('weekly-report-unavailable')).toHaveTextContent(
       'Este reporte no está disponible.',
     );
+    expect(mockMarkSeen).not.toHaveBeenCalled();
+  });
+
+  it('records the shown week, so the Inicio card stops offering it', async () => {
+    await render(<WeeklyReportScreen weekStart="2026-11-23" />);
+    expect(mockMarkSeen).toHaveBeenCalledWith('2026-11-23');
+  });
+});
+
+describe('Inicio weekly report card (ADR-P052 slice 2)', () => {
+  it('on Sunday offers this week’s report and opens it', async () => {
+    mockState.current = report({ weekStart: '2026-11-23', status: 'provisional' });
+    await render(<WeeklyReportCard />);
+    expect(screen.getByTestId('home-weekly-report')).toHaveTextContent(
+      /Tu reporte semanal está listo/,
+    );
+    await fireEvent.press(screen.getByTestId('home-weekly-report-open'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/weekly-report',
+      params: { week: '2026-11-23' },
+    });
+  });
+
+  it('is gone once that week was opened, and on Wednesday', async () => {
+    mockState.current = report({ weekStart: '2026-11-23', status: 'provisional' });
+    mockState.seenWeek = '2026-11-23';
+    await render(<WeeklyReportCard />);
+    expect(screen.queryByTestId('home-weekly-report')).toBeNull();
+    mockState.seenWeek = null;
+    mockToday = '2026-12-02';
+    await screen.rerender(<WeeklyReportCard />);
+    expect(screen.queryByTestId('home-weekly-report')).toBeNull();
+  });
+
+  it('in read-only, on Sunday, is one "Activar Pro"', async () => {
+    mockState.access = 'denied';
+    await render(<WeeklyReportCard />);
+    expect(screen.getByTestId('home-weekly-report')).toHaveTextContent(
+      /Los reportes semanales son parte de Pro\./,
+    );
+    await fireEvent.press(screen.getByTestId('home-weekly-report-pro'));
+    expect(mockPush).toHaveBeenCalledWith('/subscription');
   });
 });

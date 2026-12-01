@@ -237,10 +237,11 @@ describe('catalogue parity', () => {
   // BUG-056: the "Registrado" badge and its accessibility label (+2, 2022).
   // BUG-058: the "too many biometric attempts" notice (+1, 2023).
   // ADR-P052: the weekly Coach report (+38), and the nine strings of the old
-  // "Semanas anteriores" sheet it replaces (−9) (+29, 2052).
-  it('reaches 2052 keys in each language — 1781 shipped plus a 271-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2052);
-    expect(Object.keys(es)).toHaveLength(2052);
+  // "Semanas anteriores" sheet it replaces (−9) (+29, 2052); then its Inicio
+  // card (+5, 2057).
+  it('reaches 2057 keys in each language — 1781 shipped plus a 276-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2057);
+    expect(Object.keys(es)).toHaveLength(2057);
     expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(166);
   });
 

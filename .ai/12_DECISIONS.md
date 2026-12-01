@@ -16109,7 +16109,11 @@ The owner asked for a Sunday Coach report: plan adherence by meal slot, workouts
   - past weeks stay exactly as they were;
   - no server, sync or native change: JS and a SQLite migration only, so it can ship through EAS Update (ADR-P051) to builds that include expo-updates (#289).
 - **Negative:** a second local table to keep in step with the history; snapshots don't follow the account to a new phone (they are rebuilt while Pro).
-- **Later slices:** slice 2 adds the Inicio card; slice 3 adds the Sunday reminder (default off, 18:00) through ADR-P050, after #289 merges.
+- **Slice 2 (Inicio card, `reportCardFor`):** the card shows above the other Inicio blocks.
+  - On Sunday it offers this week's provisional report; on Monday and Tuesday, last week's.
+  - It stays until that week's report is opened. The last opened week is a device preference per account (`app_metadata` key `weekly-report-seen:<userId>`), never synced.
+  - In read-only it shows on Sunday as one "Activar Pro"; while access is unknown, it doesn't show.
+- **Slice 3:** the Sunday reminder (off by default, 18:00) through ADR-P050, after #289 merges.
 
 ### Related Documents
 
