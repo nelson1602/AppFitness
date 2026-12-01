@@ -351,6 +351,7 @@ describe('Staff backoffice (e2e)', () => {
       ['get', '/admin/api/roles'],
       ['get', '/admin/api/audit'],
       ['get', '/admin/api/metrics/dashboard'],
+      ['get', '/admin/api/metrics/activity'],
       ['post', `/admin/api/users/${randomUUID()}/suspend`],
       ['post', `/admin/api/users/${randomUUID()}/delete`],
     ];
@@ -582,6 +583,33 @@ describe('Staff backoffice (e2e)', () => {
     expect(rows.every((row) => row.ip === row.ip?.slice(0, 64))).toBe(true);
     // The trail never stores the deleted person's address.
     expect(JSON.stringify(rows)).not.toContain(user.email);
+  });
+
+  it('returns recent administrative events without private audit fields', async () => {
+    const response = await request(http)
+      .get('/admin/api/metrics/activity?limit=1000&type=administrative')
+      .set('Cookie', owner.cookie)
+      .expect(200);
+    const events = response.body as Array<{ type: string; at: string }>;
+    expect(events.length).toBeGreaterThan(0);
+    expect(events.every((event) => event.type === 'administrative')).toBe(true);
+    expect(Object.keys(events[0] ?? {}).sort()).toEqual([
+      'action',
+      'at',
+      'id',
+      'staffEmail',
+      'type',
+    ]);
+    expect(events.map((event) => event.at)).toEqual(
+      events
+        .map((event) => event.at)
+        .sort()
+        .reverse(),
+    );
+    await request(http)
+      .get('/admin/api/metrics/activity?limit=1001')
+      .set('Cookie', owner.cookie)
+      .expect(400);
   });
 
   it('shows the dashboard to the owner', async () => {

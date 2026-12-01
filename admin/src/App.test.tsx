@@ -15,6 +15,48 @@ const dashboard = {
 };
 
 describe('App', () => {
+  it('filters recent activity and supports up to 1000 events', async () => {
+    const user = userEvent.setup();
+    mockFetch({
+      'GET auth/me': {
+        body: makeMe(['metrics.read', 'users.read', 'audit.read']),
+      },
+      'GET metrics/dashboard': { body: dashboard },
+      'GET metrics/activity?limit=10': { body: [] },
+      'GET metrics/activity?limit=1000': { body: [] },
+      'GET metrics/activity?limit=1000&type=registered': {
+        body: [
+          {
+            type: 'registered',
+            id: 'user-1',
+            at: '2026-11-20T18:00:00Z',
+            username: 'atleta',
+          },
+        ],
+      },
+    });
+
+    render(<App />);
+    const limit = await screen.findByRole('combobox', {
+      name: es.dashboard.eventLimit,
+    });
+    expect(limit).toHaveValue('10');
+    expect(
+      within(limit)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['10', '20', '30', '40', '50', '100', '500', '1000']);
+    await user.selectOptions(limit, '1000');
+    await user.selectOptions(
+      screen.getByLabelText(es.dashboard.eventType),
+      'registered',
+    );
+    expect(await screen.findByRole('link', { name: 'atleta' })).toHaveAttribute(
+      'href',
+      '#/usuarios/user-1',
+    );
+  });
+
   it('opens the compact menu and closes it after navigation or Escape', async () => {
     const user = userEvent.setup();
     mockFetch({

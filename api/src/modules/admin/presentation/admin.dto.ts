@@ -34,6 +34,16 @@ import {
 } from '../application/user-support.service';
 import { STAFF_PASSWORD_MAX } from '../domain/staff.types';
 
+export class RecentActivityQuery {
+  @Type(() => Number)
+  @IsIn([10, 20, 30, 40, 50, 100, 500, 1000])
+  limit = 10;
+
+  @IsOptional()
+  @IsIn(['registered', 'verified', 'administrative'])
+  type?: 'registered' | 'verified' | 'administrative';
+}
+
 const trimText = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
 

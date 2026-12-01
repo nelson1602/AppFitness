@@ -2,6 +2,8 @@
 
 import { apiDownload, apiRequest, toQuery } from './client';
 import type {
+  ActivityEntry,
+  ActivityType,
   AppConfig,
   AppConfigInput,
   AuditEntry,
@@ -77,6 +79,8 @@ export const inviteApi = {
 
 export const metricsApi = {
   dashboard: () => apiRequest<DashboardMetrics>('metrics/dashboard'),
+  activity: (limit: number, type: ActivityType | '') =>
+    apiRequest<ActivityEntry[]>(`metrics/activity${toQuery({ limit, type })}`),
 };
 
 export interface UserListQuery {

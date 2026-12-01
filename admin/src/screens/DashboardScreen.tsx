@@ -1,14 +1,26 @@
 import { useId, useState } from 'react';
 import { errorMessage } from '../api/client';
 import { metricsApi } from '../api/endpoints';
-import type { DashboardMetrics } from '../api/types';
+import type { ActivityType, DashboardMetrics } from '../api/types';
 import mascot from '../assets/muneco-solo.webp';
 import { ErrorText, Loading } from '../components/Banner';
-import { formatDay, formatNumber, formatPercent } from '../format';
+import {
+  formatDateTime,
+  formatDay,
+  formatNumber,
+  formatPercent,
+} from '../format';
 import { useResource } from '../hooks/useResource';
 import { es } from '../i18n/es';
+import { href, paths } from '../router';
 
-export function DashboardScreen() {
+export function DashboardScreen({
+  canReadUsers,
+  canReadAudit,
+}: {
+  canReadUsers: boolean;
+  canReadAudit: boolean;
+}) {
   const { data, error, loading } = useResource('dashboard', () =>
     metricsApi.dashboard(),
   );
@@ -39,7 +51,12 @@ export function DashboardScreen() {
               value={formatNumber(data.proCount)}
             />
           </ul>
-          <RecentActivity series={data.newPerDay} />
+          {canReadUsers || canReadAudit ? (
+            <RecentActivity
+              canReadUsers={canReadUsers}
+              canReadAudit={canReadAudit}
+            />
+          ) : null}
           <details className="dashboard__details">
             <summary>{es.dashboard.newPerDayTitle}</summary>
             <NewPerDayChart series={data.newPerDay} />
@@ -109,23 +126,27 @@ function Tile({ label, value }: { label: string; value: string }) {
   );
 }
 
-function RecentActivity({ series }: { series: DashboardMetrics['newPerDay'] }) {
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
-  const query = search.trim().toLocaleLowerCase('es');
-  const entries = [...series].reverse().filter(({ date, count }) => {
-    const label =
-      count > 0
-        ? es.dashboard.withRegistrations
-        : es.dashboard.withoutRegistrations;
-    const text = [es.dashboard.registration, label, date, formatDay(date)].join(
-      ' ',
-    );
-    return (
-      (!status || status === (count > 0 ? 'with' : 'without')) &&
-      text.toLocaleLowerCase('es').includes(query)
-    );
-  });
+const EVENT_LIMITS = [10, 20, 30, 40, 50, 100, 500, 1000] as const;
+const EVENT_TYPES = ['registered', 'verified', 'administrative'] as const;
+
+function RecentActivity({
+  canReadUsers,
+  canReadAudit,
+}: {
+  canReadUsers: boolean;
+  canReadAudit: boolean;
+}) {
+  const eventTypes = EVENT_TYPES.filter((value) =>
+    value === 'administrative' ? canReadAudit : canReadUsers,
+  );
+  const [limit, setLimit] = useState(10);
+  const [type, setType] = useState<ActivityType | ''>('');
+  const { data, error, loading } = useResource(
+    `activity:${limit}:${type}`,
+    () => metricsApi.activity(limit, type),
+  );
+  const t = es.dashboard;
+  const entries = loading || error ? undefined : data;
 
   return (
     <section
@@ -133,69 +154,99 @@ function RecentActivity({ series }: { series: DashboardMetrics['newPerDay'] }) {
       aria-labelledby="activity-title"
     >
       <div className="dashboard-activity__header">
-        <h2 id="activity-title">{es.dashboard.activity}</h2>
+        <h2 id="activity-title">{t.activity}</h2>
         <div className="dashboard-activity__filters">
           <label>
-            {es.dashboard.searchActivity}
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
+            {t.eventType}
+            <select
+              value={type}
+              onChange={(event) =>
+                setType(
+                  eventTypes.find((value) => value === event.target.value) ??
+                    '',
+                )
+              }
+            >
+              <option value="">{t.allEvents}</option>
+              {eventTypes.map((value) => (
+                <option key={value} value={value}>
+                  {t[value]}
+                </option>
+              ))}
+            </select>
           </label>
           <label>
-            {es.dashboard.registration}
+            {t.eventLimit}
             <select
-              value={status}
-              onChange={(event) => setStatus(event.target.value)}
+              value={limit}
+              onChange={(event) => setLimit(Number(event.target.value))}
             >
-              <option value="">{es.dashboard.allDays}</option>
-              <option value="with">{es.dashboard.withRegistrations}</option>
-              <option value="without">
-                {es.dashboard.withoutRegistrations}
-              </option>
+              {EVENT_LIMITS.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
             </select>
           </label>
         </div>
       </div>
-      <p className="muted" role="status">
-        {es.dashboard.activityResults(entries.length)}
-      </p>
-      {entries.length ? (
-        <div
-          className="dashboard-activity__table"
-          tabIndex={0}
-          role="region"
-          aria-labelledby="activity-title"
-        >
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{es.dashboard.activityColumn}</th>
-                <th scope="col">{es.dashboard.date}</th>
-                <th scope="col">{es.dashboard.count}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map(({ date, count }) => (
-                <tr key={date}>
-                  <td>{es.dashboard.registration}</td>
-                  <td>{formatDay(date)}</td>
-                  <td>
-                    <span
-                      className={count ? 'dashboard-activity__count' : 'muted'}
-                    >
-                      {formatNumber(count)}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p>{es.dashboard.noActivityMatches}</p>
-      )}
+      {loading ? <Loading /> : null}
+      {error ? <ErrorText>{errorMessage(error)}</ErrorText> : null}
+      {entries ? (
+        <>
+          <p className="muted" role="status">
+            {t.activityResults(entries.length)}
+          </p>
+          {entries.length ? (
+            <div
+              className="dashboard-activity__table"
+              tabIndex={0}
+              role="region"
+              aria-labelledby="activity-title"
+            >
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">{t.activityColumn}</th>
+                    <th scope="col">{t.date}</th>
+                    <th scope="col">{t.eventDetails}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {entries.map((entry) => (
+                    <tr key={`${entry.type}:${entry.id}`}>
+                      <td>{t[entry.type]}</td>
+                      <td>
+                        <time dateTime={entry.at}>
+                          {formatDateTime(entry.at)}
+                        </time>
+                      </td>
+                      <td className="break">
+                        {entry.type === 'administrative' ? (
+                          <>
+                            <span>
+                              {t.auditActions[entry.action] ?? entry.action}
+                              {entry.staffEmail ? ` · ${entry.staffEmail}` : ''}
+                            </span>
+                            <br />
+                            <a href={href(paths.audit)}>{t.audit}</a>
+                          </>
+                        ) : (
+                          <a href={href(paths.user(entry.id))}>
+                            {entry.username ?? t.account}
+                          </a>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p>{t.noActivityMatches}</p>
+          )}
+        </>
+      ) : null}
     </section>
   );
 }
