@@ -1,7 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { AuditAction } from '@prisma/client';
 
+import {
+  STAFF_AUDIT_ACTIONS,
+  type StaffPermissionKey,
+} from '../domain/permissions';
 import { PrismaService } from '../../database/prisma.service';
+
+type ActivityType = 'registered' | 'verified' | 'administrative';
+
+const CHANGE_ACTIONS = STAFF_AUDIT_ACTIONS.filter((action) =>
+  /^(staff|role|user|config|subscription|catalog)\./.test(action),
+);
 
 const DAY_MS = 24 * 60 * 60_000;
 export const NEW_USERS_DAYS = 30;
@@ -17,6 +27,69 @@ const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 @Injectable()
 export class MetricsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async recentActivity(
+    permissions: readonly StaffPermissionKey[],
+    limit: number,
+    type?: ActivityType,
+  ) {
+    const canReadUsers = permissions.includes('users.read');
+    const canReadAudit = permissions.includes('audit.read');
+    const [registrations, verifications, changes] = await Promise.all([
+      canReadUsers && (!type || type === 'registered')
+        ? this.prisma.user.findMany({
+            where: { deletedAt: null },
+            select: { id: true, username: true, createdAt: true },
+            orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+            take: limit,
+          })
+        : [],
+      canReadUsers && (!type || type === 'verified')
+        ? this.prisma.user.findMany({
+            where: { deletedAt: null, emailVerifiedAt: { not: null } },
+            select: { id: true, username: true, emailVerifiedAt: true },
+            orderBy: [{ emailVerifiedAt: 'desc' }, { id: 'asc' }],
+            take: limit,
+          })
+        : [],
+      canReadAudit && (!type || type === 'administrative')
+        ? this.prisma.staffAuditLog.findMany({
+            where: { action: { in: CHANGE_ACTIONS } },
+            select: {
+              id: true,
+              action: true,
+              staffEmail: true,
+              createdAt: true,
+            },
+            orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+            take: limit,
+          })
+        : [],
+    ]);
+
+    return [
+      ...registrations.map(({ id, username, createdAt }) => ({
+        type: 'registered' as const,
+        id,
+        at: createdAt,
+        username,
+      })),
+      ...verifications.flatMap(({ id, username, emailVerifiedAt }) =>
+        emailVerifiedAt
+          ? [{ type: 'verified' as const, id, at: emailVerifiedAt, username }]
+          : [],
+      ),
+      ...changes.map(({ id, action, staffEmail, createdAt }) => ({
+        type: 'administrative' as const,
+        id,
+        at: createdAt,
+        action,
+        staffEmail,
+      })),
+    ]
+      .sort((a, b) => b.at.getTime() - a.at.getTime())
+      .slice(0, limit);
+  }
 
   async dashboard(nowMs = Date.now()) {
     const now = new Date(nowMs);
