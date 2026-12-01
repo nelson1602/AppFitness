@@ -136,6 +136,29 @@ describe('Pregúntale al Coach (ADR-P053)', () => {
     );
   });
 
+  // Emulator 2026-12-01: once logged, the answer moved on to the next meal and
+  // the confirmation named that meal instead of the one logged.
+  it('confirms the meal it logged to, after the answer moves on', async () => {
+    mockMarkMealEaten.mockImplementationOnce(async () => {
+      mockToday = today({
+        remaining: {
+          kind: 'options',
+          slot: 'DINNER',
+          budgetCalories: 700,
+          remainingCalories: 740,
+          options: [],
+        },
+      });
+      return true;
+    });
+    await render(<AskCoachScreen />);
+    await fireEvent.press(screen.getByTestId('ask-coach-q-remaining-toggle'));
+    await fireEvent.press(screen.getByTestId('ask-coach-log-do-mangu'));
+    expect(screen.getByTestId('ask-coach-remaining-logged')).toHaveTextContent(
+      'Registrado en tu almuerzo.',
+    );
+  });
+
   it('keeps the rule under "¿Por qué?"', async () => {
     await render(<AskCoachScreen />);
     await fireEvent.press(screen.getByTestId('ask-coach-q-remaining-toggle'));

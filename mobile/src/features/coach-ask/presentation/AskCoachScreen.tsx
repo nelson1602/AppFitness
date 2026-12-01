@@ -197,7 +197,9 @@ function RemainingAnswerView({ today }: { today: CoachToday }) {
   const { colors, radius, spacing } = theme;
   const { language, t } = useLocalization();
   const markMealEaten = useWeeklyPlanStore((s) => s.markMealEaten);
-  const [result, setResult] = useState<'logged' | 'failed' | null>(null);
+  // The meal it went to: once logged, the answer moves on to the next open meal.
+  const [result, setResult] = useState<{ kind: 'logged' | 'failed'; slot: MealSlot } | null>(null);
+  const [busy, setBusy] = useState(false);
   const answer = today.remaining;
   const kcal = (value: number) => formatKcalQuantity(value, language);
 
@@ -215,14 +217,18 @@ function RemainingAnswerView({ today }: { today: CoachToday }) {
       </AppText>
     );
   }
-  const slot = t(SLOT_LABEL[answer.slot]).toLocaleLowerCase(language);
+  const slotName = (value: MealSlot) => t(SLOT_LABEL[value]).toLocaleLowerCase(language);
+  const slot = slotName(answer.slot);
   const log = async (option: DishOption) => {
+    const target = answer.slot;
+    setBusy(true);
     const ok = await markMealEaten(
       today.today,
-      answer.slot,
+      target,
       option.foods.map((food) => ({ foodId: food.foodId, servings: food.servings })),
     );
-    setResult(ok ? 'logged' : 'failed');
+    setBusy(false);
+    setResult({ kind: ok ? 'logged' : 'failed', slot: target });
   };
 
   return (
@@ -258,7 +264,7 @@ function RemainingAnswerView({ today }: { today: CoachToday }) {
             })}
           </AppText>
           <AppButton
-            disabled={result === 'logged'}
+            disabled={busy}
             onPress={() => void log(option)}
             testID={`ask-coach-log-${option.dishId}`}
             variant="stage-secondary"
@@ -279,11 +285,11 @@ function RemainingAnswerView({ today }: { today: CoachToday }) {
       {result ? (
         <AppText
           accessibilityLiveRegion="polite"
-          testID={`ask-coach-remaining-${result}`}
+          testID={`ask-coach-remaining-${result.kind}`}
           tone="onStage"
         >
-          {result === 'logged'
-            ? interpolate(t('coachAsk.remaining.logged'), { slot })
+          {result.kind === 'logged'
+            ? interpolate(t('coachAsk.remaining.logged'), { slot: slotName(result.slot) })
             : t('coachAsk.remaining.logFailed')}
         </AppText>
       ) : null}

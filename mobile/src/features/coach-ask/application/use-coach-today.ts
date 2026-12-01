@@ -1,5 +1,8 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
+import { useDashboardStore } from '@/features/dashboard/application/dashboard.store';
+import { loadHomeData } from '@/features/dashboard/application/use-home-data';
+import { useDietaryPreferenceStore } from '@/features/nutrition/application/dietary-preference.store';
 import {
   lighterDishesFor,
   plannedFoodFilter,
@@ -54,6 +57,14 @@ export interface CoachToday {
  * plan, log and targets are known.
  */
 export function useCoachToday(): CoachToday | null {
+  // Opened cold (a deep link, the app just launched) nothing else has loaded
+  // today's plan, log, targets or exclusions: load what Inicio loads
+  // (emulator, 2026-12-01).
+  useEffect(() => {
+    loadHomeData();
+    void useDashboardStore.getState().refresh();
+    void useDietaryPreferenceStore.getState().load();
+  }, []);
   const rebalanced = useTodayRebalance();
   const revisions = useWeeklyPlanStore((s) => s.revisions);
   const routine = useMemo(
