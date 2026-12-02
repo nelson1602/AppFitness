@@ -6,7 +6,13 @@ import {
   editableFields,
 } from '../../app-config/app-config.service';
 import { PrismaService } from '../../database/prisma.service';
+import { PaywallStateService } from '../../subscriptions/application/paywall-state.service';
 import { SubscriptionService } from '../../subscriptions/application/subscription.service';
+import {
+  type PaywallDbValue,
+  type PaywallSource,
+  parsePaywallDbValue,
+} from '../../subscriptions/domain/paywall-state';
 import type { PromotionalDuration } from '../../subscriptions/domain/subscription.types';
 import type { StaffContext } from '../domain/staff.types';
 import { csvCell } from './csv';
@@ -38,6 +44,21 @@ export const EXPORT_COLUMNS = [
 
 export { csvCell } from './csv';
 
+/**
+ * The paywall as the backoffice shows it (ADR-P034 Amendment A item 13): the
+ * value set here, the environment's default, and the effective answer.
+ */
+export interface PaywallConfigView {
+  /** Set in the backoffice; `null` follows the environment. */
+  value: PaywallDbValue;
+  /** `PAYWALL_ENFORCEMENT`; `null` when the variable is not set. */
+  environment: 'on' | 'off' | null;
+  enforced: boolean;
+  source: PaywallSource;
+  /** The first effective activation (ISO), or `null` if never on. */
+  activatedAt: string | null;
+}
+
 export function csvRow(user: UserSummary): string {
   return [
     user.id,
@@ -67,6 +88,7 @@ export class AppManagementService {
     private readonly users: UserSupportService,
     private readonly subscriptions: SubscriptionService,
     private readonly audit: StaffAuditService,
+    private readonly paywall: PaywallStateService,
   ) {}
 
   // ─── App config ───────────────────────────────────────────────────────────
@@ -118,6 +140,87 @@ export class AppManagementService {
       );
       return { ...editableFields(row), updatedAt: row.updatedAt };
     });
+  }
+
+  // ─── Paywall (ADR-P034 Amendment A item 13) ─────────────────────────────────
+
+  async getPaywall(): Promise<PaywallConfigView> {
+    const row = await this.appConfig.current();
+    return this.paywallView(
+      parsePaywallDbValue(row.paywallEnforcement),
+      await this.paywall.settle(row),
+    );
+  }
+
+  /**
+   * Sets the paywall in the backoffice ('on' | 'off'), or clears it (`null`)
+   * so the environment decides again. Serialized on the global row like every
+   * config write; turning it effectively on for the first time records the
+   * activation in the same transaction, once, so existing accounts start
+   * their trial there and a later off/on never restarts it.
+   */
+  async updatePaywall(
+    actor: StaffContext,
+    value: PaywallDbValue,
+  ): Promise<PaywallConfigView> {
+    await this.appConfig.current();
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM app_config WHERE id = 'global' FOR UPDATE`;
+      const row = await tx.appConfig.findUniqueOrThrow({
+        where: { id: 'global' },
+      });
+      const before = {
+        paywallEnforcement: parsePaywallDbValue(row.paywallEnforcement),
+        paywallEnforced: this.paywall.resolve(row).enforced,
+        paywallActivatedAt: row.paywallActivatedAt?.toISOString() ?? null,
+      };
+      const updated = await tx.appConfig.update({
+        where: { id: 'global' },
+        data: { paywallEnforcement: value, updatedByStaffId: actor.id },
+      });
+      const state = await this.paywall.settle(updated, tx);
+      const after = {
+        paywallEnforcement: value,
+        paywallEnforced: state.enforced,
+        paywallActivatedAt: state.activatedAt?.toISOString() ?? null,
+      };
+      await this.audit.record(
+        {
+          action: 'config.update',
+          staffId: actor.id,
+          staffEmail: actor.email,
+          targetType: 'config',
+          targetId: 'global',
+          before,
+          after,
+          ip: actor.ip,
+        },
+        tx,
+      );
+      return this.paywallView(value, state);
+    });
+  }
+
+  private paywallView(
+    value: PaywallDbValue,
+    state: {
+      enforced: boolean;
+      source: PaywallSource;
+      activatedAt: Date | null;
+    },
+  ): PaywallConfigView {
+    const environment = this.paywall.environmentDefault;
+    return {
+      value,
+      environment: environment.explicit
+        ? environment.enforced
+          ? 'on'
+          : 'off'
+        : null,
+      enforced: state.enforced,
+      source: state.source,
+      activatedAt: state.activatedAt?.toISOString() ?? null,
+    };
   }
 
   // ─── CSV export ───────────────────────────────────────────────────────────

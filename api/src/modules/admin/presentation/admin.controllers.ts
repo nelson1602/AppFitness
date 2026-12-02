@@ -47,6 +47,7 @@ import {
   UpdateRoleDto,
   UpdateAppConfigDto,
   UpdateNoticeDto,
+  UpdatePaywallDto,
   UpdateVersionDto,
   UpdateStaffDto,
   UserExportQuery,
@@ -451,6 +452,22 @@ export class AdminAppController {
     return this.app.updateConfig(actor, {
       minAndroidVersionCode: body.minAndroidVersionCode ?? null,
     });
+  }
+
+  /** ADR-P034 Amendment A item 13: the paywall, and where its answer comes from. */
+  @RequirePermission('config.manage')
+  @Get('config/paywall')
+  paywall() {
+    return this.app.getPaywall();
+  }
+
+  @RequirePermission('config.manage')
+  @Patch('config/paywall')
+  updatePaywall(
+    @CurrentStaff() actor: StaffContext,
+    @Body() body: UpdatePaywallDto,
+  ) {
+    return this.app.updatePaywall(actor, body.enforcement);
   }
 
   /** The user list as CSV (same filter as the list; never health data). */

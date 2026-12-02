@@ -1,18 +1,24 @@
 import { describePaywall, resolvePaywallConfig } from './paywall.config';
 
 describe('PAYWALL_ENFORCEMENT (ADR-P034 Amendment A item 12)', () => {
-  it.each([undefined, '', '  ', 'off', 'OFF', ' Off '])(
-    '%p is off (the default)',
-    (value) => {
-      expect(resolvePaywallConfig({ PAYWALL_ENFORCEMENT: value })).toEqual({
-        enforced: false,
-      });
-    },
-  );
+  it.each([undefined, '', '  '])('%p is off, and not set', (value) => {
+    expect(resolvePaywallConfig({ PAYWALL_ENFORCEMENT: value })).toEqual({
+      enforced: false,
+      explicit: false,
+    });
+  });
+
+  it.each(['off', 'OFF', ' Off '])('%p is off, set explicitly', (value) => {
+    expect(resolvePaywallConfig({ PAYWALL_ENFORCEMENT: value })).toEqual({
+      enforced: false,
+      explicit: true,
+    });
+  });
 
   it.each(['on', 'ON', ' On '])('%p is on', (value) => {
     expect(resolvePaywallConfig({ PAYWALL_ENFORCEMENT: value })).toEqual({
       enforced: true,
+      explicit: true,
     });
   });
 
@@ -26,7 +32,9 @@ describe('PAYWALL_ENFORCEMENT (ADR-P034 Amendment A item 12)', () => {
   );
 
   it('describes the mode for the boot log', () => {
-    expect(describePaywall({ enforced: false })).toMatch(/^off/);
-    expect(describePaywall({ enforced: true })).toMatch(/^on/);
+    expect(describePaywall({ enforced: false, explicit: false })).toMatch(
+      /^off/,
+    );
+    expect(describePaywall({ enforced: true, explicit: true })).toMatch(/^on/);
   });
 });

@@ -1,22 +1,36 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 
-import type { PaywallConfig } from '../../../config/paywall.config';
 import {
   type ProAllowlist,
   resolveProAllowlist,
 } from '../../../config/pro-allowlist.config';
 import type { RevenueCatConfig } from '../../../config/revenuecat.config';
 import type { PrismaService } from '../../database/prisma.service';
+import type { PaywallState } from '../domain/paywall-state';
 import {
   EntitlementAuthorizationService as RealEntitlementAuthorizationService,
   SUBSCRIPTION_REQUIRED_CODE,
 } from './entitlement-authorization.service';
+import type { PaywallStateService } from './paywall-state.service';
 
 /** No owner accounts listed: the case every older test here describes. */
 const NO_OWNERS = resolveProAllowlist({});
-/** The paywall switch (item 12): on in every older test here, which describe enforcement. */
-const SWITCH_ON: PaywallConfig = { enforced: true };
-const SWITCH_OFF: PaywallConfig = { enforced: false };
+
+/** The paywall's effective state, as the service would resolve it. */
+function paywallState(state: Partial<PaywallState> = {}): PaywallStateService {
+  const resolved: PaywallState = {
+    enforced: true,
+    source: 'environment',
+    activatedAt: null,
+    ...state,
+  };
+  return {
+    current: jest.fn(() => Promise.resolve(resolved)),
+  } as unknown as PaywallStateService;
+}
+/** The paywall (items 12–13): on in every older test here, which describe enforcement. */
+const SWITCH_ON = paywallState();
+const SWITCH_OFF = paywallState({ enforced: false });
 
 /** The real service; no owners and the switch on unless a test says otherwise. */
 class EntitlementAuthorizationService extends RealEntitlementAuthorizationService {
@@ -24,7 +38,7 @@ class EntitlementAuthorizationService extends RealEntitlementAuthorizationServic
     prisma: PrismaService,
     config: RevenueCatConfig,
     allowlist: ProAllowlist = NO_OWNERS,
-    paywall: PaywallConfig = SWITCH_ON,
+    paywall: PaywallStateService = SWITCH_ON,
   ) {
     super(prisma, config, allowlist, paywall);
   }
@@ -186,6 +200,98 @@ describe('EntitlementAuthorizationService', () => {
       await expect(
         service.assertPaidMutationAllowed(USER_ID),
       ).rejects.toMatchObject({ status: HttpStatus.PAYMENT_REQUIRED });
+    });
+  });
+
+  // ADR-P034 Amendment A item 13: the first activation starts existing trials.
+  describe('trial transition at the first activation', () => {
+    const NOW = new Date('2027-03-10T12:00:00.000Z');
+    const daysAgo = (days: number) =>
+      new Date(NOW.getTime() - days * 86_400_000);
+    const refused = { status: HttpStatus.PAYMENT_REQUIRED };
+
+    beforeEach(() => {
+      jest.useFakeTimers().setSystemTime(NOW);
+      findUnique.mockResolvedValue(null);
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it('an account from long before activation gets 30 days from activation', async () => {
+      findAccount.mockResolvedValue({ trialStartedAt: daysAgo(400) });
+      const service = new EntitlementAuthorizationService(
+        prisma,
+        enabledConfig(),
+        NO_OWNERS,
+        paywallState({ activatedAt: daysAgo(29) }),
+      );
+      await expect(
+        service.assertPaidMutationAllowed(USER_ID),
+      ).resolves.toBeUndefined();
+    });
+
+    it('…and is refused once those 30 days have passed', async () => {
+      findAccount.mockResolvedValue({ trialStartedAt: daysAgo(400) });
+      const service = new EntitlementAuthorizationService(
+        prisma,
+        enabledConfig(),
+        NO_OWNERS,
+        paywallState({ activatedAt: daysAgo(31) }),
+      );
+      await expect(
+        service.assertPaidMutationAllowed(USER_ID),
+      ).rejects.toMatchObject(refused);
+    });
+
+    it('an account created after activation keeps its own trial start', async () => {
+      findAccount.mockResolvedValue({ trialStartedAt: daysAgo(31) });
+      const service = new EntitlementAuthorizationService(
+        prisma,
+        enabledConfig(),
+        NO_OWNERS,
+        paywallState({ activatedAt: daysAgo(100) }),
+      );
+      await expect(
+        service.assertPaidMutationAllowed(USER_ID),
+      ).rejects.toMatchObject(refused);
+    });
+
+    it('paid or promotional Pro (an active mirror) passes with the trial long over', async () => {
+      findUnique.mockResolvedValue({
+        entitlementId: ENTITLEMENT,
+        isActive: true,
+        expiresAt: null,
+        environment: 'PRODUCTION',
+      });
+      findAccount.mockResolvedValue({ trialStartedAt: daysAgo(400) });
+      const service = new EntitlementAuthorizationService(
+        prisma,
+        enabledConfig(),
+        NO_OWNERS,
+        paywallState({ activatedAt: daysAgo(200) }),
+      );
+      await expect(
+        service.assertPaidMutationAllowed(USER_ID),
+      ).resolves.toBeUndefined();
+      // The trial is never consulted for an account the store already covers.
+      expect(findAccount).not.toHaveBeenCalled();
+    });
+
+    it('off in the backoffice: nothing is refused and nothing is read', async () => {
+      findAccount.mockResolvedValue({ trialStartedAt: daysAgo(400) });
+      const service = new EntitlementAuthorizationService(
+        prisma,
+        enabledConfig(),
+        NO_OWNERS,
+        paywallState({
+          enforced: false,
+          source: 'backoffice',
+          activatedAt: daysAgo(200),
+        }),
+      );
+      await expect(
+        service.assertPaidMutationAllowed(USER_ID),
+      ).resolves.toBeUndefined();
+      expect(findUnique).not.toHaveBeenCalled();
     });
   });
 

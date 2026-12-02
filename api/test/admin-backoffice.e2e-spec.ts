@@ -707,6 +707,95 @@ describe('Staff backoffice (e2e)', () => {
       .expect(200);
   });
 
+  // ADR-P034 Amendment A item 13. Only "on" then back to "not set": suites
+  // share the database and run in parallel, and their fresh accounts are all
+  // inside their trial, so a moment of "on" changes nobody else's result.
+  it('toggles the paywall under config.manage: the app follows it, audited', async () => {
+    // Each request is created when it runs: supertest starts listening as
+    // soon as a request exists, so building them ahead closes the first port.
+    await request(http)
+      .get('/admin/api/config/paywall')
+      .set('Cookie', support.cookie)
+      .expect(403);
+    await request(http)
+      .patch('/admin/api/config/paywall')
+      .set(CSRF)
+      .set('Cookie', support.cookie)
+      .send({ enforcement: 'on' })
+      .expect(403);
+
+    // "Not set" has to be sent on purpose: an empty or unknown value is refused.
+    for (const body of [{}, { enforcement: 'yes' }, { enforcement: true }]) {
+      await request(http)
+        .patch('/admin/api/config/paywall')
+        .set(CSRF)
+        .set('Cookie', owner.cookie)
+        .send(body)
+        .expect(400);
+    }
+
+    const user = await registerUser('paywall');
+    await markEmailVerified(prisma, user.id);
+    try {
+      const turnedOn = await request(http)
+        .patch('/admin/api/config/paywall')
+        .set(CSRF)
+        .set('Cookie', owner.cookie)
+        .send({ enforcement: 'on' })
+        .expect(200);
+      expect(turnedOn.body).toMatchObject({
+        value: 'on',
+        enforced: true,
+        source: 'backoffice',
+      });
+      const activatedAt = (turnedOn.body as { activatedAt: string | null })
+        .activatedAt;
+      expect(activatedAt).not.toBeNull();
+
+      // The app reads the effective answer; a new account is inside its trial.
+      const status = await request(http)
+        .get('/subscriptions/status')
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .expect(200);
+      expect(status.body).toMatchObject({
+        enforced: true,
+        trial: { active: true },
+      });
+
+      const trail = await prisma.staffAuditLog.findFirst({
+        where: { action: 'config.update', staffId: ownerId },
+        orderBy: { createdAt: 'desc' },
+      });
+      expect(trail?.targetType).toBe('config');
+      expect(trail?.after).toEqual({
+        paywallEnforcement: 'on',
+        paywallEnforced: true,
+        paywallActivatedAt: activatedAt,
+      });
+      expect(trail?.before).toMatchObject({ paywallEnforcement: null });
+
+      // The public app config never carries the paywall setting.
+      const published = await request(http).get('/app-config').expect(200);
+      expect(Object.keys(published.body as object).sort()).toEqual([
+        'maintenance',
+        'minAndroidVersionCode',
+      ]);
+    } finally {
+      // Back to "not set": the environment (unset here, so off) decides again.
+      const cleared = await request(http)
+        .patch('/admin/api/config/paywall')
+        .set(CSRF)
+        .set('Cookie', owner.cookie)
+        .send({ enforcement: null })
+        .expect(200);
+      expect(cleared.body).toMatchObject({ value: null });
+      expect((cleared.body as { source: string }).source).not.toBe(
+        'backoffice',
+      );
+      await prisma.user.deleteMany({ where: { id: user.id } });
+    }
+  });
+
   it('exports the user list as CSV: account fields only, audited', async () => {
     const user = await registerUser('csv');
     await prisma.bodyWeight.create({

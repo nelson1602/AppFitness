@@ -196,6 +196,20 @@ export interface AppConfig {
 
 export type AppConfigInput = Omit<AppConfig, 'updatedAt'>;
 
+/** ADR-P034 Amendment A item 13: GET/PATCH /admin/api/config/paywall. */
+export type PaywallValue = 'on' | 'off' | null;
+
+export interface PaywallConfig {
+  /** Set in the backoffice; `null` follows the environment. */
+  value: PaywallValue;
+  /** PAYWALL_ENFORCEMENT; `null` when not set. */
+  environment: 'on' | 'off' | null;
+  enforced: boolean;
+  source: 'backoffice' | 'environment' | 'default';
+  /** First effective activation (ISO), or `null`. */
+  activatedAt: string | null;
+}
+
 export type SubscriptionMirrorState = 'UNKNOWN' | 'ACTIVE' | 'INACTIVE';
 
 export interface SubscriptionMirror {

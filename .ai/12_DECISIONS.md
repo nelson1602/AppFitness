@@ -14837,6 +14837,42 @@ screen still shows its data.
     A change reaches the phone at its next status read (sign-in, cold start or
     a new local day). Item 10's build check stays with S-G (#284), held until
     launch.
+13. **The backoffice decides, and the first activation starts existing
+    trials** (owner request 2026-12-02, slice 1). Proposed with its PR; the
+    owner accepts it by merging.
+    - **Resolution:** an explicit value staff set in the backoffice
+      (`app_config.paywall_enforcement`, `'on' | 'off'`) wins; with none set
+      (NULL), `PAYWALL_ENFORCEMENT` decides; with neither, off. The 402 guard
+      and `GET /subscriptions/status` read it on every request (one
+      primary-key read), so a change applies at once on every instance; the
+      phone follows the status answer as in item 12.
+    - **Backoffice:** Configuración → Cobros, under the existing
+      `config.manage` permission: "Seguir el servidor", "Activado" or
+      "Desactivado". `GET/PATCH /admin/api/config/paywall`; the field is
+      required, so "follow the server" (`null`) is only ever sent on purpose.
+      Serialized on the global row like every config write (ADR-P049
+      Amendment 2) and audited as `config.update` with before and after
+      (`paywallEnforcement`, `paywallEnforced`, `paywallActivatedAt`). The
+      public `GET /app-config` never carries it. Turning it on asks for
+      confirmation and says whether trials start now or keep counting.
+    - **First activation:** the first time enforcement is effectively on,
+      from the backoffice or the environment, the instant is stored in
+      `app_config.paywall_activated_at` once (a conditional update, so
+      concurrent instances agree) and never cleared. It is also recorded at
+      boot when the environment turns it on.
+    - **Trial transition, no row rewrites:** an account's trial counts from
+      the later of its own `trial_started_at` and that first activation. So
+      every account that existed before the activation starts its 30 days
+      there; an account created afterwards keeps its own start (S-F); and
+      turning the paywall off and on again restarts nobody's trial. Paid and
+      promotional Pro (the store mirror) and listed owners are checked before
+      the trial, so they are never affected.
+    - **Before rollout (checked 2026-12-02):** no environment has enforced:
+      both Railway API services run with `PAYWALL_ENFORCEMENT` unset and
+      `REVENUECAT_PROVIDER=disabled`. Railway keeps no variable history.
+    - **Accepted risk:** accounts created while the paywall is off after a
+      first activation (on → off → later on) count from their own creation,
+      so part of their trial runs while nothing is enforced.
 
 **Risks accepted with this amendment.**
 - The app trial asks for no payment method, so trial-to-paid conversion will

@@ -9,12 +9,24 @@ const row = (patch: Partial<AppConfig>): AppConfig => ({
   maintenanceMessageEs: null,
   maintenanceMessageEn: null,
   minAndroidVersionCode: null,
+  paywallEnforcement: null,
+  paywallActivatedAt: null,
   updatedAt: new Date(),
   updatedByStaffId: null,
   ...patch,
 });
 
 describe('public app config (ADR-P049 amendment 1)', () => {
+  it('never publishes the paywall setting (ADR-P034 Amendment A item 13)', () => {
+    const view = toPublic(
+      row({ paywallEnforcement: 'on', paywallActivatedAt: new Date() }),
+    );
+    expect(Object.keys(view).sort()).toEqual([
+      'maintenance',
+      'minAndroidVersionCode',
+    ]);
+  });
+
   it('shows no banner and no minimum by default', () => {
     expect(toPublic(row({}))).toEqual({
       maintenance: null,

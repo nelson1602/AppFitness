@@ -18,10 +18,12 @@ import {
   resolveRevenueCatConfig,
   type RevenueCatConfig,
 } from '../../config/revenuecat.config';
+import { AppConfigModule } from '../app-config/app-config.module';
 import { AuditModule } from '../audit/audit.module';
 import { DatabaseModule } from '../database/database.module';
 import { SubscriptionService } from './application/subscription.service';
 import { EntitlementAuthorizationService } from './application/entitlement-authorization.service';
+import { PaywallStateService } from './application/paywall-state.service';
 import { ENTITLEMENT_PROVIDER } from './domain/subscription.types';
 import { DisabledEntitlementProvider } from './infrastructure/disabled-entitlement.provider';
 import {
@@ -33,7 +35,7 @@ import { SubscriptionController } from './presentation/subscription.controller';
 import { ActiveEntitlementGuard } from './presentation/guards/active-entitlement.guard';
 
 @Module({
-  imports: [DatabaseModule, AuditModule],
+  imports: [DatabaseModule, AuditModule, AppConfigModule],
   controllers: [SubscriptionController],
   providers: [
     {
@@ -51,8 +53,11 @@ import { ActiveEntitlementGuard } from './presentation/guards/active-entitlement
       provide: PAYWALL_CONFIG,
       useFactory: (): PaywallConfig => {
         const config = resolvePaywallConfig();
-        // ADR-P034 Amendment A item 12: the switch the app also follows.
-        new Logger('Subscriptions').log(`Paywall: ${describePaywall(config)}`);
+        // ADR-P034 Amendment A item 12: the environment's default; a value set
+        // in the backoffice takes precedence (item 13, logged at bootstrap).
+        new Logger('Subscriptions').log(
+          `Paywall (PAYWALL_ENFORCEMENT${config.explicit ? '' : ', unset'}): ${describePaywall(config)}`,
+        );
         return config;
       },
     },
@@ -79,6 +84,7 @@ import { ActiveEntitlementGuard } from './presentation/guards/active-entitlement
           ? new RevenueCatEntitlementProvider(config, fetchImpl)
           : new DisabledEntitlementProvider(),
     },
+    PaywallStateService,
     SubscriptionService,
     EntitlementAuthorizationService,
     ActiveEntitlementGuard,
@@ -86,6 +92,7 @@ import { ActiveEntitlementGuard } from './presentation/guards/active-entitlement
   // A `@UseGuards` guard is instantiated in the consuming controller's module,
   // so its dependency must be exported alongside it (otherwise boot fails).
   exports: [
+    PaywallStateService,
     SubscriptionService,
     EntitlementAuthorizationService,
     ActiveEntitlementGuard,

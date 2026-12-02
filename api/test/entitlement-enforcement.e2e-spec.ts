@@ -51,6 +51,8 @@ describe('Entitlement enforcement (e2e, provider enabled)', () => {
   const previousEnv = Object.fromEntries(
     ENV.map((name) => [name, process.env[name]]),
   );
+  /** A first paywall activation long before every account in this suite. */
+  const LONG_AGO = new Date('2020-01-01T00:00:00.000Z');
 
   async function register(
     label: string,
@@ -128,6 +130,15 @@ describe('Entitlement enforcement (e2e, provider enabled)', () => {
     await nestApp.init();
     app = nestApp;
     prisma = app.get(PrismaService);
+    // ADR-P034 Amendment A item 13: booting with the switch on records the
+    // first activation, and an account older than it would start its trial
+    // there. Pin it far in the past so every case below means "the account's
+    // own trial", whatever another suite on the shared database did first.
+    await prisma.appConfig.upsert({
+      where: { id: 'global' },
+      create: { id: 'global', paywallActivatedAt: LONG_AGO },
+      update: { paywallActivatedAt: LONG_AGO },
+    });
 
     const user = await register('entitled');
     userId = user.id;
@@ -259,6 +270,49 @@ describe('Entitlement enforcement (e2e, provider enabled)', () => {
     expect(status.body).not.toMatchObject({ source: 'owner' });
     await setMirror(false, null);
     await push().expect(402);
+  });
+
+  // ADR-P034 Amendment A item 13: an account that existed before the first
+  // activation starts its trial at the activation, not at its creation.
+  it('starts an older account’s trial at the first activation', async () => {
+    const older = await register('older');
+    const activatedAt = new Date(Date.now() - 5 * 86_400_000);
+    try {
+      await prisma.user.update({
+        where: { id: older.id },
+        data: { trialStartedAt: new Date(Date.now() - 400 * 86_400_000) },
+      });
+      await prisma.appConfig.update({
+        where: { id: 'global' },
+        data: { paywallActivatedAt: activatedAt },
+      });
+      // Past its own 30 days long ago, yet inside the 30 from activation.
+      await request(app.getHttpServer())
+        .post('/sync/push')
+        .set('Authorization', `Bearer ${older.token}`)
+        .send({ operations: [] })
+        .expect(400);
+      const status = await request(app.getHttpServer())
+        .get('/subscriptions/status')
+        .set('Authorization', `Bearer ${older.token}`)
+        .expect(200);
+      expect(status.body).toMatchObject({
+        enforced: true,
+        trial: {
+          active: true,
+          startedAt: activatedAt.toISOString(),
+          endsAt: new Date(
+            activatedAt.getTime() + 30 * 86_400_000,
+          ).toISOString(),
+        },
+      });
+    } finally {
+      await prisma.appConfig.update({
+        where: { id: 'global' },
+        data: { paywallActivatedAt: LONG_AGO },
+      });
+      await prisma.user.deleteMany({ where: { id: older.id } });
+    }
   });
 
   it('keeps account deletion available without access', async () => {
