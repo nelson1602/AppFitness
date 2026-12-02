@@ -572,6 +572,7 @@ describe('subscription runtime app trial status (ADR-P034 Amendment A item 2)', 
       userId: ACCOUNT_ID,
       endsAt: '2027-01-30T10:00:00.000Z',
       owner: false,
+      enforced: false,
     });
     expect(harness.fetch).toHaveBeenCalledWith('http://localhost:3001/subscriptions/status', {
       headers: { Authorization: 'Bearer access-1' },
@@ -591,6 +592,7 @@ describe('subscription runtime app trial status (ADR-P034 Amendment A item 2)', 
         userId: ACCOUNT_ID,
         endsAt: null,
         owner: false,
+        enforced: false,
       });
     }
   });
@@ -602,7 +604,22 @@ describe('subscription runtime app trial status (ADR-P034 Amendment A item 2)', 
       userId: ACCOUNT_ID,
       endsAt: null,
       owner: true,
+      enforced: false,
     });
+  });
+
+  it('reads the paywall switch as on only for an explicit true (ADR-P034 Amendment A item 12)', async () => {
+    for (const [enforced, expected] of [
+      [true, true],
+      ['true', false],
+      [undefined, false],
+    ] as const) {
+      const harness = loadReconciliationRuntime();
+      harness.fetch.mockResolvedValue(okBody({ trial: null, enforced }));
+      await expect(harness.runtime.loadServerAppTrial()).resolves.toMatchObject({
+        enforced: expected,
+      });
+    }
   });
 
   it('refreshes once after 401 and retries with the rotated token', async () => {

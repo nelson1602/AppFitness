@@ -5,12 +5,23 @@
  * its id is stable for the period it covers (a day, an ISO week, a month), so
  * "read" survives app restarts and a new period brings the reminder back. The
  * "iCoach adjusted your plan" item waits for ADR-P040.
+ *
+ * 1.2.0 (ADR-P034 Amendment A item 6, FEATURE-023 S-B): in read-only the list
+ * is a single "Activa Pro" item; no logging, weigh-in or evaluation reminder
+ * is built, because none of them can be acted on without access.
  */
-export const NOTIFICATION_RULE_VERSION = 'notifications@1.1.0';
+export const NOTIFICATION_RULE_VERSION = 'notifications@1.2.0';
 
-export type NotificationKind = 'today-training' | 'today-rest' | 'weigh-in' | 'evaluation-review';
-/** The tab each notification opens. */
-export type NotificationTarget = 'workouts' | 'progress' | 'profile';
+export type NotificationKind =
+  'today-training' | 'today-rest' | 'weigh-in' | 'evaluation-review' | 'activate-pro';
+/** The screen each notification opens. */
+export type NotificationTarget = 'workouts' | 'progress' | 'profile' | 'subscription';
+
+/**
+ * The read-only item's id. Not tied to a period: read once, it stays read, and
+ * the list still shows it for as long as access is read-only.
+ */
+export const ACTIVATE_PRO_NOTIFICATION_ID = 'activate-pro';
 
 export interface AppNotification {
   readonly id: string;
@@ -35,6 +46,8 @@ export interface NotificationInputs {
   readonly lastWeightDate: string | null;
   /** Wellness-safety evaluation date, or `null` when there is none. */
   readonly evaluationDate: string | null;
+  /** 1.2.0: access is read-only (ADR-P034 Amendment A). */
+  readonly readOnly: boolean;
 }
 
 /** A weigh-in is due when nothing was logged for this many days. */
@@ -48,6 +61,16 @@ function daysBetween(from: string, to: string): number {
 }
 
 export function buildNotifications(inputs: NotificationInputs): AppNotification[] {
+  if (inputs.readOnly) {
+    return [
+      {
+        id: ACTIVATE_PRO_NOTIFICATION_ID,
+        kind: 'activate-pro',
+        target: 'subscription',
+        ageDays: null,
+      },
+    ];
+  }
   const items: AppNotification[] = [];
   if (inputs.todayPlan === 'training') {
     items.push({

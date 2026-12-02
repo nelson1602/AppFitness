@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 
 import { useSession } from '@/features/authentication';
 import { useLocalDay } from '@/shared/application/local-day';
+import { useEntitlementAccess } from '@/shared/application/use-entitlement-access';
 
 import { useHealthConnectStore, type WatchStatus } from './health-connect.store';
 
@@ -21,10 +22,12 @@ export function useWatchStatus(): WatchStatus | null {
   const userId = useSession().session?.user.id ?? null;
   const status = useHealthConnectStore((s) => s.status);
   const owner = useHealthConnectStore((s) => s.userId);
+  // ADR-P034 Amendment A item 5: a change of access re-reads (or freezes).
+  const access = useEntitlementAccess().mode;
 
   useEffect(() => {
     if (userId !== null) void useHealthConnectStore.getState().refresh(today);
-  }, [today, userId]);
+  }, [access, today, userId]);
 
   return owner === userId ? status : null;
 }

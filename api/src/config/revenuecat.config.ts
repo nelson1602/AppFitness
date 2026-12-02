@@ -78,10 +78,14 @@ export function parseSandboxUserIds(raw: string | undefined): Set<string> {
   return ids;
 }
 
-/** A short, secret-free description of the mode, for the boot log. */
+/**
+ * A short, secret-free description of the mode, for the boot log. Whether paid
+ * writes are enforced is PAYWALL_ENFORCEMENT's line, not this one (ADR-P034
+ * Amendment A item 12).
+ */
 export function describeRevenueCatMode(config: RevenueCatConfig): string {
   if (config.provider === 'disabled')
-    return 'disabled (paid writes not enforced)';
+    return 'disabled (no store purchases mirrored)';
   const sandbox = config.rejectSandbox
     ? `sandbox purchases rejected (${config.sandboxAllowedUserIds.size} tester account(s) allowed)`
     : 'sandbox purchases accepted';

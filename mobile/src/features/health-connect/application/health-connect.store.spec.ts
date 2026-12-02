@@ -1,7 +1,9 @@
+import { getEntitlementAccess } from '@/shared/application/entitlement-access';
 import { isHealthConnectEnabled } from '@/shared/infrastructure/config/feature-flags';
 
 import * as client from '../infrastructure/health-connect.client';
 import { readPickedSource, writePickedSource } from '../infrastructure/data-source.repository';
+import { readLastSync, writeLastSync } from '../infrastructure/last-sync.repository';
 import { readWaterGoal, writeWaterGoal } from '../infrastructure/water-goal.repository';
 import { useHealthConnectStore } from './health-connect.store';
 
@@ -39,6 +41,14 @@ jest.mock('../infrastructure/data-source.repository', () => ({
   writePickedSource: jest.fn(() => Promise.resolve()),
 }));
 jest.mock('@/shared/infrastructure/logging', () => ({ logError: jest.fn() }));
+// ADR-P034 Amendment A item 5: access decides whether Health Connect is read.
+jest.mock('@/shared/application/entitlement-access', () => ({
+  getEntitlementAccess: jest.fn(() => ({ mode: 'active', userId: 'u1' })),
+}));
+jest.mock('../infrastructure/last-sync.repository', () => ({
+  readLastSync: jest.fn(() => Promise.resolve(null)),
+  writeLastSync: jest.fn(() => Promise.resolve()),
+}));
 
 const SAMSUNG = 'com.sec.android.app.shealth';
 const HONOR = 'com.hihonor.health';
@@ -66,7 +76,105 @@ const TODAY = '2026-11-17';
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(isHealthConnectEnabled).mockReturnValue(true);
-  useHealthConnectStore.setState({ status: null, userId: null, totals: null, granted: [] });
+  jest.mocked(getEntitlementAccess).mockReturnValue({ mode: 'active', userId: 'u1' });
+  useHealthConnectStore.setState({
+    status: null,
+    userId: null,
+    totals: null,
+    granted: [],
+    frozen: false,
+    syncedAt: null,
+  });
+});
+
+// ADR-P034 Amendment A item 5 (FEATURE-023 S-B).
+describe('Health Connect in read-only', () => {
+  const SNAPSHOT = {
+    day: '2026-11-15',
+    syncedAt: '2026-11-15T20:30:00.000Z',
+    totals: { steps: 8000, activeKcal: 310, hydrationMl: 1500 },
+    granted: ['Steps', 'Hydration', 'ActiveCaloriesBurned'] as const,
+  };
+  const readOnly = () =>
+    jest.mocked(getEntitlementAccess).mockReturnValue({ mode: 'read-only', userId: 'u1' });
+
+  it('keeps every live read as the last snapshot for the account', async () => {
+    await useHealthConnectStore.getState().refresh(TODAY);
+    expect(writeLastSync).toHaveBeenCalledWith('u1', {
+      day: TODAY,
+      syncedAt: expect.any(String),
+      totals: { steps: 4200, activeKcal: null, hydrationMl: 900 },
+      granted: expect.arrayContaining(['Steps', 'Hydration']),
+    });
+    expect(useHealthConnectStore.getState()).toMatchObject({ frozen: false, syncedAt: null });
+  });
+
+  it('never calls Health Connect, and shows the last snapshot with its date', async () => {
+    readOnly();
+    jest
+      .mocked(readLastSync)
+      .mockResolvedValueOnce({ ...SNAPSHOT, granted: [...SNAPSHOT.granted] });
+    await useHealthConnectStore.getState().refresh(TODAY);
+
+    for (const call of [
+      mocked.availability,
+      mocked.grantedReadTypes,
+      mocked.readOrigins,
+      mocked.readDayTotals,
+      mocked.readSessions,
+    ]) {
+      expect(call).not.toHaveBeenCalled();
+    }
+    expect(writeLastSync).not.toHaveBeenCalled();
+    expect(useHealthConnectStore.getState()).toMatchObject({
+      userId: 'u1',
+      status: 'connected',
+      frozen: true,
+      syncedAt: SNAPSHOT.syncedAt,
+      totals: SNAPSHOT.totals,
+      granted: ['ActiveCaloriesBurned', 'Hydration', 'Steps'],
+      sessions: [],
+      waterGoalMl: 2000,
+    });
+  });
+
+  it('without a snapshot: not connected, frozen, still no Health Connect call', async () => {
+    readOnly();
+    await useHealthConnectStore.getState().refresh(TODAY);
+    expect(mocked.availability).not.toHaveBeenCalled();
+    expect(useHealthConnectStore.getState()).toMatchObject({
+      status: 'not-connected',
+      frozen: true,
+      syncedAt: null,
+      totals: null,
+    });
+  });
+
+  it("another account's read-only never freezes this one", async () => {
+    jest.mocked(getEntitlementAccess).mockReturnValue({ mode: 'read-only', userId: 'u2' });
+    await useHealthConnectStore.getState().refresh(TODAY);
+    expect(mocked.readDayTotals).toHaveBeenCalled();
+    expect(useHealthConnectStore.getState().frozen).toBe(false);
+  });
+
+  it('reads live again once access is back', async () => {
+    readOnly();
+    await useHealthConnectStore.getState().refresh(TODAY);
+    jest.mocked(getEntitlementAccess).mockReturnValue({ mode: 'active', userId: 'u1' });
+    await useHealthConnectStore.getState().refresh(TODAY);
+    expect(mocked.readDayTotals).toHaveBeenCalled();
+    expect(useHealthConnectStore.getState()).toMatchObject({
+      status: 'connected',
+      frozen: false,
+      totals: { steps: 4200, activeKcal: null, hydrationMl: 900 },
+    });
+  });
+
+  it('a failed snapshot write never breaks the live read', async () => {
+    jest.mocked(writeLastSync).mockRejectedValueOnce(new Error('disk'));
+    await useHealthConnectStore.getState().refresh(TODAY);
+    expect(useHealthConnectStore.getState().status).toBe('connected');
+  });
 });
 
 describe('Health Connect store (ADR-P048)', () => {

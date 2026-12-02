@@ -1,8 +1,11 @@
 /**
- * Structural guard: the root layout is the only composition root for the
- * purchase runtime, and it initializes it exactly once at module scope
- * (ADR-P034 S-2). Rendering `_layout.tsx` would pull in the whole navigation
- * tree, so the invariant is checked from source — the same idiom as
+ * Structural guard for the purchase runtime's start (ADR-P034 S-2, as changed
+ * by Amendment A item 12): the RevenueCat SDK starts only inside the
+ * subscriptions feature, lazily, once the server's paywall switch is on. The
+ * root layout wires access enforcement but never starts the runtime itself,
+ * so a build that carries the store key stays inert while the switch is off.
+ * Rendering `_layout.tsx` would pull in the whole navigation tree, so the
+ * invariant is checked from source — the same idiom as
  * `shared/presentation/route-targets.source.spec.ts`.
  */
 declare const __dirname: string;
@@ -15,7 +18,6 @@ declare function require(id: 'node:fs'): {
 const fs = require('node:fs');
 
 const SRC = `${__dirname}/../..`;
-const CALL = /\binitializeSubscriptionPurchases\s*\(/g;
 const CALLS_IT = /\binitializeSubscriptionPurchases\s*\(/;
 
 function sourceFiles(dir: string): string[] {
@@ -27,19 +29,24 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe('subscription composition root', () => {
-  it('initializes the purchase runtime exactly once, at module scope, in the root layout', () => {
+  it('the root layout wires access enforcement once and never starts the purchase runtime', () => {
     const layout = fs.readFileSync(`${SRC}/app/_layout.tsx`, 'utf8');
 
-    expect(layout.match(CALL)).toHaveLength(1);
-    expect(layout).toMatch(/^initializeSubscriptionPurchases\(\);$/m);
+    expect(layout).not.toMatch(CALLS_IT);
+    expect(layout.match(/\binitializeSubscriptionAccessEnforcement\s*\(/g)).toHaveLength(1);
+    expect(layout).toMatch(/^initializeSubscriptionAccessEnforcement\(\);$/m);
   });
 
-  it('is not initialized from any other production module', () => {
+  it('is not started from any production module outside the subscriptions feature', () => {
     const callers = sourceFiles(SRC)
       .filter((path) => !path.includes('/features/subscriptions/'))
-      .filter((path) => !path.endsWith('/app/_layout.tsx'))
       .filter((path) => CALLS_IT.test(fs.readFileSync(path, 'utf8')));
 
     expect(callers).toEqual([]);
+  });
+
+  it('the feature barrel no longer offers the eager start', () => {
+    const barrel = fs.readFileSync(`${SRC}/features/subscriptions/index.ts`, 'utf8');
+    expect(barrel).not.toMatch(/\binitializeSubscriptionPurchases\b/);
   });
 });

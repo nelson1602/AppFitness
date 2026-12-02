@@ -42,6 +42,7 @@ describe('Entitlement enforcement (e2e, provider enabled)', () => {
     'REVENUECAT_WEBHOOK_SIGNING_SECRET',
     'REVENUECAT_ENTITLEMENT_ID',
     'PRO_ALLOWLIST_EMAILS',
+    'PAYWALL_ENFORCEMENT',
   ] as const;
   // ADR-P034 Amendment A item 11: listed in mixed case to prove the match
   // ignores case (registration stores the address lower-cased).
@@ -94,6 +95,8 @@ describe('Entitlement enforcement (e2e, provider enabled)', () => {
   }
 
   beforeAll(async () => {
+    // ADR-P034 Amendment A item 12: the switch, on for every case here.
+    process.env.PAYWALL_ENFORCEMENT = 'on';
     process.env.REVENUECAT_PROVIDER = 'revenuecat';
     process.env.REVENUECAT_SECRET_API_KEY = 'sk_e2e';
     process.env.REVENUECAT_WEBHOOK_AUTH_TOKEN = 'a'.repeat(32);
@@ -184,10 +187,12 @@ describe('Entitlement enforcement (e2e, provider enabled)', () => {
       .get('/sync/pull?since=0')
       .set('Authorization', `Bearer ${accessToken}`)
       .expect(200);
-    await request(app.getHttpServer())
+    const status = await request(app.getHttpServer())
       .get('/subscriptions/status')
       .set('Authorization', `Bearer ${accessToken}`)
       .expect(200);
+    // ADR-P034 Amendment A item 12: the app reads the switch from here.
+    expect((status.body as { enforced: unknown }).enforced).toBe(true);
   });
 
   // ADR-P034 Amendment A (FEATURE-023 S-F): the server-recorded app trial.

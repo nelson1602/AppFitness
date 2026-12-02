@@ -1,4 +1,9 @@
-import { buildNotifications, unreadOf, type NotificationInputs } from './notifications';
+import {
+  buildNotifications,
+  NOTIFICATION_RULE_VERSION,
+  unreadOf,
+  type NotificationInputs,
+} from './notifications';
 
 const base: NotificationInputs = {
   today: '2026-10-21',
@@ -6,7 +11,40 @@ const base: NotificationInputs = {
   todayPlan: null,
   lastWeightDate: '2026-10-20',
   evaluationDate: '2026-10-01',
+  readOnly: false,
 };
+
+// 1.2.0 (ADR-P034 Amendment A item 6, FEATURE-023 S-B).
+describe('buildNotifications in read-only', () => {
+  it('is versioned 1.2.0', () => {
+    expect(NOTIFICATION_RULE_VERSION).toBe('notifications@1.2.0');
+  });
+
+  it('holds only the "Activa Pro" item, opening the subscription screen', () => {
+    const due = {
+      ...base,
+      todayPlan: 'training' as const,
+      lastWeightDate: null,
+      evaluationDate: null,
+    };
+    expect(buildNotifications(due)).toHaveLength(3);
+    expect(buildNotifications({ ...due, readOnly: true })).toEqual([
+      { id: 'activate-pro', kind: 'activate-pro', target: 'subscription', ageDays: null },
+    ]);
+  });
+
+  it('keeps the same id on every day, so read once stays read', () => {
+    const one = buildNotifications({ ...base, readOnly: true });
+    const later = buildNotifications({
+      ...base,
+      today: '2027-02-03',
+      weekStart: '2027-02-01',
+      readOnly: true,
+    });
+    expect(later).toEqual(one);
+    expect(unreadOf(later, new Set(['activate-pro']))).toEqual([]);
+  });
+});
 
 describe('buildNotifications (ADR-P039 D4)', () => {
   it('says nothing when every reminder is satisfied and there is no plan', () => {

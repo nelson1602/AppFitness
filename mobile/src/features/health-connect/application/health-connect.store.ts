@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { isSessionCurrent, requireSessionSnapshot } from '@/features/authentication';
 import { addDays } from '@/features/weekly-plan/domain/week';
 import { listRecentWorkoutLogs } from '@/features/workout/infrastructure/workout.repository';
+import { getEntitlementAccess } from '@/shared/application/entitlement-access';
 import { isHealthConnectEnabled } from '@/shared/infrastructure/config/feature-flags';
 import { logError } from '@/shared/infrastructure/logging';
 
@@ -21,6 +22,7 @@ import {
   type DayTotals,
   type HealthReadType,
 } from '../infrastructure/health-connect.client';
+import { readLastSync, writeLastSync } from '../infrastructure/last-sync.repository';
 import { readWaterGoal, writeWaterGoal } from '../infrastructure/water-goal.repository';
 
 /**
@@ -56,6 +58,13 @@ interface HealthConnectState {
   source: string | null;
   /** The person's own pick in Perfil; null = automatic. */
   pickedSource: string | null;
+  /**
+   * ADR-P034 Amendment A item 5: access is read-only, so nothing is read from
+   * Health Connect; `totals`/`granted` are the last snapshot read while access
+   * was active (if any), taken at `syncedAt`.
+   */
+  frozen: boolean;
+  syncedAt: string | null;
   refresh: (today: string) => Promise<void>;
   connect: (today: string) => Promise<void>;
   openSettings: () => void;
@@ -75,7 +84,15 @@ const INITIAL = {
   sources: [],
   source: null,
   pickedSource: null,
+  frozen: false,
+  syncedAt: null,
 };
+
+/** Whether the signed-in account's access is read-only (Amendment A). */
+function isReadOnly(userId: string): boolean {
+  const access = getEntitlementAccess();
+  return access.mode === 'read-only' && access.userId === userId;
+}
 
 /**
  * Today's totals from ONE app (ADR-P048 amendment, `health-source@1.0.0`):
@@ -136,6 +153,25 @@ export const useHealthConnectStore = create<HealthConnectState>((set, get) => ({
           if (isSessionCurrent(owner)) set({ ...INITIAL, userId: owner.userId, status: 'off' });
           return;
         }
+        // ADR-P034 Amendment A item 5: in read-only no Health Connect call runs
+        // at all (no availability, permission or source probe, no aggregate).
+        // The permission stays granted; the last snapshot is shown instead.
+        if (isReadOnly(owner.userId)) {
+          const last = await readLastSync(owner.userId);
+          if (!isSessionCurrent(owner)) return;
+          set({
+            ...INITIAL,
+            userId: owner.userId,
+            status: last ? 'connected' : 'not-connected',
+            today,
+            totals: last?.totals ?? null,
+            granted: last ? [...last.granted].sort() : [],
+            waterGoalMl,
+            frozen: true,
+            syncedAt: last?.syncedAt ?? null,
+          });
+          return;
+        }
         bindForeground();
         const available = await availability();
         if (available !== 'available') {
@@ -164,9 +200,19 @@ export const useHealthConnectStore = create<HealthConnectState>((set, get) => ({
           listRecentWorkoutLogs(owner.userId, APP_WORKOUTS_SCANNED),
         ]);
         if (!isSessionCurrent(owner)) return;
+        // Kept for read-only (Amendment A item 5); a failed write is not fatal.
+        await writeLastSync(owner.userId, {
+          day: today,
+          syncedAt: now,
+          totals,
+          granted: [...granted],
+        }).catch((error: unknown) => logError('healthConnect.lastSync', error));
+        if (!isSessionCurrent(owner)) return;
         set({
           userId: owner.userId,
           status: 'connected',
+          frozen: false,
+          syncedAt: null,
           granted: [...granted].sort(),
           today,
           totals,

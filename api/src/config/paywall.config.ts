@@ -1,0 +1,40 @@
+/**
+ * The paywall switch (ADR-P034 Amendment A item 12, FEATURE-023):
+ * `PAYWALL_ENFORCEMENT=off|on`, default `off`.
+ *
+ * Off: no paid-write is refused (no 402) and the status endpoint reports
+ * `enforced: false`, so the app keeps everyone at full access with no trial
+ * countdown, no read-only and no purchase screen. On: the paid-write guard
+ * requires an active store entitlement, the app trial, or an owner listed in
+ * `PRO_ALLOWLIST_EMAILS`, and the app follows the same answer.
+ *
+ * Independent of `REVENUECAT_PROVIDER`, which only decides whether store
+ * purchases are mirrored. Any value other than `off` or `on` stops boot, so a
+ * typo can never flip payments silently either way.
+ */
+
+export const PAYWALL_CONFIG = Symbol('PAYWALL_CONFIG');
+
+export interface PaywallConfig {
+  readonly enforced: boolean;
+}
+
+export const PAYWALL_ENFORCEMENT_VALUES = ['off', 'on'] as const;
+
+export function resolvePaywallConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): PaywallConfig {
+  const value = (env.PAYWALL_ENFORCEMENT ?? '').trim().toLowerCase();
+  if (value === '' || value === 'off') return { enforced: false };
+  if (value === 'on') return { enforced: true };
+  throw new Error(
+    `Unsupported PAYWALL_ENFORCEMENT: "${value}". Supported values: ${PAYWALL_ENFORCEMENT_VALUES.join(', ')}.`,
+  );
+}
+
+/** A boot line for the logs. */
+export function describePaywall(config: PaywallConfig): string {
+  return config.enforced
+    ? 'on (trial, read-only and paywall enforced)'
+    : 'off (everyone has full access)';
+}

@@ -1,6 +1,10 @@
 import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 
 import {
+  PAYWALL_CONFIG,
+  type PaywallConfig,
+} from '../../../config/paywall.config';
+import {
   isProOwner,
   PRO_ALLOWLIST,
   type ProAllowlist,
@@ -18,10 +22,12 @@ export const SUBSCRIPTION_REQUIRED_CODE = 'SUBSCRIPTION_REQUIRED';
 /**
  * Server-authoritative paid-write boundary (ADR-P034 Decision 5 / S-4).
  *
- * Enforcement is dormant while RevenueCat is deliberately disabled. Once an
- * environment enables the provider, only the durable entitlement mirror or the
- * account's server-recorded app trial (ADR-P034 Amendment A) can authorize a
- * protected mutation; a client claim is never consulted.
+ * Enforcement is dormant while the paywall switch is off
+ * (`PAYWALL_ENFORCEMENT`, ADR-P034 Amendment A item 12). Once an environment
+ * turns it on, only the durable entitlement mirror (which needs the RevenueCat
+ * provider), an owner listed in `PRO_ALLOWLIST_EMAILS`, or the account's
+ * server-recorded app trial can authorize a protected mutation; a client claim
+ * is never consulted.
  */
 @Injectable()
 export class EntitlementAuthorizationService {
@@ -31,10 +37,12 @@ export class EntitlementAuthorizationService {
     private readonly config: RevenueCatConfig,
     @Inject(PRO_ALLOWLIST)
     private readonly proAllowlist: ProAllowlist,
+    @Inject(PAYWALL_CONFIG)
+    private readonly paywall: PaywallConfig,
   ) {}
 
   async assertPaidMutationAllowed(userId: string): Promise<void> {
-    if (this.config.provider === 'disabled') return;
+    if (!this.paywall.enforced) return;
 
     const entitlement = await this.prisma.subscriptionEntitlement.findUnique({
       where: { userId },

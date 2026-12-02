@@ -1,7 +1,4 @@
-export {
-  initializeSubscriptionPurchases,
-  restoreSubscriptionPurchases,
-} from './subscription-runtime';
+export { restoreSubscriptionPurchases } from './subscription-runtime';
 export { initializeSubscriptionAccessEnforcement } from './subscription-store';
 export {
   SubscriptionProviderError,

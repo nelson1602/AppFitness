@@ -36,14 +36,20 @@ const COPY: Record<NotificationKind, { title: TranslationKey; body: TranslationK
     title: 'notifications.evaluationReview.title',
     body: 'notifications.evaluationReview.body',
   },
+  // ADR-P034 Amendment A item 6: the only item while access is read-only.
+  'activate-pro': {
+    title: 'notifications.activatePro.title',
+    body: 'notifications.activatePro.body',
+  },
 };
 
-/** The design's icon for each kind (dumbbell, scale, clipboard). */
+/** The design's icon for each kind (dumbbell, scale, clipboard; sparkle for Pro). */
 const ICON: Record<NotificationKind, IconName> = {
   'today-training': 'dumbbell',
   'today-rest': 'dumbbell',
   'weigh-in': 'scale',
   'evaluation-review': 'clipboard',
+  'activate-pro': 'sparkle',
 };
 
 /** "Hoy", "Ayer", "Hace 3 días" — or nothing when there was no such event. */
@@ -58,11 +64,13 @@ export function notificationTime(
   return interpolate(t('notifications.time.daysAgo'), { count: formatNumber(ageDays, language) });
 }
 
-const ROUTE: Record<NotificationTarget, '/workouts' | '/progress' | '/profile'> = {
-  workouts: '/workouts',
-  progress: '/progress',
-  profile: '/profile',
-};
+const ROUTE: Record<NotificationTarget, '/workouts' | '/progress' | '/profile' | '/subscription'> =
+  {
+    workouts: '/workouts',
+    progress: '/progress',
+    profile: '/profile',
+    subscription: '/subscription',
+  };
 
 interface NotificationListProps {
   items: readonly AppNotification[];

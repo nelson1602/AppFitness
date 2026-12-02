@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
+  formatDate,
   formatKcal,
   formatNumber,
   formatQuantity,
@@ -35,8 +36,25 @@ export function WatchCard({ fallback }: { fallback: ReactNode }) {
   const totals = useHealthConnectStore((s) => s.totals);
   const granted = useHealthConnectStore((s) => s.granted);
   const waterGoalMl = useHealthConnectStore((s) => s.waterGoalMl);
+  const frozen = useHealthConnectStore((s) => s.frozen);
+  const syncedAt = useHealthConnectStore((s) => s.syncedAt);
 
   if (!showsWatch(status)) return <>{fallback}</>;
+
+  // ADR-P034 Amendment A item 5: read-only shows the last snapshot, dated.
+  const lastSync =
+    frozen && syncedAt !== null ? (
+      <AppText tone="onStageVariant" testID="home-watch-last-sync" variant="caption">
+        {interpolate(t('watch.lastSync'), {
+          date: formatDate(Date.parse(syncedAt), language, {
+            day: 'numeric',
+            month: 'long',
+            hour: 'numeric',
+            minute: '2-digit',
+          }),
+        })}
+      </AppText>
+    ) : null;
 
   const header = (
     <View style={{ gap: spacing.xs }}>
@@ -60,9 +78,15 @@ export function WatchCard({ fallback }: { fallback: ReactNode }) {
       <GlassCard style={{ gap: spacing.md, padding: spacing.lg }} testID="home-watch">
         {header}
         <AppText tone="onStageVariant" variant="caption">
-          {t(status === 'needs-update' ? 'watch.needsUpdateBody' : 'watch.connectBody')}
+          {t(
+            frozen
+              ? 'watch.readOnlyBody'
+              : status === 'needs-update'
+                ? 'watch.needsUpdateBody'
+                : 'watch.connectBody',
+          )}
         </AppText>
-        {status === 'not-connected' ? (
+        {status === 'not-connected' && !frozen ? (
           <AppButton
             onPress={() => router.push('/health-connect')}
             testID="home-watch-connect"
@@ -90,8 +114,9 @@ export function WatchCard({ fallback }: { fallback: ReactNode }) {
       <GlassCard style={{ gap: spacing.md, padding: spacing.lg }} testID="home-watch">
         {header}
         <AppText tone="onStageVariant" testID="home-watch-empty" variant="caption">
-          {t('watch.empty')}
+          {t(frozen ? 'watch.readOnlyBody' : 'watch.empty')}
         </AppText>
+        {lastSync}
         {footer}
       </GlassCard>
     );
@@ -177,6 +202,7 @@ export function WatchCard({ fallback }: { fallback: ReactNode }) {
           {activity.length > 0 ? activity.join(' · ') : t('watch.notShared')}
         </AppText>
       </View>
+      {lastSync}
       {footer}
     </GlassCard>
   );
