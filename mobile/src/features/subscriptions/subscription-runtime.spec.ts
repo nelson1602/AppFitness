@@ -571,6 +571,7 @@ describe('subscription runtime app trial status (ADR-P034 Amendment A item 2)', 
     await expect(harness.runtime.loadServerAppTrial()).resolves.toEqual({
       userId: ACCOUNT_ID,
       endsAt: '2027-01-30T10:00:00.000Z',
+      owner: false,
     });
     expect(harness.fetch).toHaveBeenCalledWith('http://localhost:3001/subscriptions/status', {
       headers: { Authorization: 'Bearer access-1' },
@@ -589,8 +590,19 @@ describe('subscription runtime app trial status (ADR-P034 Amendment A item 2)', 
       await expect(harness.runtime.loadServerAppTrial()).resolves.toEqual({
         userId: ACCOUNT_ID,
         endsAt: null,
+        owner: false,
       });
     }
+  });
+
+  it('marks a listed owner/staff account (ADR-P034 Amendment A item 11)', async () => {
+    const harness = loadReconciliationRuntime();
+    harness.fetch.mockResolvedValue(okBody({ trial: null, source: 'owner' }));
+    await expect(harness.runtime.loadServerAppTrial()).resolves.toEqual({
+      userId: ACCOUNT_ID,
+      endsAt: null,
+      owner: true,
+    });
   });
 
   it('refreshes once after 401 and retries with the rotated token', async () => {
