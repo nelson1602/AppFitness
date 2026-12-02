@@ -397,10 +397,54 @@ export function normalizeFdcFood(raw: unknown): ExternalFood | null {
 // --------------------------------------------------------------------------
 
 /**
- * Orders external hits deterministically: names containing every query word
- * (original or translated) first, and within each group Open Food Facts
- * Spanish names before everything else; the source order breaks ties.
- * Duplicates by (source, sourceId) keep their first occurrence.
+ * Source groups, Spanish first and USDA last (BUG-059, ADR-P045 Amendment
+ * BUG-059): the shared catalogue's own and custom foods, then Open Food Facts
+ * with a Spanish name, other Open Food Facts, generic USDA foods, and branded
+ * USDA products.
+ */
+export const SOURCE_GROUP = {
+  catalog: -1,
+  offSpanish: 0,
+  off: 1,
+  fdc: 2,
+  fdcBranded: 3,
+} as const;
+
+function externalGroup(item: ExternalFood): number {
+  if (item.source === 'off')
+    return item.spanishName ? SOURCE_GROUP.offSpanish : SOURCE_GROUP.off;
+  return item.brand ? SOURCE_GROUP.fdcBranded : SOURCE_GROUP.fdc;
+}
+
+/**
+ * A stored catalogue food's group, from its key: an imported USDA food ranks
+ * with USDA, an imported Open Food Facts product with Open Food Facts (its
+ * name's language is not stored), everything else first.
+ */
+export function storedFoodGroup(
+  catalogKey: string | null,
+  brand: string | null,
+): number {
+  if (catalogKey?.startsWith('fdc.'))
+    return brand ? SOURCE_GROUP.fdcBranded : SOURCE_GROUP.fdc;
+  if (catalogKey?.startsWith('off.')) return SOURCE_GROUP.off;
+  return SOURCE_GROUP.catalog;
+}
+
+/**
+ * An external hit's rank: its source group first, then names holding every
+ * query word (original or translated) before partial ones. Lower is first.
+ */
+export function externalRank(item: ExternalFood, query: string): number {
+  const all =
+    containsAllWords(item.name, queryWords(query)) ||
+    containsAllWords(item.name, queryWords(translateQueryToEnglish(query)));
+  return externalGroup(item) * 2 + (all ? 0 : 1);
+}
+
+/**
+ * Orders external hits deterministically by `externalRank`; the source order
+ * breaks ties. Duplicates by (source, sourceId) keep their first occurrence.
  */
 /**
  * Keeps only external hits that name at least one meaningful word of the query
@@ -422,8 +466,6 @@ export function rankExternal(
   items: readonly ExternalFood[],
   query: string,
 ): ExternalFood[] {
-  const words = queryWords(query);
-  const englishWords = queryWords(translateQueryToEnglish(query));
   const seen = new Set<string>();
   const unique = items.filter((item) => {
     const key = `${item.source}:${item.sourceId}`;
@@ -431,14 +473,8 @@ export function rankExternal(
     seen.add(key);
     return true;
   });
-  const tier = (item: ExternalFood): number => {
-    const all =
-      containsAllWords(item.name, words) ||
-      containsAllWords(item.name, englishWords);
-    return (all ? 0 : 2) + (item.spanishName ? 0 : 1);
-  };
   return unique
-    .map((item, index) => ({ item, index, tier: tier(item) }))
+    .map((item, index) => ({ item, index, tier: externalRank(item, query) }))
     .sort((a, b) => a.tier - b.tier || a.index - b.index)
     .map(({ item }) => item);
 }

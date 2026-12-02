@@ -22,6 +22,8 @@ import {
   normalizeFdcFood,
   normalizeOffProduct,
   rankExternal,
+  SOURCE_GROUP,
+  storedFoodGroup,
   toSearchResult,
   translateQueryToEnglish,
 } from './external-food';
@@ -228,7 +230,9 @@ describe('ES→EN query translation (ADR-P045)', () => {
 });
 
 describe('external ranking (ADR-P045)', () => {
-  it('puts full matches first and OFF Spanish names before English ones', () => {
+  // BUG-059: source first (Spanish OFF, other OFF, generic USDA, branded USDA),
+  // then full matches before partial ones within each source.
+  it('ranks by source, Spanish first and branded USDA last, then full matches', () => {
     const ranked = rankExternal(
       [
         off(OFF_ENGLISH),
@@ -241,12 +245,24 @@ describe('external ranking (ADR-P045)', () => {
     );
     expect(ranked.map((r) => externalCatalogKey(r.source, r.sourceId))).toEqual(
       [
-        'off.7460000000017', // all words, Spanish
-        'fdc.2001234', // "PORK RINDS" holds every translated word
-        'off.7460000000055', // Spanish, partial
-        'off.7460000000024', // English, partial
-        'fdc.168201', // "pork skins": not "rinds"
+        'off.7460000000017', // Spanish OFF, all words
+        'off.7460000000055', // Spanish OFF, partial
+        'off.7460000000024', // other OFF, partial
+        'fdc.168201', // generic USDA, partial ("pork skins": not "rinds")
+        'fdc.2001234', // branded USDA, even with every translated word
       ],
+    );
+  });
+
+  it('ranks stored catalogue foods by their key', () => {
+    expect(storedFoodGroup('staff.1', null)).toBe(SOURCE_GROUP.catalog);
+    expect(storedFoodGroup('custom.1', null)).toBe(SOURCE_GROUP.catalog);
+    expect(storedFoodGroup('off.7460000000017', 'La Famosa')).toBe(
+      SOURCE_GROUP.off,
+    );
+    expect(storedFoodGroup('fdc.168201', null)).toBe(SOURCE_GROUP.fdc);
+    expect(storedFoodGroup('fdc.2001234', 'GOYA')).toBe(
+      SOURCE_GROUP.fdcBranded,
     );
   });
 

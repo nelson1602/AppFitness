@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react';
 import { Banner } from '../components/Banner';
 import { es } from '../i18n/es';
 import type { CatalogNotice, NotifyFn } from './catalog/catalogFormat';
+import type { CatalogLanguage } from './catalog/catalogLanguage';
 import { ExerciseList } from './catalog/ExerciseList';
 import { FoodDetail } from './catalog/FoodDetail';
 import { FoodList } from './catalog/FoodList';
@@ -20,6 +21,26 @@ const panelId = (tab: Tab) => `catalog-panel-${tab}`;
 
 /** `#/catalogo` (food and exercise lists) and `#/catalogo/:foodId`. */
 export function CatalogScreen({ foodId }: { foodId?: string }) {
+  const [language, setLanguage] = useState<CatalogLanguage>('es');
+  const languageControl = (
+    <div className="field catalog-language">
+      <label htmlFor="catalog-language">{es.catalog.language}</label>
+      <select
+        id="catalog-language"
+        value={language}
+        onChange={(event) =>
+          setLanguage(event.target.value === 'en' ? 'en' : 'es')
+        }
+      >
+        <option value="es" lang="es">
+          {es.catalog.spanish}
+        </option>
+        <option value="en" lang="en">
+          {es.catalog.english}
+        </option>
+      </select>
+    </div>
+  );
   const [tab, setTab] = useState<Tab>('foods');
   // A banner only shows on the view it was raised for.
   const [notice, setNotice] = useState<CatalogNotice | null>(null);
@@ -32,6 +53,8 @@ export function CatalogScreen({ foodId }: { foodId?: string }) {
       <FoodDetail
         key={foodId}
         foodId={foodId}
+        language={language}
+        languageControl={languageControl}
         notice={message}
         onNotice={onNotice}
         onDismissNotice={() => setNotice(null)}
@@ -51,7 +74,10 @@ export function CatalogScreen({ foodId }: { foodId?: string }) {
 
   return (
     <section aria-labelledby="catalog-title">
-      <h1 id="catalog-title">{es.catalog.title}</h1>
+      <div className="catalog-heading">
+        <h1 id="catalog-title">{es.catalog.title}</h1>
+        {languageControl}
+      </div>
       <Banner message={message} onDismiss={() => setNotice(null)} />
       <div className="tabs" role="tablist" aria-label={es.catalog.tabsLabel}>
         {TABS.map((value) => (
@@ -77,7 +103,11 @@ export function CatalogScreen({ foodId }: { foodId?: string }) {
         aria-labelledby={tabId(tab)}
         className="tab-panel"
       >
-        {tab === 'foods' ? <FoodList onNotice={onNotice} /> : <ExerciseList />}
+        {tab === 'foods' ? (
+          <FoodList onNotice={onNotice} language={language} />
+        ) : (
+          <ExerciseList language={language} />
+        )}
       </div>
     </section>
   );

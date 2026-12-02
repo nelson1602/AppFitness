@@ -28,6 +28,61 @@ const f = es.catalog.form;
 const d = es.catalog.detail;
 
 describe('CatalogScreen food list', () => {
+  it('switches between the official Spanish and original English catalog names', async () => {
+    const user = userEvent.setup();
+    mockFetch({
+      [LIST]: {
+        body: page([
+          makeFood({
+            kind: 'bundled',
+            catalogKey: 'food.chicken_breast',
+            name: 'Chicken breast, cooked',
+          }),
+        ]),
+      },
+      'GET catalog/exercises?page=1&pageSize=25': {
+        body: {
+          items: [
+            {
+              id: '75156ac5-8fd5-5e08-a9e8-d6ceb300e4ea',
+              name: 'Back squat',
+              muscleGroup: 'quadriceps',
+              category: 'STRENGTH',
+              instructions: null,
+            },
+          ],
+          total: 1,
+          page: 1,
+          pageSize: 25,
+        },
+      },
+    });
+
+    render(<CatalogScreen />);
+    const language = screen.getByLabelText(es.catalog.language);
+    expect(
+      await screen.findByRole('link', { name: 'Pechuga de pollo, cocida' }),
+    ).toBeInTheDocument();
+    await user.selectOptions(language, 'en');
+    expect(
+      screen.getByRole('link', { name: 'Chicken breast, cooked' }),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('tab', { name: es.catalog.exercisesTab }),
+    );
+    expect(
+      await screen.findByRole('rowheader', { name: 'Back squat' }),
+    ).toBeInTheDocument();
+    await user.selectOptions(language, 'es');
+    expect(
+      screen.getByRole('rowheader', { name: 'Sentadilla trasera' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('cell', { name: 'Cuádriceps' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Fuerza' })).toBeInTheDocument();
+  });
+
   it('renders foods and sends the applied filters', async () => {
     const user = userEvent.setup();
     const fetchMock = mockFetch({
