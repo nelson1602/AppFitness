@@ -1,4 +1,9 @@
-import { createAccessCombiner, trialDaysLeft } from './access-sources';
+import {
+  type AccessSourcesState,
+  createAccessCombiner,
+  trialAccessEndsAt,
+  trialDaysLeft,
+} from './access-sources';
 import type { EntitlementAccessPublisher } from './subscription.store';
 
 const A = 'account-a';
@@ -165,5 +170,28 @@ describe('trial days left', () => {
     [null, null],
   ])('%s → %s', (endsAt, days) => {
     expect(trialDaysLeft(endsAt, NOW)).toBe(days);
+  });
+});
+
+describe('the end of trial-granted access (local reminders stop there)', () => {
+  const state = (
+    provider: AccessSourcesState['provider'],
+    trial: AccessSourcesState['trial'],
+  ): AccessSourcesState => ({ userId: A, provider, trial });
+  const inactive = { active: false, endedAt: null };
+
+  it('is the trial end while the trial is what grants access', () => {
+    expect(trialAccessEndsAt(state(inactive, { endsAt: iso(5), owner: false }), NOW)).toBe(iso(5));
+    // Before the provider has spoken, the trial still decides.
+    expect(trialAccessEndsAt(state(null, { endsAt: iso(5), owner: false }), NOW)).toBe(iso(5));
+  });
+
+  it('is null for a store subscription, an owner, an ended or unknown trial', () => {
+    const active = { active: true, endedAt: null };
+    expect(trialAccessEndsAt(state(active, { endsAt: iso(5), owner: false }), NOW)).toBeNull();
+    expect(trialAccessEndsAt(state(inactive, { endsAt: iso(5), owner: true }), NOW)).toBeNull();
+    expect(trialAccessEndsAt(state(inactive, { endsAt: iso(-1), owner: false }), NOW)).toBeNull();
+    expect(trialAccessEndsAt(state(inactive, { endsAt: null, owner: false }), NOW)).toBeNull();
+    expect(trialAccessEndsAt(state(inactive, undefined), NOW)).toBeNull();
   });
 });

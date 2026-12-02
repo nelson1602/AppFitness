@@ -15,7 +15,11 @@ import {
 import { onLocalDayChange, useLocalDay } from '@/shared/application/local-day';
 import { logError } from '@/shared/infrastructure/logging';
 
-import { createAccessCombiner, trialDaysLeft } from './application/access-sources';
+import {
+  createAccessCombiner,
+  trialAccessEndsAt,
+  trialDaysLeft,
+} from './application/access-sources';
 import { createSubscriptionStore, type SubscriptionState } from './application/subscription.store';
 import {
   readCachedOwner,
@@ -133,6 +137,15 @@ export function initializeSubscriptionAccessEnforcement(): void {
 
 export function useSubscriptionStore<T>(selector: (state: SubscriptionState) => T): T {
   return useStore(subscriptionStore, selector);
+}
+
+/**
+ * The app trial's end for `userId` while the trial is what grants access, else
+ * `null` (no trial, a store subscription, an owner, or another account).
+ */
+export function getTrialAccessEndsAt(userId: string, nowMs: number = Date.now()): string | null {
+  const state = accessCombiner.state.getState();
+  return state.userId === userId ? trialAccessEndsAt(state, nowMs) : null;
 }
 
 export interface AppTrialView {

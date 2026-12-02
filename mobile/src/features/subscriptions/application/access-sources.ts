@@ -67,6 +67,18 @@ export function trialDaysLeft(
   return Math.ceil((Date.parse(endsAt as string) - nowMs) / DAY_MS);
 }
 
+/**
+ * When the account's access ends because the app trial ends: the trial's end
+ * while the trial is what grants access (no store subscription, not an owner),
+ * else `null`. Owners never end; a store subscription's own period end is the
+ * provider's to report. Local reminders stop scheduling past it (ADR-P050).
+ */
+export function trialAccessEndsAt(state: AccessSourcesState, nowMs: number): string | null {
+  const { provider, trial } = state;
+  if (provider?.active === true || trial?.owner === true) return null;
+  return trialActive(trial?.endsAt, nowMs) ? (trial?.endsAt ?? null) : null;
+}
+
 export function createAccessCombiner(
   target: EntitlementAccessPublisher,
   now: () => number = Date.now,

@@ -5,7 +5,10 @@ import { AppState } from 'react-native';
 import { getSession, subscribe as subscribeSession } from '@/features/authentication';
 import { useFoodLogStore } from '@/features/nutrition/application/food-log.store';
 import { useSkippedMealsStore } from '@/features/nutrition/application/skipped-meals.store';
-import { subscriptionStore } from '@/features/subscriptions/subscription-store';
+import {
+  getTrialAccessEndsAt,
+  subscriptionStore,
+} from '@/features/subscriptions/subscription-store';
 import { useWeeklyPlanStore } from '@/features/weekly-plan/application/weekly-plan.store';
 import { useWorkoutStore } from '@/features/workout/application/workout.store';
 import {
@@ -53,9 +56,10 @@ function accessFor(userId: string): ReminderAccess {
   if (access.mode === 'unregulated') return { state: 'allowed', endsAt: null };
   if (access.mode === 'checking' || access.userId !== userId) return { state: 'unknown' };
   if (access.mode !== 'active') return { state: 'denied' };
-  // The provider's period end, if it reported one (the trial end joins once
-  // the app trial, FEATURE-023 S-F, is on main).
-  const expiresAt = subscriptionStore.getState().access?.expiresAt ?? null;
+  // The app trial's end while the trial grants access (FEATURE-023 S-F), else
+  // the provider's period end, if it reported one.
+  const expiresAt =
+    getTrialAccessEndsAt(userId) ?? subscriptionStore.getState().access?.expiresAt ?? null;
   const endsAt = expiresAt ? new Date(expiresAt) : null;
   return { state: 'allowed', endsAt: endsAt && Number.isFinite(endsAt.getTime()) ? endsAt : null };
 }
