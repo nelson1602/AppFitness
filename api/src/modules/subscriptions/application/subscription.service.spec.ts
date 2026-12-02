@@ -8,10 +8,12 @@ import { SubscriptionWebhookStatus } from '@prisma/client';
 import { resolveProAllowlist } from '../../../config/pro-allowlist.config';
 import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../database/prisma.service';
+import type { PaywallState } from '../domain/paywall-state';
 import type {
   EntitlementProvider,
   ProviderEntitlementSnapshot,
 } from '../domain/subscription.types';
+import type { PaywallStateService } from './paywall-state.service';
 import {
   RECONCILE_MIN_INTERVAL_MS,
   SubscriptionService,
@@ -28,8 +30,22 @@ const TRIAL_ACCOUNT = {
 };
 /** ADR-P034 Amendment A item 11: nobody listed unless a test says so. */
 const NO_OWNERS = resolveProAllowlist({});
+/** The paywall's effective state (items 12–13), as the service would resolve it. */
+function paywallState(state: Partial<PaywallState> = {}): PaywallStateService {
+  const resolved: PaywallState = {
+    enforced: false,
+    source: 'default',
+    requested: state.enforced ?? false,
+    blockedReason: null,
+    activatedAt: null,
+    ...state,
+  };
+  return {
+    current: jest.fn(() => Promise.resolve(resolved)),
+  } as unknown as PaywallStateService;
+}
 /** ADR-P034 Amendment A item 12: the paywall switch, off (the default). */
-const SWITCH_OFF = { enforced: false };
+const SWITCH_OFF = paywallState();
 
 const activeSnapshot = (): ProviderEntitlementSnapshot => ({
   entitlementId: 'appfitness_pro',
@@ -597,13 +613,52 @@ describe('SubscriptionService', () => {
         provider,
         { provider: 'disabled' },
         NO_OWNERS,
-        { enforced },
+        paywallState({ enforced }),
       );
       await expect(switched.getStatus(USER_ID)).resolves.toMatchObject({
         enforced,
       });
     },
   );
+
+  // ADR-P034 Amendment A item 13: the phone shows the days the guard applies.
+  describe('trial after the first activation', () => {
+    const statusWith = (activatedAt: Date | null) =>
+      new SubscriptionService(
+        prisma as unknown as PrismaService,
+        audit as unknown as AuditService,
+        provider,
+        { provider: 'disabled' },
+        NO_OWNERS,
+        paywallState({ enforced: true, activatedAt }),
+      );
+
+    it('an account from before activation counts its trial from activation', async () => {
+      const activatedAt = new Date('2027-01-10T00:00:00.000Z');
+      await expect(
+        statusWith(activatedAt).getStatus(USER_ID),
+      ).resolves.toMatchObject({
+        trial: {
+          startedAt: '2027-01-10T00:00:00.000Z',
+          endsAt: '2027-02-09T00:00:00.000Z',
+        },
+      });
+    });
+
+    it('an account created after activation keeps its own start', async () => {
+      await expect(
+        statusWith(new Date('2026-11-01T00:00:00.000Z')).getStatus(USER_ID),
+      ).resolves.toMatchObject({
+        trial: { startedAt: TRIAL_ACCOUNT.trialStartedAt.toISOString() },
+      });
+    });
+
+    it('never activated: the account’s own start, as before', async () => {
+      await expect(statusWith(null).getStatus(USER_ID)).resolves.toMatchObject({
+        trial: { startedAt: TRIAL_ACCOUNT.trialStartedAt.toISOString() },
+      });
+    });
+  });
 
   it('fails reconciliation closed when disabled or when provider lookup fails', async () => {
     Object.defineProperty(provider, 'enabled', { value: false });

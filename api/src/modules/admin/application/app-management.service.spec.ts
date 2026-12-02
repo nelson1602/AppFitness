@@ -1,7 +1,21 @@
+import { ConflictException } from '@nestjs/common';
 import { UserStatus } from '@prisma/client';
 
-import { csvCell, csvRow, EXPORT_COLUMNS } from './app-management.service';
-import type { UserSummary } from './user-support.service';
+import type { PaywallConfig } from '../../../config/paywall.config';
+import type { AppConfigService } from '../../app-config/app-config.service';
+import type { PrismaService } from '../../database/prisma.service';
+import { PaywallStateService } from '../../subscriptions/application/paywall-state.service';
+import type { SubscriptionService } from '../../subscriptions/application/subscription.service';
+import type { StaffContext } from '../domain/staff.types';
+import {
+  AppManagementService,
+  csvCell,
+  csvRow,
+  EXPORT_COLUMNS,
+  PAYWALL_STORES_DISABLED,
+} from './app-management.service';
+import type { StaffAuditService } from './staff-audit.service';
+import type { UserSummary, UserSupportService } from './user-support.service';
 
 describe('user CSV export (ADR-P049 amendment 1)', () => {
   it.each([
@@ -42,5 +56,75 @@ describe('user CSV export (ADR-P049 amendment 1)', () => {
     expect(csvRow(user)).toBe(
       'u1,ana@example.test,ana,2026-11-01T10:00:00.000Z,true,ACTIVE,,2,2026-11-20T08:00:00.000Z,false',
     );
+  });
+});
+
+// Codex review on #301: with REVENUECAT_PROVIDER=disabled, paid and promo Pro
+// grant nothing, so the backoffice refuses any value that would turn it on.
+describe('paywall toggle with the store provider disabled', () => {
+  const ACTOR: StaffContext = {
+    id: 'staff-1',
+    email: 'owner@staff.example.test',
+    ip: '198.51.100.1',
+  } as StaffContext;
+
+  function build(environment: PaywallConfig) {
+    const transaction = jest.fn();
+    const appConfigCurrent = jest.fn();
+    const audit = { record: jest.fn() };
+    const paywall = new PaywallStateService(
+      {} as PrismaService,
+      {} as AppConfigService,
+      environment,
+      { provider: 'disabled' },
+    );
+    const service = new AppManagementService(
+      { $transaction: transaction } as unknown as PrismaService,
+      { current: appConfigCurrent } as unknown as AppConfigService,
+      {} as UserSupportService,
+      {} as SubscriptionService,
+      audit as unknown as StaffAuditService,
+      paywall,
+    );
+    return { service, transaction, appConfigCurrent, audit };
+  }
+
+  it.each([
+    ['"on"', 'on', { enforced: false, explicit: false }],
+    [
+      '"follow the server" while PAYWALL_ENFORCEMENT=on',
+      null,
+      { enforced: true, explicit: true },
+    ],
+  ] as const)(
+    'refuses %s with a 409 and stores nothing',
+    async (_label, value, environment) => {
+      const { service, transaction, appConfigCurrent, audit } =
+        build(environment);
+      const refusal = service.updatePaywall(ACTOR, value);
+      await expect(refusal).rejects.toBeInstanceOf(ConflictException);
+      await expect(refusal).rejects.toMatchObject({
+        response: { code: PAYWALL_STORES_DISABLED },
+      });
+      expect(appConfigCurrent).not.toHaveBeenCalled();
+      expect(transaction).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['"off"', 'off', { enforced: true, explicit: true }],
+    [
+      '"follow the server" while it is off',
+      null,
+      { enforced: false, explicit: true },
+    ],
+  ] as const)('still accepts %s', async (_label, value, environment) => {
+    const { service, transaction } = build(environment);
+    transaction.mockResolvedValue({ value });
+    await expect(service.updatePaywall(ACTOR, value)).resolves.toEqual({
+      value,
+    });
+    expect(transaction).toHaveBeenCalledTimes(1);
   });
 });

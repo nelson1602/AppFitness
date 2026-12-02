@@ -271,6 +271,15 @@ export class UpdateAppConfigDto extends UpdateNoticeDto {
   minAndroidVersionCode!: number | null;
 }
 
+/**
+ * ADR-P034 Amendment A item 13. The field is required: `null` (follow the
+ * environment) must be sent on purpose, so an empty body never clears it.
+ */
+export class UpdatePaywallDto {
+  @IsIn(['on', 'off', null])
+  enforcement!: 'on' | 'off' | null;
+}
+
 export class UserExportQuery {
   @IsOptional()
   @IsString()

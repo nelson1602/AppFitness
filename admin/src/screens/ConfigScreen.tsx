@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { formatDateTime } from '../format';
 import { useResource } from '../hooks/useResource';
 import { es } from '../i18n/es';
+import { PaywallSettings } from './PaywallSettings';
 
 /** Same limit the API enforces on each banner text. */
 export const MESSAGE_MAX = 300;
@@ -122,6 +123,7 @@ export function ConfigScreen() {
           <ConfigForm config={data} onSave={save} />
         </>
       ) : null}
+      <PaywallSettings />
     </section>
   );
 }

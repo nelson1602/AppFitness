@@ -6,6 +6,8 @@ import type {
   ActivityType,
   AppConfig,
   AppConfigInput,
+  PaywallConfig,
+  PaywallValue,
   AuditEntry,
   CatalogExercise,
   CatalogFoodDetail,
@@ -151,6 +153,13 @@ export const configApi = {
     apiRequest<AppConfig>('config/version', {
       method: 'PATCH',
       body: { minAndroidVersionCode },
+    }),
+  /** ADR-P034 Amendment A item 13. */
+  paywall: () => apiRequest<PaywallConfig>('config/paywall'),
+  updatePaywall: (enforcement: PaywallValue) =>
+    apiRequest<PaywallConfig>('config/paywall', {
+      method: 'PATCH',
+      body: { enforcement },
     }),
 };
 
