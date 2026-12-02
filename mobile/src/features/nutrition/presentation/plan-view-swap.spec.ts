@@ -42,6 +42,7 @@ const rebalance: DayRebalance = {
   meals: [],
   plannedTotalCalories: 610,
   fittedPlan: [],
+  unplacedCalories: 0,
 };
 
 const today = (swaps: TodayRebalance['swaps']): TodayRebalance => ({

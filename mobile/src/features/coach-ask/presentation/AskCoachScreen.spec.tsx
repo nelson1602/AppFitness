@@ -192,7 +192,7 @@ describe('Pregúntale al Coach (ADR-P053)', () => {
     );
     await fireEvent.press(screen.getByTestId('ask-coach-swap-why'));
     expect(screen.getByTestId('ask-coach-swap-why-body')).toHaveTextContent(
-      /Regla: coach-ask-swap@1\.0\.0 · meal-rebalance@1\.3\.0/,
+      /Regla: coach-ask-swap@1\.0\.0 · meal-rebalance@1\.4\.0/,
     );
   });
 
