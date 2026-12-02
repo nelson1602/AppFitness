@@ -122,7 +122,7 @@ describe('resolveRevenueCatConfig', () => {
       );
       expect(text).not.toContain('sk_secret');
       expect(describeRevenueCatMode({ provider: 'disabled' })).toBe(
-        'disabled (paid writes not enforced)',
+        'disabled (no store purchases mirrored)',
       );
     });
   });
