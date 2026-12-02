@@ -16163,6 +16163,14 @@ Block D is the minimum smartwatch integration that can pass Play review. Owner d
 
 **Consequence.** More Health Connect reads per refresh: one paged read per granted total type, plus up to three aggregates per origin. All of them run on the phone, in the foreground.
 
+### Amendment 2 (2026-12-02) — readable source names (BUG-061)
+
+Replaces the Perfil line's "any other app shows its package name". Display only: `health-source@1.0.0` (which origin is read) is unchanged.
+
+- **Never a package name** in "Fuente de datos: …" or the option pills. The phone's own data (`com.android.healthconnect.phone`, with or without a `.<suffix>`) reads **"Teléfono (Health Connect)" / "Phone (Health Connect)"**. Known apps: Samsung Health, Google Fit, Huawei Health, Honor Salud / Honor Health, Fitbit, Garmin Connect, Mi Fitness, Zepp, Zepp Life, WHOOP. Any other app reads **"Otra app (Health Connect)" / "Other app (Health Connect)"**. When two apps would share a name they are numbered "… 1", "… 2" in package-name order.
+- **"Detalles técnicos" / "Technical details"**, collapsed by default under the picker, lists each listed origin as "<name>: <package>". This is the only place a package name appears.
+- **Not done (owner decision, Option A):** reading the app's own name from Android's PackageManager. It needs a local native module and a manifest `<queries>` entry, so it waits for its own ADR (backlog task).
+
 ### Consequences
 
 - **Positive:** watch activity reduces cardio the person already did; water from the watch is visible; nothing leaves the phone.

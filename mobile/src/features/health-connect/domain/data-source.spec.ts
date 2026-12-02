@@ -3,6 +3,7 @@ import {
   HONOR_HEALTH_PACKAGE,
   pickSessions,
   sourceLabel,
+  sourceLabelMap,
   type HealthOrigin,
 } from './data-source';
 
@@ -46,17 +47,45 @@ describe('health-source@1.0.0 — source choice (ADR-P048 amendment)', () => {
   });
 });
 
-describe('source labels', () => {
+describe('source labels (BUG-061: never a package name)', () => {
+  const labels = {
+    honor: 'Honor Salud',
+    phone: 'Teléfono (Health Connect)',
+    other: 'Otra app (Health Connect)',
+  };
+
   it.each([
     [SAMSUNG, 'Samsung Health'],
     [FIT, 'Google Fit'],
     ['com.huawei.health', 'Huawei Health'],
     ['com.fitbit.FitbitMobile', 'Fitbit'],
     ['com.garmin.android.apps.connectmobile', 'Garmin Connect'],
+    ['com.xiaomi.wearable', 'Mi Fitness'],
+    ['com.huami.watch.hmwatchmanager', 'Zepp'],
+    ['com.xiaomi.hm.health', 'Zepp Life'],
+    ['com.whoop.android', 'WHOOP'],
     [HONOR_HEALTH_PACKAGE, 'Honor Salud'],
-    ['com.example.tracker', 'com.example.tracker'],
+    ['com.android.healthconnect.phone.jf82649a1', 'Teléfono (Health Connect)'],
+    ['com.android.healthconnect.phone', 'Teléfono (Health Connect)'],
+    ['com.android.healthconnect.phonebook', 'Otra app (Health Connect)'],
+    ['com.example.tracker', 'Otra app (Health Connect)'],
   ])('%s → %s', (packageName, label) => {
-    expect(sourceLabel(packageName, 'Honor Salud')).toBe(label);
+    expect(sourceLabel(packageName, labels)).toBe(label);
+  });
+
+  it('numbers names that would repeat, in package order, whatever the input order', () => {
+    const forward = sourceLabelMap(['com.zeta.app', SAMSUNG, 'com.alpha.app'], labels);
+    const reverse = sourceLabelMap(['com.alpha.app', 'com.zeta.app', SAMSUNG], labels);
+    expect(forward.get('com.alpha.app')).toBe('Otra app (Health Connect) 1');
+    expect(forward.get('com.zeta.app')).toBe('Otra app (Health Connect) 2');
+    expect(forward.get(SAMSUNG)).toBe('Samsung Health');
+    expect([...reverse.entries()].sort()).toEqual([...forward.entries()].sort());
+  });
+
+  it('a single unknown app and duplicates of one package are not numbered', () => {
+    const names = sourceLabelMap(['com.example.tracker', 'com.example.tracker'], labels);
+    expect(names.get('com.example.tracker')).toBe('Otra app (Health Connect)');
+    expect(names.size).toBe(1);
   });
 });
 

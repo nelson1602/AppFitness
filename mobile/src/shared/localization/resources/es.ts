@@ -230,6 +230,10 @@ export const es = {
   'profile.source.hint':
     'Si tu teléfono y tu reloj son de marcas distintas, elige la app de tu reloj.',
   'profile.source.honor': 'Honor Salud',
+  'profile.source.phone': 'Teléfono (Health Connect)',
+  'profile.source.other': 'Otra app (Health Connect)',
+  'profile.source.details': 'Detalles técnicos',
+  'profile.source.detailsLine': '{source}: {id}',
   'notifications.time.today': 'Hoy',
   'notifications.time.yesterday': 'Ayer',
   'notifications.time.daysAgo': 'Hace {count} días',
