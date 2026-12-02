@@ -91,8 +91,26 @@ export function AuditScreen() {
     setDownloading(true);
     setExportError(null);
     try {
-      const { action, targetType, targetId, staffId, staffEmail, username, from, to } = query;
-      const blob = await auditApi.exportCsv({ action, targetType, targetId, staffId, staffEmail, username, from, to });
+      const {
+        action,
+        targetType,
+        targetId,
+        staffId,
+        staffEmail,
+        username,
+        from,
+        to,
+      } = query;
+      const blob = await auditApi.exportCsv({
+        action,
+        targetType,
+        targetId,
+        staffId,
+        staffEmail,
+        username,
+        from,
+        to,
+      });
       saveBlob(blob, `auditoria-${localDay(new Date())}.csv`);
     } catch (err) {
       setExportError(errorMessage(err));
