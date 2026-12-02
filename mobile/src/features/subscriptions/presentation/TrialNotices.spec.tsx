@@ -5,6 +5,8 @@ import { TrialBanner, TrialPrompt } from './TrialNotices';
 const mockPush = jest.fn();
 let mockTrial: { daysLeft: number | null; subscribed: boolean };
 let mockDismissedOn: string | null = null;
+let mockReadFails = false;
+const mockLogError = jest.fn();
 const mockWriteDismissed = jest.fn(async (_userId: string, _day: string) => undefined);
 
 jest.mock('expo-router', () => ({ router: { push: (href: string) => mockPush(href) } }));
@@ -13,8 +15,14 @@ jest.mock('@/features/authentication', () => ({
 }));
 jest.mock('../subscription-store', () => ({ useAppTrial: () => mockTrial }));
 jest.mock('../infrastructure/trial-prompt.repository', () => ({
-  readTrialPromptDismissedOn: async () => mockDismissedOn,
+  readTrialPromptDismissedOn: async () => {
+    if (mockReadFails) throw new Error('db closed');
+    return mockDismissedOn;
+  },
   writeTrialPromptDismissedOn: (userId: string, day: string) => mockWriteDismissed(userId, day),
+}));
+jest.mock('@/shared/infrastructure/logging', () => ({
+  logError: (...args: unknown[]) => mockLogError(...args),
 }));
 jest.mock('@/shared/application/local-day', () => ({
   ...jest.requireActual('@/shared/application/local-day'),
@@ -32,6 +40,7 @@ jest.mock('@/shared/localization', () => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockDismissedOn = null;
+  mockReadFails = false;
 });
 
 /** Lets the stored "dismissed on" read settle inside act. */
@@ -111,5 +120,33 @@ describe('trial prompt', () => {
     await render(<TrialPrompt />);
     await flushRead();
     expect(screen.queryByText('Your trial ends soon')).toBeNull();
+  });
+
+  it('says "1 day" on the last day', async () => {
+    mockTrial = { daysLeft: 1, subscribed: false };
+    await render(<TrialPrompt />);
+    await flushRead();
+    expect(screen.getByTestId('trial-prompt')).toBeOnTheScreen();
+    expect(screen.queryByText(/days of full Pro left/)).toBeNull();
+  });
+
+  it('still shows when the stored dismissal cannot be read, and logs it', async () => {
+    mockTrial = { daysLeft: 6, subscribed: false };
+    mockReadFails = true;
+    await render(<TrialPrompt />);
+    await flushRead();
+    expect(screen.getByText('Your trial ends soon')).toBeOnTheScreen();
+    expect(mockLogError).toHaveBeenCalledWith('subscriptions.trialPrompt', expect.any(Error));
+  });
+
+  it('logs a dismissal that cannot be stored and still hides', async () => {
+    mockTrial = { daysLeft: 6, subscribed: false };
+    mockWriteDismissed.mockRejectedValueOnce(new Error('db closed'));
+    await render(<TrialPrompt />);
+    await flushRead();
+    await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
+    await flushRead();
+    expect(screen.queryByText('Your trial ends soon')).toBeNull();
+    expect(mockLogError).toHaveBeenCalledWith('subscriptions.trialPrompt', expect.any(Error));
   });
 });
