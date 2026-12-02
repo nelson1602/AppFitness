@@ -14720,9 +14720,102 @@ sandbox/release evidence and S-6 legal/store closure remain, as do all external
 activation gates. A modified client could still write locally, but the server
 refuses to accept those writes, which is the Decision 5 guarantee.
 
+### Amendment A — Hard paywall: a one-month trial, then read-only (FEATURE-023, 2026-11-30)
+
+Status: Accepted (owner, 2026-11-30: trial model, testers, export; slices S-A to S-E approved)
+Amends: Decisions 3, 6 and 10. Every other decision stands, including 5 (server
+authority), 7 (offline window) and 12 (legal/store gate).
+
+**Why.** The owner chose the hard-paywall model (RevenueCat benchmark: 10.7 %
+trial-to-paid with a hard paywall against 2.1 % freemium, with the same
+one-year retention). Decision 6 already blocks new writes after the trial.
+This amendment adds that nothing recalculates either, and that every locked
+screen still shows its data.
+
+1. **Access, and no free tier.** Full Pro access comes from one of:
+   - the **app trial**: 30 days from the account's trial start, granted by
+     the app with no payment method at sign-up (owner decision 1);
+   - an active `appfitness_pro` entitlement (a paid store period, including
+     its store free trial);
+   - a promotional grant (ADR-P049).
+   Without any of them the app is read-only (Decision 6).
+2. **The app trial is recorded on the server, per account.** The trial start
+   is stored with the account at registration, so reinstalling the app or
+   changing phones never resets it. Existing accounts get their creation date.
+   The server's paid-write authorization accepts an active app trial exactly
+   like an active mirror, and the app reads the trial end from the server
+   (cached on the device per account for offline use; a changed device clock
+   cannot extend server access).
+   - **From day 20** (10 days left) the app shows a dismissible paywall prompt
+     and an Inicio banner with the days remaining. Full access continues until
+     day 30.
+   - **The store offer carries a 10-day free trial** on both base plans (new
+     customers), so a person who subscribes from day 20 is first charged
+     around day 30. Subscribing earlier gives up the remaining app-trial days
+     (the store trial starts at the purchase); the paywall says when the first
+     charge happens. The "free" line still appears only when the store reports
+     eligibility (amends Decision 10).
+   - Existing testers receive promotional Pro from the backoffice (owner
+     decision 2).
+3. **Read-only freezes time for derived views.** Views derived from "today"
+   use a frozen instant: the later of the app-trial end and the provider's
+   `expiresAt`, or, when neither is known, the moment this device first saw
+   read-only for the account (kept locally per account). No new plan revision,
+   routine or meal plan is generated, and the last saved week stays visible as
+   it was. The meal rebalance, carry-over and the real-time week are not
+   recalculated: the saved plan shows without them.
+4. **Locked, never hidden.** A locked screen renders its saved content with
+   disabled controls and one "Activar Pro" call to action. Nothing is deleted,
+   hidden or emptied, and queued writes keep the S-4 behaviour (kept, resumed
+   when access returns).
+5. **Health Connect reads stop.** In read-only no Health Connect read or
+   aggregate runs (no foreground refresh, no source probe). The Play permission
+   is kept. The last totals read while access was active are kept on the
+   device per account and shown with their date as "Última sincronización".
+   Nothing about Health Connect is sent or synced (ADR-P048 stands).
+6. **Reminders become one call to action.** In read-only the in-app
+   notification list holds a single "Activa Pro para seguir registrando" item.
+   No logging, weigh-in or evaluation reminder is built (new rule version).
+7. **Always available** (extends Decision 6): viewing saved data, subscribe,
+   restore purchases, manage subscription, sign out, delete account, legal and
+   privacy, and a data export in Perfil (an on-device summary through the
+   system share sheet, with no new dependency). The export excludes medical
+   free text (doctor notes, conditions, medications; owner decision 3).
+8. **Two plans in one offering** (amends Decision 3). Offering `default` carries
+   `$rc_monthly` and `$rc_annual`, both granting `appfitness_pro`. On Google
+   Play: one subscription with two base plans (monthly, annual), each with a
+   10-day free-trial offer for new customers (item 2). On the App Store: one
+   subscription group with two products and the same introductory offer. Price targets are about US$4.99 a
+   month and US$34.99 a year; the UI shows only the store's localized strings.
+   The annual plan is preselected and highlighted. Its saving is computed from
+   the two store prices (same currency only) and never hardcoded. The trial
+   line still appears only when the store reports eligibility (Decision 10).
+9. **Server.** Every product mutation already returns 402
+   `SUBSCRIPTION_REQUIRED` without access; access now also includes an active
+   app trial (item 2). The enforcement scope test is widened to every
+   controller file name (staff routes stay under their own guard and
+   allow-list).
+10. **Release builds need the RevenueCat key.** A release (non-development)
+    build without a valid public platform key fails at build time, so a build
+    can never ship unregulated by accident. Development and e2e builds are
+    exempt.
+
+**Risks accepted with this amendment.**
+- The app trial asks for no payment method, so trial-to-paid conversion will
+  sit below the hard-paywall benchmark that assumed store trials.
+- Deleting the account and registering again with the same email starts a new
+  trial (Decision 9 deletes the account record). Preventing it would mean
+  keeping a trace of deleted accounts, which needs its own privacy decision.
+- Subscribing before day 20 gives up app-trial days; the paywall states the
+  first charge date so nobody is surprised.
+- Offline: the cached trial end lets the app work offline during the trial;
+  writes still sync only when the server agrees (Decision 7).
+- A paying user offline for more than three days goes read-only until the
+  next online check (provider rule).
+
 ### Related documents
 
-- `.ai/11_BACKLOG.md` — FEATURE-012
+- `.ai/11_BACKLOG.md` — FEATURE-012, FEATURE-023
 - `.ai/02_TECH_STACK.md` — approved purchase dependency and activation boundary
 - `.ai/05_SECURITY.md` — payments/identifiers are sensitive; secrets stay server-side
 - `.ai/06_MOBILE.md` — native rebuild and offline-first boundary

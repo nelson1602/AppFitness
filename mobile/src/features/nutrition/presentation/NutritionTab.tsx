@@ -116,7 +116,12 @@ export function NutritionTab() {
       <PlanChangePrompt />
       <TodayPanel />
 
-      {state.kind === 'subscription' ? <SubscriptionAccessNotice /> : null}
+      {state.kind === 'subscription' ? (
+        <SubscriptionAccessNotice />
+      ) : (
+        // ADR-P034 Amendment A: the saved week shows, with "Activar Pro".
+        <SubscriptionAccessNotice readOnlyOnly />
+      )}
       {state.kind === 'loading' ? (
         <AppText accessibilityLabel={t('nutrition.plan.loadingAccessibility')}>
           {t('nutrition.plan.loading')}
@@ -135,7 +140,7 @@ export function NutritionTab() {
       ) : null}
       {state.kind === 'ready' ? (
         <>
-          <ExcludedChips plan={state.plan} />
+          {state.plan ? <ExcludedChips plan={state.plan} /> : null}
           <AdjustedPanel substitutions={weekSubstitutions(state.days)} />
           <PlanDayStrip count={state.days.length} selected={shownIndex} onSelect={view.selectDay} />
           {shownDay ? (

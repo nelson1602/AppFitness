@@ -85,4 +85,42 @@ describe('entitlement access boundary', () => {
     access.configureEntitlementEnforcement(true);
     expect(listener).not.toHaveBeenCalled();
   });
+
+  // ADR-P034 Amendment A: the read-only view clock freezes on when access ended.
+  describe('when access ended', () => {
+    const ENDED = '2026-12-30T10:00:00.000Z';
+
+    it('keeps the provider expiry only for read-only, and notifies when it arrives', () => {
+      const listener = jest.fn();
+      access.configureEntitlementEnforcement(true);
+      access.setEntitlementAccess(A, false);
+      access.subscribeEntitlementAccess(listener);
+
+      access.setEntitlementAccess(A, false, ENDED);
+      expect(access.getAccessEndedAt()).toBe(ENDED);
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      access.setEntitlementAccess(A, true, ENDED);
+      expect(access.getAccessEndedAt()).toBeNull();
+    });
+
+    it('drops it on an account change or a new check, and ignores invalid dates', () => {
+      access.configureEntitlementEnforcement(true);
+      access.setEntitlementAccess(A, false, ENDED);
+      access.resetEntitlementAccess();
+      expect(access.getAccessEndedAt()).toBeNull();
+
+      access.setEntitlementAccess(B, false, ENDED);
+      access.beginEntitlementCheck(B);
+      expect(access.getAccessEndedAt()).toBeNull();
+
+      access.setEntitlementAccess(B, false, 'not a date');
+      expect(access.getAccessEndedAt()).toBeNull();
+    });
+
+    it('never records one while unregulated', () => {
+      access.setEntitlementAccess(A, false, ENDED);
+      expect(access.getAccessEndedAt()).toBeNull();
+    });
+  });
 });

@@ -6,13 +6,19 @@ import { useLocalization } from '@/shared/localization';
 import { AppButton, Banner } from '@/shared/presentation';
 import { useTheme } from '@/shared/theme';
 
-/** Shared, bilingual explanation for every S-4 read-only product surface. */
-export function SubscriptionAccessNotice() {
+/**
+ * Shared, bilingual explanation for every S-4 read-only product surface, with
+ * the "Activar Pro" call to action. `readOnlyOnly`: show nothing while access
+ * is still being checked, for screens whose saved content renders meanwhile
+ * (ADR-P034 Amendment A: locked, never hidden).
+ */
+export function SubscriptionAccessNotice({ readOnlyOnly = false }: { readOnlyOnly?: boolean }) {
   const { mode } = useEntitlementAccess();
   const { t } = useLocalization();
   const theme = useTheme();
 
   if (mode === 'unregulated' || mode === 'active') return null;
+  if (readOnlyOnly && mode !== 'read-only') return null;
 
   const checking = mode === 'checking';
   return (

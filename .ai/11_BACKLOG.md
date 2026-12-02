@@ -3453,6 +3453,48 @@ The minimum smartwatch integration for Play review (owner decisions, 2026-11-17)
 
 ---
 
+## [FEATURE-023] Hard Paywall: One-Month Trial, Then Read-Only (ADR-P034 Amendment A)
+
+Status: In progress — ADR-P034 Amendment A accepted; S-A to S-E approved (owner, 2026-11-30); S-A on codex/paywall-s-a
+Priority: P1
+Type: Feature
+Owner: Engineering
+Created: 2026-11-30
+Updated: 2026-11-30
+
+### Description
+
+After the trial there is no free tier. Without `appfitness_pro`, nothing writes and nothing recalculates. Saved data stays visible with an "Activar Pro" call to action. Builds on FEATURE-012 S-4, which already gates every queued write on the phone and every product mutation on the server (402).
+
+### Gaps found (audit of origin/main 5f37eff)
+
+1. A new week in read-only tries to save a plan revision, the write is refused, and the plan shows an error (`weekly-plan.service.ts:192`, `weekly-plan.store.ts:125`).
+2. Read-only empties the nutrition plan even when a week is saved (`use-nutrition-plan-view.ts:90`). Inicio drops the routine the same way (`use-home-data.ts:126`).
+3. Rebalance, carry-over and the real-time week still recompute for each new day (`use-today-rebalance.ts:43`, `use-carry-over.ts:44`, `use-realtime-week.ts:38`).
+4. Health Connect reads have no gate (`health-connect.store.ts:129`, foreground refresh `:237`, `AccountSettingsSection.tsx:157`). Its totals are held in memory only, so there is no "last synced" to show.
+5. Reminders still prompt logging (`notifications.ts` `buildNotifications`, called from `use-home-data.ts:175`).
+6. Write controls outside a write boundary stay enabled and fail when pressed: meal "Registrar"/"Omitir" on Nutrición (`meal-plan-day.tsx`; "Omitir" writes `app_metadata` with no gate, `skipped-meals.repository.ts:29`), quick weight on Progreso (`ProgressTab.tsx:64`), plan regeneration (`PlanChangePrompt.tsx:83`), the evaluation route (`app/evaluation.tsx`), water goal and source (`HealthConnectSettings.tsx:45`, `HealthSourcePicker.tsx:43`).
+7. The paywall loads one monthly package only (`purchases.port.ts` `loadMonthlyOffer`, adapter `revenuecat-purchases.adapter.ts:113`).
+8. No data export.
+9. The API scope test only scans `*.controller.ts`, so `admin/presentation/admin.controllers.ts` is invisible to it.
+10. Activation: `REVENUECAT_PROVIDER=disabled` on both Railway environments, and no public RevenueCat key in the build profiles, so today's builds are unregulated.
+
+### Slices (each with tests, after approval)
+
+- [x] S-A Frozen read-only clock (provider expiry, else first seen read-only per account); the saved week shows on Nutrición, Plan alimentario, Entrenamientos, Plan completo and Inicio; no new revision or regeneration; rebalance, carry-over, activity bonus, moves and Coach changes not recalculated; "Activar Pro" on every product screen; today's weight and the evaluation locked; mobile route scope test (codex/paywall-s-a)
+- [ ] S-B Health Connect gate plus a last-synced snapshot; notifications rule version with the single "Activa Pro" item
+- [ ] S-C Paywall with monthly + annual (annual highlighted, saving from store prices, trial only when eligible)
+- [ ] S-D Data export in Perfil (share sheet, no new dependency)
+- [ ] S-E Maestro `subscription-expired-readonly.yml` on the emulator; API scope test widened
+- [ ] S-F App trial (owner decision 1): server-side trial start per account (migration, existing accounts = creation date), the server's paid-write authorization accepts an active trial, the app reads and caches the trial end, the day-20 dismissible prompt and the Inicio days-left banner, and the frozen instant uses the trial end. Needs its own go-ahead on the order (it is the decision behind S-A..S-E, not one of them)
+- [ ] S-G Build-time check: a release build without a valid public RevenueCat key fails
+- [ ] Owner, consoles: RevenueCat annual product in offering `default`; Play base plans each with a 10-day free trial for new customers; App Store group with the same introductory offer
+- [ ] Owner: promotional Pro for existing testers from the backoffice before activation (decision 2)
+- [x] Owner decisions (2026-11-30): app-granted 30-day trial with the day-20 prompt and a 10-day store trial; testers get promotional Pro; the export excludes medical free text
+- [ ] Activation gate (separate, not in this feature): Railway provider secrets, build key, FEATURE-012 S-5/S-6 evidence and counsel (ADR-P034 D12)
+
+---
+
 ## [FEATURE-021] Real Dominican Foods With Sourced Macros (ADR-P013 Batch)
 
 Status: Open

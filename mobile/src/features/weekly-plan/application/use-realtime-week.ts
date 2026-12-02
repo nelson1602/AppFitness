@@ -15,6 +15,7 @@ import {
   getBuiltInExerciseById,
 } from '@/features/workout/infrastructure/exercise-catalog.data';
 import { useLocalDay } from '@/shared/application/local-day';
+import { useIsReadOnly, useViewNow } from '@/shared/application/view-clock';
 
 import { planStartDate } from '../domain/adherence';
 import {
@@ -37,8 +38,15 @@ const muscleGroupOf = (exerciseKey: string): string | null =>
  */
 export function useRealtimeWeek(
   routine: GeneratedWorkoutRoutine | null,
-  now: Date = new Date(),
+  at?: Date,
 ): RealtimeWeek & { today: string; weekDates: string[] } {
+  // ADR-P034 Amendment A: in read-only the week is the frozen instant's, and
+  // nothing is adjusted: progress and extras show what was logged, while the
+  // Coach's moves, lightenings, calorie bonus and latest change are not
+  // recalculated.
+  const viewNow = useViewNow();
+  const now = at ?? viewNow;
+  const readOnly = useIsReadOnly();
   const workoutLogs = useWorkoutStore((s) => s.workoutLogs);
   const activitySets = useWorkoutStore((s) => s.activitySets);
   const customExercises = useWorkoutStore((s) => s.customExercises);
@@ -117,8 +125,20 @@ export function useRealtimeWeek(
       muscleGroupOf,
       planUpdatedAt: lastChange ? Date.parse(lastChange.createdAt) : null,
     });
+    if (readOnly) {
+      return {
+        ...week,
+        calorieBonus: 0,
+        moves: [],
+        lightenings: [],
+        latestChange: null,
+        today,
+        weekDates: dates,
+      };
+    }
     return { ...week, today, weekDates: dates };
   }, [
+    readOnly,
     activitySets,
     chosenDays,
     customExercises,

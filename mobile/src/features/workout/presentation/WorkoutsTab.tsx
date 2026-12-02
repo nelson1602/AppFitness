@@ -77,7 +77,12 @@ export function WorkoutsTab() {
   return (
     <TabScreen>
       <PlanChangePrompt />
-      {selectionState.kind === 'subscription' ? <SubscriptionAccessNotice /> : null}
+      {selectionState.kind === 'subscription' ? (
+        <SubscriptionAccessNotice />
+      ) : (
+        // ADR-P034 Amendment A: the saved week shows, with "Activar Pro".
+        <SubscriptionAccessNotice readOnlyOnly />
+      )}
       {selectionState.kind === 'loading' ? (
         <GlassCard>
           <AppText>{t('workout.plan.loading')}</AppText>

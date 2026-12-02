@@ -157,6 +157,8 @@ export function NutritionPlanScreen() {
         </>
       ) : (
         <>
+          {/* ADR-P034 Amendment A: the saved week shows, with "Activar Pro". */}
+          <SubscriptionAccessNotice readOnlyOnly />
           <PlanDayStrip count={state.days.length} selected={shownIndex} onSelect={view.selectDay} />
           {shownDay ? (
             <MealPlanPanel
@@ -168,7 +170,7 @@ export function NutritionPlanScreen() {
           ) : null}
           {logFood}
           {shownDay ? <DayTotals day={shownDay} /> : null}
-          <ExclusionsCard plan={state.plan} />
+          {state.plan ? <ExclusionsCard plan={state.plan} /> : null}
           {state.saved ? (
             <AppText testID="plan-saved-week" tone="muted" variant="caption">
               {t('nutrition.plan.savedWeek')}
