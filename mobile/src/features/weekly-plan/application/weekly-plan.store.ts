@@ -20,10 +20,8 @@ import {
   ensureCurrentWeekPlan,
   loadWeekLogs,
   loadWeekOffPlanSlots,
-  loadPastWeeks,
   pendingPlanChanges,
   regenerateCurrentWeek,
-  type PastWeek,
 } from './weekly-plan.service';
 import { seedDevHistory } from './dev-history-seed';
 
@@ -46,8 +44,6 @@ export interface WeeklyPlanState {
   mealSlotsLogged: string[];
   /** Important inputs that changed since the plan was saved; empty when none. */
   pendingChanges: PlanChange[];
-  pastWeeks: PastWeek[];
-  historyStatus: 'idle' | 'loading' | 'ready' | 'error';
   load: (now?: Date) => Promise<void>;
   /** Re-checks the plan's inputs; call after saving profile, goal, injuries or foods. */
   checkForChanges: (now?: Date) => Promise<PlanChange[]>;
@@ -55,8 +51,10 @@ export interface WeeklyPlanState {
   confirmRegenerate: (now?: Date) => Promise<boolean>;
   /** "Ahora no": the change applies from next Monday. */
   dismissChanges: () => void;
-  loadHistory: (now?: Date) => Promise<void>;
-  /** DEV ONLY: four sample past weeks (local API only). */
+  /**
+   * DEV ONLY: four sample past weeks (local API only). The caller reloads the
+   * weekly reports ("Semanas anteriores", ADR-P052).
+   */
   seedHistory: (workoutName: string) => Promise<void>;
   /** "Lo comí": log the planned dish's lines, linked to the slot (ADR-P042 D6). */
   /**
@@ -78,8 +76,6 @@ const INITIAL = {
   mealSlotsDone: [] as string[],
   mealSlotsLogged: [] as string[],
   pendingChanges: [] as PlanChange[],
-  pastWeeks: [] as PastWeek[],
-  historyStatus: 'idle' as const,
 };
 
 /** Fingerprints the person said "Ahora no" to, for this session only. */
@@ -202,22 +198,6 @@ export const useWeeklyPlanStore = create<WeeklyPlanState>((set, get) => ({
       await seedDevHistory(workoutName);
     } catch (error) {
       logError('weeklyPlan.seedHistory', error);
-    }
-    await get().loadHistory();
-  },
-
-  loadHistory: async (now = new Date()) => {
-    let owner: SessionSnapshot | null = null;
-    set({ historyStatus: 'loading' });
-    try {
-      owner = requireSessionSnapshot();
-      const pastWeeks = await loadPastWeeks(now);
-      if (!isSessionCurrent(owner)) return;
-      set({ pastWeeks, historyStatus: 'ready' });
-    } catch (error) {
-      if (owner && !isSessionCurrent(owner)) return;
-      if (!isDatabaseUnsupportedOnWebError(error)) logError('weeklyPlan.history', error);
-      set({ pastWeeks: [], historyStatus: 'error' });
     }
   },
 }));

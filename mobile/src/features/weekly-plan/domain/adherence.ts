@@ -16,6 +16,9 @@ export interface LoggedWorkout {
   localDate: string;
   finished: boolean;
   planLink: { weeklyPlanId: string; planSessionKey: string; planDate: string } | null;
+  /** The log's id and ISO start, for the weekly report's moves and extras (ADR-P052). */
+  id?: string;
+  startedAt?: string;
 }
 
 export interface WeightEntry {

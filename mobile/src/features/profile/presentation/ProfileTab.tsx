@@ -336,6 +336,21 @@ export function ProfileTab() {
           </AppText>
         </Panel>
       )}
+      {/* ADR-P050: local reminders exist on the phone only, never on Web. After
+          the prototype's Meta → Seguridad → Próximamente run, which stays intact. */}
+      {Platform.OS === 'web' ? null : (
+        <Panel icon="bell" testID="profile-reminders" title={t('reminders.settings.title')}>
+          <AppText tone="onStageVariant" variant="caption">
+            {t('reminders.settings.profileBody')}
+          </AppText>
+          <GlassRow
+            icon="bell"
+            label={t('reminders.settings.open')}
+            onPress={() => router.push('/reminders')}
+            testID="profile-reminders-open"
+          />
+        </Panel>
+      )}
 
       <Panel icon="user" testID="profile-settings" title={t('profile.tab.settingsTitle')}>
         {/* v10-B: Idioma and Unidades first, each its own row, where people look. */}

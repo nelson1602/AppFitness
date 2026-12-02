@@ -139,6 +139,8 @@ const REGISTRY: Record<string, readonly Rule[]> = {
   'src/features/progress/presentation/ProgressSummaryCard.tsx': ['content'],
   // v8.1 Progreso: the dashed "Agregar medidas" tile (half the panel's width).
   'src/features/progress/presentation/ProgressTabPanels.tsx': ['floor'],
+  // ADR-P050 Perfil → Recordatorios: each switch is a full-width row (as Seguridad).
+  'src/features/reminders/presentation/ReminderSettingsScreen.tsx': ['floor'],
   // ADR-P039 shell: the bell, each tab, and each notification row.
   'src/features/shell/presentation/app-header.tsx': ['floor-both'],
   'src/features/shell/presentation/app-tab-bar.tsx': ['floor-both'],
@@ -148,8 +150,11 @@ const REGISTRY: Record<string, readonly Rule[]> = {
   // ADR-P053 Pregúntale al Coach: each question's full-width header, then
   // each answer's "¿Por qué?" toggle (at least 48 × 48).
   'src/features/coach-ask/presentation/AskCoachScreen.tsx': ['floor', 'floor-both'],
-  // ADR-P042 Semanas anteriores: each week row, then the sheet's close button.
-  'src/features/weekly-plan/presentation/PastWeeksPanel.tsx': ['floor', 'floor-both'],
+  // ADR-P042 / ADR-P052 Semanas anteriores: each week row (full width); it
+  // opens the week's report, which replaced the detail sheet and its close button.
+  'src/features/weekly-report/presentation/PastWeeksPanel.tsx': ['floor'],
+  // ADR-P052: each Coach line's "¿Por qué?" toggle (at least 48 × 48).
+  'src/features/weekly-report/presentation/WeeklyReportScreen.tsx': ['floor-both'],
   // v8 Block 3 Plan completo: each row of the week's sessions (full width),
   // then each day of the week strip (it scrolls on a narrow phone).
   'src/features/workout/presentation/GeneratedWorkoutPlan.tsx': ['floor', 'floor-both'],
@@ -213,9 +218,10 @@ it('classifies every production Pressable, and only those', () => {
 // the added cardio got its "Quitar" (one).
 // ADR-P047 D4: "Cerrar sesión y borrar datos de este teléfono" (one).
 // ADR-P048 amendment 1: the Health Connect data-source pills (one).
+// ADR-P050: the reminder settings' switch row (one).
 // ADR-P053: a Coach question's header and its "¿Por qué?" (two).
-it('counts exactly 59 production Pressables', () => {
-  expect(discovered.reduce((total, { sites }) => total + sites.length, 0)).toBe(59);
+it('counts exactly 60 production Pressables', () => {
+  expect(discovered.reduce((total, { sites }) => total + sites.length, 0)).toBe(60);
 });
 
 describe.each(

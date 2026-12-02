@@ -1,6 +1,7 @@
 import type { SupportedLanguage } from '@/shared/localization';
 
 import type { FoodItem } from '../domain/food-catalog';
+import { spanishUsdaName } from '../domain/food-names-es';
 import { FOOD_SEARCH_ALIASES } from '../infrastructure/food-aliases.es';
 import { FOOD_CATALOG } from '../infrastructure/food-catalog.data';
 import { SPANISH_FOOD_NAMES } from '../infrastructure/food-catalog.es';
@@ -44,6 +45,20 @@ function sentenceCase(value: string): string {
   return text.charAt(0).toLocaleUpperCase() + text.slice(1);
 }
 
+/** BUG-059: USDA FoodData Central foods get a Spanish display name. */
+export type FoodOrigin = 'usda' | 'other';
+
+/**
+ * A food's origin from its catalogue key: `fdc.<id>` is USDA FoodData Central,
+ * also while chosen from a search and not yet saved (`pending:fdc:<id>`,
+ * `pending:catalog:fdc.<id>`).
+ */
+export function foodOrigin(catalogKey: string | null | undefined): FoodOrigin {
+  if (!catalogKey) return 'other';
+  const key = catalogKey.replace(/^pending:(catalog|custom):/, '');
+  return key.startsWith('fdc.') || key.startsWith('pending:fdc:') ? 'usda' : 'other';
+}
+
 export interface ShownFoodName {
   name: string;
   /** True when the brand is already part of `name` ("… (Field)"). */
@@ -57,7 +72,10 @@ export interface ShownFoodName {
  *
  * 1. A name that matches a bundled food (accents, case and spacing aside)
  *    shows that food's catalogue name in the person's language.
- * 2. Otherwise the name is sentence-cased ("Chicharron De Cerdo" →
+ * 2. BUG-059: in Spanish, a USDA FoodData Central food reads in Spanish when
+ *    every word of it is known (`food-names-es@1.0.0`, all or nothing); the
+ *    brand stays apart.
+ * 3. Otherwise the name is sentence-cased ("Chicharron De Cerdo" →
  *    "Chicharron de cerdo"), and a brand repeated at its end moves into
  *    parentheses ("Galleta de Soda field", brand Field → "Galleta de soda
  *    (Field)").
@@ -66,10 +84,17 @@ export function shownFoodName(
   name: string,
   brand: string | null | undefined,
   language: SupportedLanguage,
+  /** Where the food comes from; only `usda` foods are translated. */
+  origin: FoodOrigin = 'other',
 ): ShownFoodName {
   const clean = name.replace(/\s+/g, ' ').trim();
   const known = catalogNameIndex().get(matchKey(clean));
   if (known) return { name: foodDisplayName(known, language), brandInName: false };
+
+  if (language === 'es' && origin === 'usda') {
+    const spanish = spanishUsdaName(clean, brand);
+    if (spanish) return { name: spanish, brandInName: false };
+  }
 
   const label = brand?.replace(/\s+/g, ' ').trim() ?? '';
   if (label) {
@@ -106,7 +131,7 @@ export function loggedFoodName(
 ): string {
   const canonical = item.catalogKey ? getById(item.catalogKey) : undefined;
   if (canonical) return foodDisplayName(canonical, language);
-  const shown = shownFoodName(item.name, item.brand, language);
+  const shown = shownFoodName(item.name, item.brand, language, foodOrigin(item.catalogKey));
   const label = item.brand?.replace(/\s+/g, ' ').trim() ?? '';
   if (!label || shown.brandInName || nameHasBrand(shown.name, label)) return shown.name;
   return `${shown.name} (${label})`;

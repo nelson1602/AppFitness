@@ -3505,6 +3505,137 @@ ADR-P053, ADR-P034, ADR-P040, ADR-P042, ADR-P031
 
 ---
 
+## [FEATURE-025] Sunday Coach Report (Weekly Report, Pro, ADR-P052)
+
+Status: In progress — slices 1 and 2 on feat/weekly-report (not pushed); slice 3 waits for #289
+Priority: P1 (owner 2026-12-01)
+Type: Feature
+Owner: Mobile
+Created: 2026-12-01
+Updated: 2026-12-01
+
+### Description
+
+A deterministic weekly report built from local data (rule `weekly-report@1.0.0`, no language model). It covers meal adherence by slot, workouts done against planned, weight against the goal, average calories against the target, and what the Coach adjusted, each with a plain reason and its rule under "¿Por qué?". It opens on Sunday, and past weeks keep a frozen local copy. It is Pro under ADR-P034 Amendment A: past reports stay readable in read-only.
+
+### Acceptance Criteria
+
+- [x] Slice 1:
+  - rule and tests;
+  - SQLite migration 011 (snapshots, never rewritten);
+  - report screen;
+  - "Semanas anteriores" opens the reports (owner decision 1);
+  - es/en copy;
+  - read-only behaviour.
+- [x] Slice 2: Inicio card "Tu reporte semanal está listo", shown from Sunday until opened or until Tuesday ends; in read-only, one "Activar Pro" on Sunday.
+- [ ] Slice 3 (after #289): Sunday reminder through ADR-P050, off by default, 18:00, quiet hours respected, opening the report.
+- [ ] Later (new rule version): list meal rebalance, carry-over, the R2 bonus and R4 lightening from a local journal (ADR-P052 item 7).
+
+### Related Documents
+
+ADR-P052, ADR-P042, ADR-P034, ADR-P050, `docs/design/README.md`
+
+---
+
+## [FEATURE-024] Local Reminders for Meals and Training (Pro) + OTA Updates
+
+Status: In progress
+Priority: P1 (owner 2026-11-30)
+Type: Feature
+Owner: Mobile
+Created: 2026-11-30
+Updated: 2026-11-30
+
+### Description
+
+Local notifications at each meal of the plan and on training days, with a "Ya comí" action that also shows on Wear OS and Apple Watch (ADR-P050, `reminders@1.0.0`). Pro only (ADR-P034 Amendment A). In the same build, `expo-updates` for over-the-air JavaScript updates (ADR-P051). Branch `feat/local-reminders`, separate from the paywall stack.
+
+- [x] ADR-P050 and ADR-P051; `expo-notifications` and `expo-updates`; updates URL, `runtimeVersion` policy `appVersion`, a channel per EAS profile
+- [x] `reminders@1.0.0` planner (closed slots, trained days, quiet hours, access end; daylight saving) and the rebuild-only scheduler
+- [x] Notifier (channel "Recordatorios", private on the lock screen, "Ya comí" opens the food log with the meal preselected, never `localOnly`)
+- [x] Perfil → Recordatorios: switches, times, quiet hours, the permission flow (denied → "Abrir ajustes"), read-only notice
+- [ ] Device evidence: Android 13+ permission dialog, a delivered reminder, "Ya comí" opening the log (emulator); watch mirroring on the owner's real devices
+- [ ] New EAS build (native modules); first EAS Update only after a build with `expo-updates` exists
+- [ ] Once FEATURE-023 S-F is on main: cap the window at the app trial's end too
+- [ ] Release checklist: raise `expo.version` on any native change (ADR-P051 item 3); Play Data Safety review for the update check
+
+---
+
+## [BUG-059] Food Search Shows English USDA Names in Spanish
+
+Status: Fixed on codex/bug059-spanish-food-names (not pushed)
+Priority: P1
+Type: Bug
+Owner: Mobile / Backend
+Created: 2026-12-01
+Updated: 2026-12-01
+
+### Description
+
+With the app in Spanish, searching "maduro" listed USDA's English names first ("Maduros sweet plantain chips", "Plantain, raw"). BUG-057 added search aliases only; no displayed name changed. See ADR-P045 Amendment BUG-059.
+
+### Acceptance Criteria
+
+- [x] In Spanish, USDA foods read in Spanish in search results, saved foods and logged items (`food-names-es@1.0.0`, all or nothing); in English nothing changes.
+- [x] The stored name stays the USDA description, the server's snapshot (ADR-P012).
+- [x] Results run in this order: shared catalogue and own foods, Spanish Open Food Facts, other Open Food Facts, generic USDA, branded USDA. This applies on the server before the limit and on the phone.
+- [x] Branded USDA products wait behind "Ver más productos (N)" unless they are all there is or the search names their brand.
+- [x] The design README no longer says Open Food Facts is unused (ADR-P045 reinstated it).
+- [ ] Grow the word tables in reviewed batches as new untranslated names show up (each wording change is a new rule version).
+
+### Related Documents
+
+ADR-P045 (Amendment BUG-059), ADR-P012, BUG-057
+
+---
+
+## [BUG-060] The Rebalance Puts About 1,050 kcal on Merienda When Cena Is Skipped
+
+Status: Fixed on codex/bug060-rebalance-meal-cap
+Priority: P1
+Type: Bug
+Owner: Mobile
+Created: 2026-12-01
+Updated: 2026-12-01
+
+### Description
+
+Found on the emulator: with breakfast and lunch eaten and dinner skipped, the only pending meal (merienda) was scaled to about 1,050 kcal, because the rebalance had no ceiling per meal. See ADR-P040 Addendum BUG-060 (`meal-rebalance@1.4.0`).
+
+### Acceptance Criteria
+
+- [x] A pending meal scaled up gets at most the lower of 1.5 × its planned kcal and its share of the day's target (merienda 20 %, others 40 %), never less than planned.
+- [x] What a meal can't take goes to the other pending meals today, under their own ceilings.
+- [x] What none can take is not planned today. Nutrición says so, and the existing carry-over may add it back.
+- [x] Scaling down and every other rebalance rule are unchanged.
+- [ ] Once #296 merges: the Coach's skip preview shows the same "no caben hoy" line (it uses this rule).
+
+### Notes
+
+- **Nutrición "Omitir" below the safe minimum (owner item 3):** on main, Nutrición offers "Omitir" only once the day is covered (eaten ≥ target), so skipping there can never take the day below the safe minimum and a warning could not show. Only the Coach's skip (#296) can, and it already refuses "Omitir" then. No code; reported to the owner.
+
+---
+
+## [TASK] "Siguiente comida" Should Use the Reminder Meal Times
+
+Status: Open — waits for #289 (local reminders)
+Priority: P3
+Type: Task
+Owner: Mobile
+Created: 2026-12-01
+Updated: 2026-12-01
+
+### Description
+
+"Pregúntale al Coach" (#296) picks the next open meal by meal order (desayuno, almuerzo, merienda, cena). At 1 pm it still answered for desayuno when desayuno wasn't logged. It should use the person's reminder meal times from #289 (default 07:30, 12:30, 16:00, 19:30, editable), picking the open meal whose time is closest ahead, else the latest one passed.
+
+### Acceptance Criteria
+
+- [ ] The next open meal follows the reminder meal times, in both "¿Qué como con las kcal que me quedan?" and the skip preview.
+- [ ] Without reminder settings, the defaults apply.
+
+---
+
 ## [BUG-058] Biometric Sign-In Failure on Android (Cannot Reproduce)
 
 Status: Cannot reproduce — diagnosis kept for matching if it returns; hardening implemented on codex/bug058-biometric-hardening (not yet pushed)

@@ -678,6 +678,7 @@ describe('NutritionPlanScreen — saved week (ADR-P042 D9)', () => {
           { slot: 'BREAKFAST', foods: fittedFoods, totals, status: 'fitted', plannedCalories: 158 },
         ],
         plannedTotalCalories: 2655,
+        unplacedCalories: 0,
         fittedPlan: [{ slot: 'BREAKFAST', foods: fittedFoods, totals }],
       },
       trigger: null,

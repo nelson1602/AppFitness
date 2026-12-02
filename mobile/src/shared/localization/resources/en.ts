@@ -242,9 +242,7 @@ export const en = {
   'plan.history.devSeed': 'Load 4 sample weeks (development)',
   'plan.history.row': '{done} of {planned} workouts · {meals}% of meals',
   'plan.history.scoreLabel': 'Adherence {score}%',
-  'plan.history.openHint': "Opens the week's detail",
-  'plan.history.week': 'WEEK',
-  'plan.history.close': 'Close',
+  'plan.history.openHint': "Opens the week's report",
   'plan.history.great': 'Great week!',
   'plan.history.good': 'Good week',
   'plan.history.retake': 'A week to pick back up',
@@ -252,16 +250,9 @@ export const en = {
   'plan.history.workouts': 'Workouts · {done} of {planned}',
   'plan.history.done': 'Done',
   'plan.history.missed': 'Not done',
-  'plan.history.food': 'Food',
-  'plan.history.meals': 'Plan meals',
-  'plan.history.daysInTarget': 'Days on target',
-  'plan.history.ofSeven': '{days} of 7',
-  'plan.history.average': 'Daily average',
-  'plan.history.targetWas': 'Your target was {kcal} a day.',
   'plan.history.weight': 'Weight',
   'plan.history.weightChange': '{kg} over the week',
   'plan.history.noWeight': 'Not enough weigh-ins to compare.',
-  'plan.history.icoach': 'ICOACH',
   'plan.session.fullBody': 'Full body {n}',
   'coachAsk.routeTitle': 'Ask Coach',
   'coachAsk.entry': 'Ask Coach',
@@ -317,6 +308,58 @@ export const en = {
   'coachAsk.skip.openWorkouts': 'See workouts',
   'coachAsk.skip.workoutWhy':
     'When a workout isn’t done, I move it to the first free day from today, never beyond the days you chose.',
+  'weeklyReport.routeTitle': 'Weekly report',
+  'weeklyReport.caption': 'COACH REPORT',
+  'weeklyReport.provisional': 'Provisional: it closes at midnight on Sunday.',
+  'weeklyReport.provisionalChip': 'Provisional',
+  'weeklyReport.unavailable': 'This report isn’t available.',
+  'weeklyReport.meals': 'Planned meals · {pct}%',
+  'weeklyReport.slotRow': '{done} of {planned}',
+  'weeklyReport.slotNone': 'Not planned',
+  'weeklyReport.extraOne': '+1 extra workout',
+  'weeklyReport.extraMany': '+{n} extra workouts',
+  'weeklyReport.calories': 'Calories',
+  'weeklyReport.averageVsTarget': 'Averaged {average} a day; your target was {target}.',
+  'weeklyReport.noCalories': 'You didn’t log any food this week.',
+  'weeklyReport.loggedDays': 'You logged {days} of 7 days · {inTarget} on target.',
+  'weeklyReport.remaining': '{kg} to go to your goal.',
+  'weeklyReport.atGoal': 'You’re at your goal!',
+  'weeklyReport.toward': 'This week you moved toward your goal.',
+  'weeklyReport.away': 'This week you moved a little away from your goal.',
+  'weeklyReport.steady': 'This week your weight held steady.',
+  'weeklyReport.coach': 'What Coach adjusted',
+  'weeklyReport.thisWeek': 'During the week',
+  'weeklyReport.nextWeek': 'For next week',
+  'weeklyReport.none': 'No adjustments.',
+  'weeklyReport.why': 'Why?',
+  'weeklyReport.rule': 'Rule: {rule}',
+  'weeklyReport.line.moved':
+    'I moved your {from} workout to {to} because it wasn’t done on {from}, and you completed it.',
+  'weeklyReport.line.movedPending':
+    'I moved your {from} workout to {to} because it wasn’t done on {from}.',
+  'weeklyReport.line.updated': 'On {day} I updated your plan because you changed {what}.',
+  'weeklyReport.line.targets':
+    'On {day} I adjusted your calories and macros because your latest weight or your evaluation changed.',
+  'weeklyReport.line.moreDays':
+    'On {day} I added a training day because you accepted it after two full weeks.',
+  'weeklyReport.line.dishPlan': 'On {day} your plan switched to Dominican dishes.',
+  'weeklyReport.next.up': 'You did every workout, so the load goes up a little.',
+  'weeklyReport.next.max': 'You did every workout; the load stays at its highest level.',
+  'weeklyReport.next.keepOne':
+    'You missed {missed} workout, so the load stays the same to help you finish the week without pushing too hard.',
+  'weeklyReport.next.keepMany':
+    'You missed {missed} workouts, so the load stays the same to help you finish the week without pushing too hard.',
+  'weeklyReport.next.calories':
+    'Only {days} of 7 days were on your calorie target: try to get closer on more days.',
+  'weeklyReport.next.days':
+    'You did your workouts two weeks in a row: I suggest going up to {days} a week.',
+  'weeklyReport.locked': 'New reports are part of Pro. Your past reports stay here.',
+  'weeklyReport.activatePro': 'Get Pro',
+  'weeklyReport.card.title': 'Your weekly report is ready',
+  'weeklyReport.card.body': 'See how your week went and what Coach adjusted.',
+  'weeklyReport.card.open': 'See report',
+  'weeklyReport.card.lockedTitle': 'Coach weekly report',
+  'weeklyReport.card.lockedBody': 'Weekly reports are part of Pro.',
   'evaluation.eyebrow': 'PHYSICAL ASSESSMENT · STEP {step} OF {total}',
   'evaluation.eyebrowUpdate': 'UPDATE ASSESSMENT · STEP {step} OF {total}',
   'evaluation.step.measures': 'Measurements',
@@ -1380,6 +1423,8 @@ export const en = {
   'nutrition.rebalance.before': 'was',
   'nutrition.rebalance.dayAdjusted':
     "You're at {consumed} of {target}. The iCoach adjusted your pending meals.",
+  'nutrition.rebalance.unplaced':
+    "{kcal} don't fit in today's meals. Tomorrow the iCoach may raise your target a little.",
   'nutrition.rebalance.dayCovered':
     "You're at {consumed} of {target}. You've covered today's calories.",
   'nutrition.rebalance.preview':
@@ -1636,6 +1681,7 @@ export const en = {
   'nutrition.search.sourceMine': 'Yours',
   'nutrition.search.sourceFdc': 'USDA',
   'nutrition.search.sourceOff': 'Open Food Facts',
+  'nutrition.search.more': 'See more products ({n})',
   'nutrition.search.saveError': 'We couldn’t save this food. Try again in a moment.',
   'nutrition.search.saveOffline':
     'We couldn’t save this food. Check your connection and try again.',
@@ -2325,6 +2371,43 @@ export const en = {
     "This food wasn't saved. Activate your subscription and try again.",
   'legal.privacyPolicy': 'Privacy policy',
   'legal.privacyPolicyAccessibility': 'Open the AppFitnessRD privacy policy',
+  // ADR-P050: local reminders. Neutral: no calories, weights or medical data.
+  'reminders.meal.breakfastTitle': 'Breakfast time',
+  'reminders.meal.lunchTitle': 'Lunch time',
+  'reminders.meal.snackTitle': 'Snack time',
+  'reminders.meal.dinnerTitle': 'Dinner time',
+  'reminders.meal.body': 'Tap to log what you ate.',
+  'reminders.training.title': 'Training day today',
+  'reminders.training.body': "Today's workout is waiting for you.",
+  'reminders.channelName': 'Reminders',
+  'reminders.ateAction': 'I ate',
+  'reminders.settings.title': 'Reminders',
+  'reminders.settings.subtitle':
+    'Reminders on this phone at each meal of your plan and on your training days.',
+  'reminders.settings.loading': 'Loading reminders',
+  'reminders.settings.readOnlyTitle': 'Reminders are part of Pro',
+  'reminders.settings.readOnlyBody':
+    'Activate Pro to get reminders again. Your settings stay saved.',
+  'reminders.settings.deniedTitle': 'Notifications are off',
+  'reminders.settings.deniedBody':
+    'To get reminders, allow notifications for AppFitnessRD in your phone settings.',
+  'reminders.settings.openSettings': 'Open settings',
+  'reminders.settings.meals': 'Meals',
+  'reminders.settings.mealsHint':
+    "A reminder at each meal you haven't logged yet. We'll ask for permission to send notifications.",
+  'reminders.settings.training': 'Training',
+  'reminders.settings.trainingHint':
+    "A reminder on your training days, if you haven't logged a workout yet.",
+  'reminders.settings.trainingTime': 'Reminder time',
+  'reminders.settings.quiet': 'Quiet hours',
+  'reminders.settings.quietHint': 'No reminders during these hours.',
+  'reminders.settings.quietFrom': 'From',
+  'reminders.settings.quietTo': 'To',
+  'reminders.settings.timeInvalid': 'Use the HH:MM format, for example 07:30.',
+  'reminders.settings.privacyNote':
+    'Reminders are created on this phone. Nothing is sent to our servers.',
+  'reminders.settings.profileBody': 'Meal and training reminders on this phone.',
+  'reminders.settings.open': 'Set up reminders',
 } as const;
 
 export type TranslationKey = keyof typeof en;
