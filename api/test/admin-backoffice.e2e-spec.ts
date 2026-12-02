@@ -7,6 +7,10 @@ import { App } from 'supertest/types';
 
 import { AppModule } from './../src/app.module';
 import { MAIL_CONFIG } from './../src/config/mail.config';
+import {
+  REVENUECAT_CONFIG,
+  resolveRevenueCatConfig,
+} from './../src/config/revenuecat.config';
 import { StaffManagementService } from './../src/modules/admin/application/staff-management.service';
 import { STAFF_PERMISSIONS } from './../src/modules/admin/domain/permissions';
 import {
@@ -20,6 +24,10 @@ import { MAIL_TRANSPORT } from './../src/modules/mail/domain/mail.types';
 import { FakeMailTransport } from './../src/modules/mail/infrastructure/fake.transport';
 import { deriveFoodId } from './../src/modules/nutrition/catalog/catalog-identity';
 import { ExternalFoodClient } from './../src/modules/nutrition/infrastructure/external-food.client';
+import {
+  ENTITLEMENT_PROVIDER,
+  type EntitlementProvider,
+} from './../src/modules/subscriptions/domain/subscription.types';
 import { markEmailVerified } from './support/mark-email-verified';
 
 /** No network in this suite: the external food sources answer nothing. */
@@ -705,6 +713,208 @@ describe('Staff backoffice (e2e)', () => {
         minAndroidVersionCode: null,
       })
       .expect(200);
+  });
+
+  // ADR-P034 Amendment A item 13. Only "on" then back to "not set": suites
+  // share the database and run in parallel, and their fresh accounts are all
+  // inside their trial, so a moment of "on" changes nobody else's result.
+  it('toggles the paywall under config.manage: the app follows it, audited', async () => {
+    // Each request is created when it runs: supertest starts listening as
+    // soon as a request exists, so building them ahead closes the first port.
+    await request(http)
+      .get('/admin/api/config/paywall')
+      .set('Cookie', support.cookie)
+      .expect(403);
+    await request(http)
+      .patch('/admin/api/config/paywall')
+      .set(CSRF)
+      .set('Cookie', support.cookie)
+      .send({ enforcement: 'on' })
+      .expect(403);
+
+    // "Not set" has to be sent on purpose: an empty or unknown value is refused.
+    for (const body of [{}, { enforcement: 'yes' }, { enforcement: true }]) {
+      await request(http)
+        .patch('/admin/api/config/paywall')
+        .set(CSRF)
+        .set('Cookie', owner.cookie)
+        .send(body)
+        .expect(400);
+    }
+
+    // Codex review on #301. This suite runs with REVENUECAT_PROVIDER disabled:
+    // paid and promotional Pro would grant nothing, so "on" is refused, nothing
+    // is stored, nothing is audited and no activation is recorded.
+    const shown = await request(http)
+      .get('/admin/api/config/paywall')
+      .set('Cookie', owner.cookie)
+      .expect(200);
+    expect(shown.body).toMatchObject({
+      value: null,
+      enforced: false,
+      storesEnabled: false,
+      blockedReason: null,
+    });
+    const trailBefore = await prisma.staffAuditLog.count({
+      where: { action: 'config.update', staffId: ownerId },
+    });
+    const refused = await request(http)
+      .patch('/admin/api/config/paywall')
+      .set(CSRF)
+      .set('Cookie', owner.cookie)
+      .send({ enforcement: 'on' })
+      .expect(409);
+    expect(refused.body).toMatchObject({ code: 'PAYWALL_STORES_DISABLED' });
+    const stored = await prisma.appConfig.findUniqueOrThrow({
+      where: { id: 'global' },
+      select: { paywallEnforcement: true },
+    });
+    expect(stored.paywallEnforcement).toBeNull();
+    await expect(
+      prisma.staffAuditLog.count({
+        where: { action: 'config.update', staffId: ownerId },
+      }),
+    ).resolves.toBe(trailBefore);
+    // "Off" is never blocked.
+    await request(http)
+      .patch('/admin/api/config/paywall')
+      .set(CSRF)
+      .set('Cookie', owner.cookie)
+      .send({ enforcement: 'off' })
+      .expect(200);
+    await request(http)
+      .patch('/admin/api/config/paywall')
+      .set(CSRF)
+      .set('Cookie', owner.cookie)
+      .send({ enforcement: null })
+      .expect(200);
+
+    // A second instance on the same database, with store purchases trusted:
+    // there "on" takes effect. The staff session carries over (same secret).
+    const stores: EntitlementProvider = {
+      enabled: true,
+      getEntitlement: () =>
+        Promise.resolve({
+          entitlementId: 'appfitness_pro',
+          isActive: false,
+          expiresAt: null,
+          periodType: null,
+          productId: null,
+          store: null,
+          environment: null,
+          willRenew: null,
+        }),
+      ensureCustomerDeleted: () => Promise.resolve(),
+      grantPromotional: () => Promise.resolve(),
+      revokePromotionals: () => Promise.resolve(),
+    };
+    const paidFixture = await Test.createTestingModule({
+      imports: [AppModule],
+    })
+      .overrideProvider(REVENUECAT_CONFIG)
+      .useValue(
+        resolveRevenueCatConfig({
+          REVENUECAT_PROVIDER: 'revenuecat',
+          REVENUECAT_SECRET_API_KEY: 'sk_e2e',
+          REVENUECAT_WEBHOOK_AUTH_TOKEN: 'a'.repeat(32),
+          REVENUECAT_WEBHOOK_SIGNING_SECRET: 'b'.repeat(32),
+          REVENUECAT_ENTITLEMENT_ID: 'appfitness_pro',
+        }),
+      )
+      .overrideProvider(ENTITLEMENT_PROVIDER)
+      .useValue(stores)
+      .overrideProvider(ExternalFoodClient)
+      .useValue(NO_EXTERNAL_FOODS)
+      .compile();
+    const paidApp = paidFixture.createNestApplication();
+    paidApp.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    await paidApp.init();
+    const paidHttp = paidApp.getHttpServer() as App;
+
+    const user = await registerUser('paywall');
+    await markEmailVerified(prisma, user.id);
+    try {
+      const turnedOn = await request(paidHttp)
+        .patch('/admin/api/config/paywall')
+        .set(CSRF)
+        .set('Cookie', owner.cookie)
+        .send({ enforcement: 'on' })
+        .expect(200);
+      expect(turnedOn.body).toMatchObject({
+        value: 'on',
+        enforced: true,
+        source: 'backoffice',
+        storesEnabled: true,
+        blockedReason: null,
+      });
+      const activatedAt = (turnedOn.body as { activatedAt: string | null })
+        .activatedAt;
+      expect(activatedAt).not.toBeNull();
+
+      // The app reads the effective answer; a new account is inside its trial.
+      const status = await request(paidHttp)
+        .get('/subscriptions/status')
+        .set('Authorization', `Bearer ${user.accessToken}`)
+        .expect(200);
+      expect(status.body).toMatchObject({
+        enforced: true,
+        trial: { active: true },
+      });
+
+      const trail = await prisma.staffAuditLog.findFirst({
+        where: { action: 'config.update', staffId: ownerId },
+        orderBy: { createdAt: 'desc' },
+      });
+      expect(trail?.targetType).toBe('config');
+      expect(trail?.after).toEqual({
+        paywallEnforcement: 'on',
+        paywallEnforced: true,
+        paywallActivatedAt: activatedAt,
+      });
+      expect(trail?.before).toMatchObject({ paywallEnforcement: null });
+
+      // The instance without store purchases reads the same stored "on" as
+      // blocked: it stays off there and says why.
+      const blocked = await request(http)
+        .get('/admin/api/config/paywall')
+        .set('Cookie', owner.cookie)
+        .expect(200);
+      expect(blocked.body).toMatchObject({
+        value: 'on',
+        enforced: false,
+        blockedReason: 'stores-disabled',
+      });
+
+      // The public app config never carries the paywall setting.
+      const published = await request(http).get('/app-config').expect(200);
+      expect(Object.keys(published.body as object).sort()).toEqual([
+        'maintenance',
+        'minAndroidVersionCode',
+      ]);
+    } finally {
+      // Back to "not set": the environment (unset here, so off) decides again.
+      try {
+        const cleared = await request(paidHttp)
+          .patch('/admin/api/config/paywall')
+          .set(CSRF)
+          .set('Cookie', owner.cookie)
+          .send({ enforcement: null })
+          .expect(200);
+        expect(cleared.body).toMatchObject({ value: null });
+        expect((cleared.body as { source: string }).source).not.toBe(
+          'backoffice',
+        );
+      } finally {
+        await prisma.user.deleteMany({ where: { id: user.id } });
+        await paidApp.close();
+      }
+    }
   });
 
   it('exports the user list as CSV: account fields only, audited', async () => {

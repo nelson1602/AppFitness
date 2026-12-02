@@ -8,10 +8,6 @@ import {
 import { AuditAction, Prisma, SubscriptionWebhookStatus } from '@prisma/client';
 
 import {
-  PAYWALL_CONFIG,
-  type PaywallConfig,
-} from '../../../config/paywall.config';
-import {
   isProOwner,
   PRO_ALLOWLIST,
   type ProAllowlist,
@@ -33,6 +29,8 @@ import {
 } from '../domain/subscription.types';
 import { appTrialView } from '../domain/app-trial';
 import { entitlementGrantsAccess } from '../domain/entitlement-access';
+import { effectiveTrialStart } from '../domain/paywall-state';
+import { PaywallStateService } from './paywall-state.service';
 
 /**
  * ADR-P046: a reconcile within this long of the last one answers from the
@@ -150,18 +148,20 @@ export class SubscriptionService {
     private readonly config: RevenueCatConfig,
     @Inject(PRO_ALLOWLIST)
     private readonly proAllowlist: ProAllowlist,
-    @Inject(PAYWALL_CONFIG)
-    private readonly paywall: PaywallConfig,
+    private readonly paywall: PaywallStateService,
   ) {}
 
   async getStatus(userId: string): Promise<SubscriptionStatusView> {
-    const view = await this.statusFromMirror(userId);
-    // ADR-P034 Amendment A item 12: the app follows the server's switch.
-    return { ...view, enforced: this.paywall.enforced };
+    const paywall = await this.paywall.current();
+    const view = await this.statusFromMirror(userId, paywall.activatedAt);
+    // ADR-P034 Amendment A items 12 and 13: the app follows the server's
+    // effective answer (backoffice, else PAYWALL_ENFORCEMENT, else off).
+    return { ...view, enforced: paywall.enforced };
   }
 
   private async statusFromMirror(
     userId: string,
+    activatedAt: Date | null,
   ): Promise<Omit<SubscriptionStatusView, 'enforced'>> {
     const [row, account] = await Promise.all([
       this.prisma.subscriptionEntitlement.findUnique({ where: { userId } }),
@@ -172,7 +172,11 @@ export class SubscriptionService {
         select: { email: true, trialStartedAt: true },
       }),
     ]);
-    const trial = account ? appTrialView(account.trialStartedAt) : null;
+    // Item 13: an account that existed before the first activation starts its
+    // trial there, so the phone shows the same days left the guard applies.
+    const trial = account
+      ? appTrialView(effectiveTrialStart(account.trialStartedAt, activatedAt))
+      : null;
     // Item 11: a listed owner/staff account is active, independent of the
     // provider and of the trial.
     const owner = isProOwner(account?.email, this.proAllowlist);

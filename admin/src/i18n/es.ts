@@ -477,6 +477,46 @@ export const es = {
     saved: 'Configuración guardada.',
     saveFailed: (detail: string) =>
       `No se pudo guardar la configuración. ${detail}`,
+    // ADR-P034 Amendment A item 13.
+    paywall: {
+      title: 'Cobros (paywall)',
+      help: 'Con los cobros activados, la prueba de 30 días cuenta y, sin Pro, la app queda en solo lectura. Desactivados, todos tienen acceso completo.',
+      effective: (on: boolean) =>
+        on ? 'Estado actual: activado' : 'Estado actual: desactivado',
+      sources: {
+        backoffice: 'Decidido aquí, en el backoffice.',
+        environment:
+          'Decidido por la variable PAYWALL_ENFORCEMENT del servidor.',
+        default: 'Sin valor aquí ni en el servidor: desactivado.',
+      },
+      activatedAt: (date: string) => `Activado por primera vez: ${date}`,
+      neverActivated: 'Nunca se ha activado.',
+      choice: 'Valor en el backoffice',
+      options: {
+        environment: (env: 'on' | 'off' | null) =>
+          `Seguir el servidor (${env === 'on' ? 'activado' : env === 'off' ? 'desactivado' : 'sin valor: desactivado'})`,
+        on: 'Activado',
+        off: 'Desactivado',
+      },
+      save: 'Guardar cobros',
+      confirmTitle: 'Cambiar los cobros',
+      confirm: 'Cambiar',
+      willBeOn: 'Los cobros quedarán activados.',
+      willBeOff:
+        'Los cobros quedarán desactivados: todos tendrán acceso completo.',
+      firstActivation:
+        'Es la primera activación: las cuentas existentes empiezan hoy su prueba de 30 días. Pro pagado o promocional se mantiene.',
+      trialsKept: (date: string) =>
+        `Las pruebas no se reinician: siguen contando desde ${date}.`,
+      unchanged: 'Ese valor ya está guardado.',
+      storesDisabled:
+        'No se pueden activar: las compras de la tienda están desactivadas en este servidor (REVENUECAT_PROVIDER=disabled). Con los cobros activados, quien pagó Pro o tiene Pro promocional quedaría en solo lectura al terminar la prueba. Activa primero las compras en el servidor.',
+      blockedNow:
+        'Se pidió activarlos, pero siguen desactivados porque las compras de la tienda están desactivadas en el servidor.',
+      blockedOption: '(no disponible sin compras de la tienda)',
+      saved: (on: boolean) =>
+        on ? 'Cobros activados.' : 'Cobros desactivados.',
+    },
   },
   catalog: {
     title: 'Catálogo',

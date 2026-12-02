@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { AppConfig } from '../api/types';
+import type { AppConfig, PaywallConfig } from '../api/types';
 import { es } from '../i18n/es';
 import { countCalls, mockFetch } from '../test/fetchMock';
 import { ConfigScreen } from './ConfigScreen';
@@ -15,6 +15,18 @@ const config: AppConfig = {
   updatedAt: '2026-11-20T10:00:00.000Z',
 };
 
+/** The paywall section on the same screen (ADR-P034 Amendment A item 13). */
+const paywall: PaywallConfig = {
+  value: null,
+  environment: null,
+  enforced: false,
+  source: 'default',
+  storesEnabled: true,
+  blockedReason: null,
+  activatedAt: null,
+};
+const PAYWALL = { 'GET config/paywall': { body: paywall } };
+
 type FetchCall = [input: RequestInfo | URL, init?: RequestInit];
 
 /** Parsed JSON body of the PATCH call. */
@@ -27,6 +39,7 @@ describe('ConfigScreen', () => {
   it('blocks saving when the banner is enabled without both texts', async () => {
     const user = userEvent.setup();
     const fetchMock = mockFetch({
+      ...PAYWALL,
       'GET config': { body: config },
       'PATCH config/notice': { body: config },
     });
@@ -50,7 +63,7 @@ describe('ConfigScreen', () => {
 
   it('shows the last update, a live counter and a preview in the chosen tone', async () => {
     const user = userEvent.setup();
-    mockFetch({ 'GET config': { body: config } });
+    mockFetch({ ...PAYWALL, 'GET config': { body: config } });
 
     render(<ConfigScreen />);
 
@@ -77,6 +90,7 @@ describe('ConfigScreen', () => {
       updatedAt: '2026-11-24T09:00:00.000Z',
     };
     const fetchMock = mockFetch({
+      ...PAYWALL,
       'GET config': { body: config },
       'PATCH config/version': { body: saved },
     });
@@ -114,6 +128,7 @@ describe('ConfigScreen', () => {
   it('sends both texts and the tone when the banner is enabled', async () => {
     const user = userEvent.setup();
     const fetchMock = mockFetch({
+      ...PAYWALL,
       'GET config': { body: config },
       'PATCH config/notice': {
         body: { ...config, updatedAt: '2026-11-24T09:00:00.000Z' },

@@ -1332,6 +1332,10 @@ model AppConfig {
   maintenanceMessageEn      String?   @map("maintenance_message_en") @db.VarChar(300)
   // Android versionCode below which the app shows "update required". NULL: no minimum.
   minAndroidVersionCode     Int?      @map("min_android_version_code")
+  // ADR-P034 Amendment A item 13: 'on' | 'off' set by staff; NULL follows PAYWALL_ENFORCEMENT.
+  paywallEnforcement        String?   @map("paywall_enforcement") @db.VarChar(3)
+  // First time enforcement was effectively on; set once, never cleared.
+  paywallActivatedAt        DateTime? @map("paywall_activated_at") @db.Timestamptz(6)
   updatedAt                 DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   updatedByStaffId          String?   @map("updated_by_staff_id") @db.Uuid
 
