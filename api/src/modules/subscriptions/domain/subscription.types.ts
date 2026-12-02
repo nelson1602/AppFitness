@@ -1,3 +1,5 @@
+import type { AppTrialView } from './app-trial';
+
 export const ENTITLEMENT_PROVIDER = Symbol('ENTITLEMENT_PROVIDER');
 
 export interface ProviderEntitlementSnapshot {
@@ -52,6 +54,11 @@ export interface SubscriptionStatusView {
   store: string | null;
   willRenew: boolean | null;
   lastReconciledAt: string | null;
+  /**
+   * The account's app trial (ADR-P034 Amendment A), independent of the store
+   * mirror above; `null` only when the account no longer exists.
+   */
+  trial: AppTrialView | null;
 }
 
 export interface ParsedRevenueCatEvent {

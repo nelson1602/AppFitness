@@ -3486,7 +3486,7 @@ After the trial there is no free tier. Without `appfitness_pro`, nothing writes 
 - [ ] S-C Paywall with monthly + annual (annual highlighted, saving from store prices, trial only when eligible)
 - [ ] S-D Data export in Perfil (share sheet, no new dependency)
 - [ ] S-E Maestro `subscription-expired-readonly.yml` on the emulator; API scope test widened
-- [ ] S-F App trial (owner decision 1): server-side trial start per account (migration, existing accounts = creation date), the server's paid-write authorization accepts an active trial, the app reads and caches the trial end, the day-20 dismissible prompt and the Inicio days-left banner, and the frozen instant uses the trial end. Needs its own go-ahead on the order (it is the decision behind S-A..S-E, not one of them)
+- [x] S-F App trial (owner decision 1; order S-F, S-G, S-B, S-C, S-D, S-E approved 2026-11-30): `users.trial_started_at` (migration `20261130120000_app_trial`, existing accounts = creation date); the paid-write authorization accepts an active trial; `GET /subscriptions/status` reports `trial`; the app combines the store entitlement with the server trial (cached per account for offline use, never read-only while the trial is unknown); the day-20 dismissible prompt and the Inicio days-left banner; the frozen instant is the later of the trial end and the store expiry (codex/paywall-s-f)
 - [ ] S-G Build-time check: a release build without a valid public RevenueCat key fails
 - [ ] Owner, consoles: RevenueCat annual product in offering `default`; Play base plans each with a 10-day free trial for new customers; App Store group with the same introductory offer
 - [ ] Owner: promotional Pro for existing testers from the backoffice before activation (decision 2)

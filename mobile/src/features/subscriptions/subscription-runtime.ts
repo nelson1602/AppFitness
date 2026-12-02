@@ -127,3 +127,48 @@ function requestReconciliation(accessToken: string): Promise<Response> {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 }
+
+export class AppTrialUnavailableError extends Error {
+  constructor() {
+    super('The app trial could not be read from the server');
+    this.name = 'AppTrialUnavailableError';
+  }
+}
+
+/**
+ * The account's app trial end from the server (ADR-P034 Amendment A item 2),
+ * or `null` when the server reports none. Throws `AppTrialUnavailableError`
+ * when it cannot be read (offline, server error, session changed), so the
+ * caller can fall back to the cached end.
+ */
+export async function loadServerAppTrial(): Promise<{
+  userId: string;
+  endsAt: string | null;
+}> {
+  let owner = requireSessionSnapshot();
+  let response: Response;
+  try {
+    response = await requestStatus(owner.accessToken);
+    if (response.status === 401 && isSessionCurrent(owner)) {
+      const rotated = await refreshTokens();
+      if (!rotated || rotated.user.id !== owner.userId) throw new AppTrialUnavailableError();
+      owner = requireSessionSnapshot();
+      response = await requestStatus(rotated.accessToken);
+    }
+    if (!isSessionCurrent(owner) || !response.ok) throw new AppTrialUnavailableError();
+    const body = (await response.json()) as { trial?: { endsAt?: unknown } | null };
+    const endsAt = body.trial?.endsAt;
+    return {
+      userId: owner.userId,
+      endsAt: typeof endsAt === 'string' && Number.isFinite(Date.parse(endsAt)) ? endsAt : null,
+    };
+  } catch {
+    throw new AppTrialUnavailableError();
+  }
+}
+
+function requestStatus(accessToken: string): Promise<Response> {
+  return fetch(`${API_BASE_URL}/subscriptions/status`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+}

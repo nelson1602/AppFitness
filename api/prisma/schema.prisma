@@ -184,6 +184,10 @@ model User {
   // ADR-P046: bumped on password reset and "log out everywhere". Access tokens
   // carry it as `tv`; a token with an older value is rejected by the JWT guard.
   tokenVersion    Int        @default(0) @map("token_version")
+  // ADR-P034 Amendment A (FEATURE-023 S-F): when the app trial (30 days of full
+  // access, no payment method) started. Set at registration, so reinstalling or
+  // changing phones never resets it; existing accounts got their creation date.
+  trialStartedAt  DateTime   @default(now()) @map("trial_started_at") @db.Timestamptz(6)
 
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
