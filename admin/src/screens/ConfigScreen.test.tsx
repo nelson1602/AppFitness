@@ -21,6 +21,8 @@ const paywall: PaywallConfig = {
   environment: null,
   enforced: false,
   source: 'default',
+  storesEnabled: true,
+  blockedReason: null,
   activatedAt: null,
 };
 const PAYWALL = { 'GET config/paywall': { body: paywall } };

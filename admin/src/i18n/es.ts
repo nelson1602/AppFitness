@@ -509,6 +509,11 @@ export const es = {
       trialsKept: (date: string) =>
         `Las pruebas no se reinician: siguen contando desde ${date}.`,
       unchanged: 'Ese valor ya está guardado.',
+      storesDisabled:
+        'No se pueden activar: las compras de la tienda están desactivadas en este servidor (REVENUECAT_PROVIDER=disabled). Con los cobros activados, quien pagó Pro o tiene Pro promocional quedaría en solo lectura al terminar la prueba. Activa primero las compras en el servidor.',
+      blockedNow:
+        'Se pidió activarlos, pero siguen desactivados porque las compras de la tienda están desactivadas en el servidor.',
+      blockedOption: '(no disponible sin compras de la tienda)',
       saved: (on: boolean) =>
         on ? 'Cobros activados.' : 'Cobros desactivados.',
     },

@@ -21,6 +21,8 @@ function paywallState(state: Partial<PaywallState> = {}): PaywallStateService {
   const resolved: PaywallState = {
     enforced: true,
     source: 'environment',
+    requested: state.enforced ?? true,
+    blockedReason: null,
     activatedAt: null,
     ...state,
   };

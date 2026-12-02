@@ -10,9 +10,15 @@ import {
   PAYWALL_CONFIG,
   type PaywallConfig,
 } from '../../../config/paywall.config';
+import {
+  REVENUECAT_CONFIG,
+  type RevenueCatConfig,
+} from '../../../config/revenuecat.config';
 import { AppConfigService } from '../../app-config/app-config.service';
 import { PrismaService } from '../../database/prisma.service';
 import {
+  type PaywallDbValue,
+  type PaywallResolution,
   type PaywallState,
   parsePaywallDbValue,
   resolvePaywall,
@@ -44,6 +50,8 @@ export class PaywallStateService implements OnApplicationBootstrap {
     private readonly appConfig: AppConfigService,
     @Inject(PAYWALL_CONFIG)
     private readonly environment: PaywallConfig,
+    @Inject(REVENUECAT_CONFIG)
+    private readonly stores: RevenueCatConfig,
   ) {}
 
   async current(): Promise<PaywallState> {
@@ -55,12 +63,19 @@ export class PaywallStateService implements OnApplicationBootstrap {
     return this.environment;
   }
 
+  /** Whether store purchases are trusted here (ADR-P046). */
+  get storesEnabled(): boolean {
+    return this.stores.provider === 'revenuecat';
+  }
+
+  /** What a backoffice value would resolve to, without recording anything. */
+  resolveValue(value: PaywallDbValue): PaywallResolution {
+    return resolvePaywall(value, this.environment, this.storesEnabled);
+  }
+
   /** The effective answer for a row, without recording anything. */
-  resolve(row: PaywallRow): { enforced: boolean } {
-    return resolvePaywall(
-      parsePaywallDbValue(row.paywallEnforcement),
-      this.environment,
-    );
+  resolve(row: PaywallRow): PaywallResolution {
+    return this.resolveValue(parsePaywallDbValue(row.paywallEnforcement));
   }
 
   /**
@@ -71,15 +86,13 @@ export class PaywallStateService implements OnApplicationBootstrap {
     row: PaywallRow,
     client: ConfigClient = this.prisma,
   ): Promise<PaywallState> {
-    const { enforced, source } = resolvePaywall(
-      parsePaywallDbValue(row.paywallEnforcement),
-      this.environment,
-    );
+    const resolution = this.resolve(row);
+    // Only an effective "on" is an activation: a blocked request never is.
     const activatedAt =
-      enforced && row.paywallActivatedAt === null
+      resolution.enforced && row.paywallActivatedAt === null
         ? await this.recordActivation(client)
         : row.paywallActivatedAt;
-    return { enforced, source, activatedAt };
+    return { ...resolution, activatedAt };
   }
 
   /**
@@ -105,6 +118,11 @@ export class PaywallStateService implements OnApplicationBootstrap {
   async onApplicationBootstrap(): Promise<void> {
     try {
       const state = await this.current();
+      if (state.blockedReason === 'stores-disabled') {
+        this.logger.warn(
+          `Paywall requested on (from ${state.source}) but REVENUECAT_PROVIDER is disabled: it stays off, so paying users are never locked out. Enable the store provider first.`,
+        );
+      }
       this.logger.log(
         `Paywall effective: ${state.enforced ? 'on' : 'off'} (from ${state.source})${
           state.activatedAt

@@ -325,3 +325,84 @@ describe('Entitlement enforcement (e2e, provider enabled)', () => {
       .expect(204);
   });
 });
+
+/**
+ * Codex review on #301: `PAYWALL_ENFORCEMENT=on` while store purchases are
+ * not trusted (`REVENUECAT_PROVIDER` unset or disabled) would lock paying
+ * users out after the trial, since paid and promotional Pro grant nothing.
+ * The paywall resolves to off: no 402, and the app is told it is not enforced.
+ */
+describe('Paywall requested on with the store provider disabled (e2e)', () => {
+  let app: INestApplication<App>;
+  let prisma: PrismaService;
+  const ENV = ['PAYWALL_ENFORCEMENT', 'REVENUECAT_PROVIDER'] as const;
+  const previousEnv = Object.fromEntries(
+    ENV.map((name) => [name, process.env[name]]),
+  );
+
+  beforeAll(async () => {
+    process.env.PAYWALL_ENFORCEMENT = 'on';
+    process.env.REVENUECAT_PROVIDER = 'disabled';
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleFixture.createNestApplication();
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    await app.init();
+    prisma = app.get(PrismaService);
+  });
+
+  afterAll(async () => {
+    await app.close();
+    for (const name of ENV) {
+      const value = previousEnv[name];
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+
+  it('stays off: an account past its trial keeps writing, and status says not enforced', async () => {
+    const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+    const registered = await request(app.getHttpServer())
+      .post('/auth/register')
+      .send({
+        email: `blocked-${suffix}@appfitness.local`,
+        username: `blocked${suffix}`,
+        password: 'Disposable-pw-12345',
+      })
+      .expect(201);
+    const body = registered.body as {
+      user: { id: string };
+      accessToken: string;
+    };
+    await markEmailVerified(prisma, body.user.id);
+    try {
+      // Long past its own trial (the enforcement suite pins the activation in
+      // 2020): with the paywall in effect this push would be refused.
+      await prisma.user.update({
+        where: { id: body.user.id },
+        data: { trialStartedAt: new Date('2019-01-01T00:00:00.000Z') },
+      });
+
+      // Past the guard: the empty batch fails validation (400), never 402.
+      await request(app.getHttpServer())
+        .post('/sync/push')
+        .set('Authorization', `Bearer ${body.accessToken}`)
+        .send({ operations: [] })
+        .expect(400);
+      const status = await request(app.getHttpServer())
+        .get('/subscriptions/status')
+        .set('Authorization', `Bearer ${body.accessToken}`)
+        .expect(200);
+      expect(status.body).toMatchObject({ enforced: false });
+    } finally {
+      await prisma.user.deleteMany({ where: { id: body.user.id } });
+    }
+  });
+});

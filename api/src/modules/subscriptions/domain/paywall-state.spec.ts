@@ -21,7 +21,46 @@ describe('paywall resolution: backoffice > PAYWALL_ENFORCEMENT > off', () => {
   ] as const)(
     'backoffice %p, environment %o → %p from %p',
     (db, environment, enforced, source) => {
-      expect(resolvePaywall(db, environment)).toEqual({ enforced, source });
+      expect(resolvePaywall(db, environment, true)).toEqual({
+        enforced,
+        source,
+        requested: enforced,
+        blockedReason: null,
+      });
+    },
+  );
+
+  // Codex review on #301: with store purchases untrusted, paid and promo Pro
+  // grant nothing, so an "on" would lock paying users out after the trial.
+  it.each([
+    ['on', unset, 'backoffice'],
+    ['on', envOff, 'backoffice'],
+    [null, envOn, 'environment'],
+  ] as const)(
+    'stores disabled: a requested on (%p, environment %o) stays off and says why',
+    (db, environment, source) => {
+      expect(resolvePaywall(db, environment, false)).toEqual({
+        enforced: false,
+        source,
+        requested: true,
+        blockedReason: 'stores-disabled',
+      });
+    },
+  );
+
+  it.each([
+    ['off', envOn, 'backoffice'],
+    [null, envOff, 'environment'],
+    [null, unset, 'default'],
+  ] as const)(
+    'stores disabled: an off (%p, environment %o) is not blocked',
+    (db, environment, source) => {
+      expect(resolvePaywall(db, environment, false)).toEqual({
+        enforced: false,
+        source,
+        requested: false,
+        blockedReason: null,
+      });
     },
   );
 

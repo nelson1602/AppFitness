@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { PaywallConfig } from '../api/types';
 import { es } from '../i18n/es';
 import { countCalls, mockFetch } from '../test/fetchMock';
-import { PaywallSettings, wouldEnforce } from './PaywallSettings';
+import { isBlocked, PaywallSettings, wouldEnforce } from './PaywallSettings';
 
 type FetchCall = [input: RequestInfo | URL, init?: RequestInit];
 
@@ -19,6 +19,8 @@ const off: PaywallConfig = {
   environment: null,
   enforced: false,
   source: 'default',
+  storesEnabled: true,
+  blockedReason: null,
   activatedAt: null,
 };
 
@@ -127,6 +129,91 @@ describe('PaywallSettings', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(countCalls(fetchMock.mock.calls, 'config/paywall')).toBe(1);
   });
+
+  // Codex review on #301: no "on" while the server does not trust store
+  // purchases, or paying users would fall to read-only after the trial.
+  it('with store purchases disabled, explains why and offers no way to turn it on', async () => {
+    const storesOff: PaywallConfig = {
+      ...off,
+      environment: 'on',
+      storesEnabled: false,
+      blockedReason: 'stores-disabled',
+      source: 'environment',
+    };
+    mockFetch({ 'GET config/paywall': { body: storesOff } });
+    render(<PaywallSettings />);
+
+    expect(
+      await screen.findByTestId('paywall-stores-disabled'),
+    ).toHaveTextContent(t.storesDisabled);
+    expect(screen.getByTestId('paywall-blocked')).toHaveTextContent(
+      t.blockedNow,
+    );
+    expect(screen.getByTestId('paywall-effective')).toHaveTextContent(
+      t.effective(false),
+    );
+    // "On", and following a server that says on, are both unavailable.
+    expect(screen.getByLabelText(t.options.on)).toBeDisabled();
+    expect(screen.getByLabelText(t.options.environment('on'))).toBeDisabled();
+    expect(screen.getByLabelText(t.options.off)).toBeEnabled();
+  });
+
+  it('with store purchases disabled, "off" still saves', async () => {
+    const user = userEvent.setup();
+    const storesOff: PaywallConfig = { ...off, storesEnabled: false };
+    const fetchMock = mockFetch({
+      'GET config/paywall': { body: storesOff },
+      'PATCH config/paywall': {
+        body: { ...storesOff, value: 'off', source: 'backoffice' },
+      },
+    });
+    render(<PaywallSettings />);
+
+    expect(screen.queryByTestId('paywall-blocked')).not.toBeInTheDocument();
+    await user.click(await screen.findByLabelText(t.options.off));
+    await user.click(screen.getByRole('button', { name: t.save }));
+    const dialog = screen.getByRole('dialog', { name: t.confirmTitle });
+    await user.click(within(dialog).getByRole('button', { name: t.confirm }));
+    expect(await screen.findByRole('status')).toHaveTextContent(t.saved(false));
+    expect(patchBody(fetchMock.mock.calls)).toEqual({ enforcement: 'off' });
+  });
+
+  it('the server refusing "on" (409) says why instead of a generic error', async () => {
+    const user = userEvent.setup();
+    mockFetch({
+      'GET config/paywall': { body: off },
+      'PATCH config/paywall': {
+        status: 409,
+        body: {
+          statusCode: 409,
+          code: 'PAYWALL_STORES_DISABLED',
+          message: 'Store purchases are disabled on this server',
+        },
+      },
+    });
+    render(<PaywallSettings />);
+
+    await user.click(await screen.findByLabelText(t.options.on));
+    await user.click(screen.getByRole('button', { name: t.save }));
+    const dialog = screen.getByRole('dialog', { name: t.confirmTitle });
+    await user.click(within(dialog).getByRole('button', { name: t.confirm }));
+    expect(
+      await screen.findByText(/REVENUECAT_PROVIDER=disabled/),
+    ).toBeVisible();
+  });
+
+  it.each([
+    ['on', 'off', false, true],
+    ['environment', 'on', false, true],
+    ['environment', 'off', false, false],
+    ['off', 'on', false, false],
+    ['on', null, true, false],
+  ] as const)(
+    '%s with the server %p, stores enabled %p → blocked %p',
+    (choice, environment, storesEnabled, expected) => {
+      expect(isBlocked(choice, { environment, storesEnabled })).toBe(expected);
+    },
+  );
 
   it.each([
     ['environment', 'on', true],

@@ -1,10 +1,28 @@
 import type { PaywallConfig } from '../../../config/paywall.config';
+import {
+  type RevenueCatConfig,
+  resolveRevenueCatConfig,
+} from '../../../config/revenuecat.config';
 import type { AppConfigService } from '../../app-config/app-config.service';
 import type { PrismaService } from '../../database/prisma.service';
 import { PaywallStateService, type PaywallRow } from './paywall-state.service';
 
 const UNSET: PaywallConfig = { enforced: false, explicit: false };
 const ENV_ON: PaywallConfig = { enforced: true, explicit: true };
+const STORES_ON: RevenueCatConfig = resolveRevenueCatConfig({
+  REVENUECAT_PROVIDER: 'revenuecat',
+  REVENUECAT_SECRET_API_KEY: 'sk_unit',
+  REVENUECAT_WEBHOOK_AUTH_TOKEN: 'a'.repeat(32),
+  REVENUECAT_WEBHOOK_SIGNING_SECRET: 'b'.repeat(32),
+  REVENUECAT_ENTITLEMENT_ID: 'appfitness_pro',
+});
+const STORES_OFF: RevenueCatConfig = { provider: 'disabled' };
+/** The resolution fields when nothing blocks the request. */
+const open = (enforced: boolean) => ({
+  enforced,
+  requested: enforced,
+  blockedReason: null,
+});
 
 /** A single in-memory `app_config` row behind the two calls the service makes. */
 function store(initial: PaywallRow) {
@@ -33,6 +51,7 @@ function store(initial: PaywallRow) {
 function service(
   initial: PaywallRow,
   environment: PaywallConfig = UNSET,
+  stores: RevenueCatConfig = STORES_ON,
 ): {
   paywall: PaywallStateService;
   row: PaywallRow;
@@ -43,7 +62,7 @@ function service(
     current: jest.fn(() => Promise.resolve({ ...row })),
   } as unknown as AppConfigService;
   return {
-    paywall: new PaywallStateService(prisma, config, environment),
+    paywall: new PaywallStateService(prisma, config, environment, stores),
     row,
     appConfig,
   };
@@ -59,7 +78,7 @@ describe('PaywallStateService', () => {
       paywallActivatedAt: null,
     });
     await expect(paywall.current()).resolves.toEqual({
-      enforced: false,
+      ...open(false),
       source: 'default',
       activatedAt: null,
     });
@@ -75,7 +94,7 @@ describe('PaywallStateService', () => {
     });
 
     await expect(paywall.current()).resolves.toEqual({
-      enforced: true,
+      ...open(true),
       source: 'backoffice',
       activatedAt: now,
     });
@@ -107,7 +126,7 @@ describe('PaywallStateService', () => {
       paywallActivatedAt: first,
     });
     await expect(paywall.current()).resolves.toEqual({
-      enforced: false,
+      ...open(false),
       source: 'backoffice',
       activatedAt: first,
     });
@@ -126,11 +145,74 @@ describe('PaywallStateService', () => {
       ENV_ON,
     );
     await expect(paywall.current()).resolves.toEqual({
-      enforced: false,
+      ...open(false),
       source: 'backoffice',
       activatedAt: null,
     });
     expect(appConfig.updateMany).not.toHaveBeenCalled();
+  });
+
+  // Codex review on #301: store purchases untrusted → paid and promotional
+  // Pro grant nothing, so "on" would lock paying users out after the trial.
+  describe('with the store provider disabled', () => {
+    it.each([
+      ['backoffice "on"', 'on', UNSET, 'backoffice'],
+      ['PAYWALL_ENFORCEMENT=on', null, ENV_ON, 'environment'],
+    ] as const)(
+      '%s stays off and never records the activation',
+      async (_label, enforcement, environment, source) => {
+        const { paywall, row, appConfig } = service(
+          { paywallEnforcement: enforcement, paywallActivatedAt: null },
+          environment,
+          STORES_OFF,
+        );
+        await expect(paywall.current()).resolves.toEqual({
+          enforced: false,
+          requested: true,
+          blockedReason: 'stores-disabled',
+          source,
+          activatedAt: null,
+        });
+        expect(row.paywallActivatedAt).toBeNull();
+        expect(appConfig.updateMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it('warns at boot that the requested on is not in effect', async () => {
+      const { paywall } = service(
+        { paywallEnforcement: null, paywallActivatedAt: null },
+        ENV_ON,
+        STORES_OFF,
+      );
+      const logger = (
+        paywall as unknown as {
+          logger: { warn: (m: string) => void; log: (m: string) => void };
+        }
+      ).logger;
+      const warn = jest
+        .spyOn(logger, 'warn')
+        .mockImplementation(() => undefined);
+      const log = jest.spyOn(logger, 'log').mockImplementation(() => undefined);
+      await paywall.onApplicationBootstrap();
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringMatching(/REVENUECAT_PROVIDER is disabled/),
+      );
+      expect(log).toHaveBeenCalledWith(
+        expect.stringMatching(/^Paywall effective: off/),
+      );
+    });
+
+    it('resolveValue tells the backoffice which values would be blocked', () => {
+      const { paywall } = service(
+        { paywallEnforcement: null, paywallActivatedAt: null },
+        ENV_ON,
+        STORES_OFF,
+      );
+      expect(paywall.storesEnabled).toBe(false);
+      expect(paywall.resolveValue('on').blockedReason).toBe('stores-disabled');
+      expect(paywall.resolveValue(null).blockedReason).toBe('stores-disabled');
+      expect(paywall.resolveValue('off').blockedReason).toBeNull();
+    });
   });
 
   it('two instances racing: the loser reads the winner’s instant', async () => {

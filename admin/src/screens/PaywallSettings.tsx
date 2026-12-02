@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { errorMessage } from '../api/client';
+import { ApiError, errorMessage } from '../api/client';
 import { configApi } from '../api/endpoints';
 import type { PaywallConfig, PaywallValue } from '../api/types';
 import { Banner, ErrorText, Loading } from '../components/Banner';
@@ -26,6 +26,20 @@ export function wouldEnforce(
   if (choice === 'environment') return environment === 'on';
   return choice === 'on';
 }
+
+/**
+ * Whether the server would refuse a choice: it asks for "on" while store
+ * purchases are disabled there, so paying users would lose access.
+ */
+export function isBlocked(
+  choice: Choice,
+  config: Pick<PaywallConfig, 'environment' | 'storesEnabled'>,
+): boolean {
+  return !config.storesEnabled && wouldEnforce(choice, config.environment);
+}
+
+/** The server's refusal for that case (409). */
+const STORES_DISABLED_CODE = 'PAYWALL_STORES_DISABLED';
 
 /**
  * Configuración → Cobros (ADR-P034 Amendment A item 13): the backoffice value
@@ -86,6 +100,10 @@ function PaywallForm({
       setFormError(es.config.paywall.unchanged);
       return;
     }
+    if (isBlocked(choice, config)) {
+      setFormError(es.config.paywall.storesDisabled);
+      return;
+    }
     setFormError(null);
     setConfirming(true);
   }
@@ -95,7 +113,11 @@ function PaywallForm({
     try {
       onSaved(await configApi.updatePaywall(toValue(choice)));
     } catch (err) {
-      onFailed(errorMessage(err));
+      onFailed(
+        err instanceof ApiError && err.code === STORES_DISABLED_CODE
+          ? es.config.paywall.storesDisabled
+          : errorMessage(err),
+      );
     } finally {
       setBusy(false);
       setConfirming(false);
@@ -108,6 +130,16 @@ function PaywallForm({
         <strong>{es.config.paywall.effective(config.enforced)}</strong>
       </p>
       <p className="hint">{es.config.paywall.sources[config.source]}</p>
+      {config.blockedReason === 'stores-disabled' ? (
+        <p className="error-text" data-testid="paywall-blocked">
+          {es.config.paywall.blockedNow}
+        </p>
+      ) : null}
+      {config.storesEnabled ? null : (
+        <p className="hint" data-testid="paywall-stores-disabled">
+          {es.config.paywall.storesDisabled}
+        </p>
+      )}
       <p className="hint">
         {config.activatedAt
           ? es.config.paywall.activatedAt(formatDateTime(config.activatedAt))
@@ -116,23 +148,36 @@ function PaywallForm({
       <ErrorText>{formError}</ErrorText>
       <fieldset>
         <legend>{es.config.paywall.choice}</legend>
-        {CHOICES.map((option) => (
-          <div key={option} className="checkbox">
-            <input
-              id={`paywall-${option}`}
-              type="radio"
-              name="paywall"
-              value={option}
-              checked={choice === option}
-              onChange={() => setChoice(option)}
-            />
-            <label htmlFor={`paywall-${option}`}>
-              {option === 'environment'
-                ? es.config.paywall.options.environment(config.environment)
-                : es.config.paywall.options[option]}
-            </label>
-          </div>
-        ))}
+        {CHOICES.map((option) => {
+          const blocked = isBlocked(option, config);
+          return (
+            <div key={option} className="checkbox">
+              <input
+                id={`paywall-${option}`}
+                type="radio"
+                name="paywall"
+                value={option}
+                checked={choice === option}
+                disabled={blocked}
+                aria-describedby={
+                  blocked ? `paywall-${option}-blocked` : undefined
+                }
+                onChange={() => setChoice(option)}
+              />
+              <label htmlFor={`paywall-${option}`}>
+                {option === 'environment'
+                  ? es.config.paywall.options.environment(config.environment)
+                  : es.config.paywall.options[option]}
+              </label>
+              {blocked ? (
+                <span id={`paywall-${option}-blocked`} className="hint">
+                  {' '}
+                  {es.config.paywall.blockedOption}
+                </span>
+              ) : null}
+            </div>
+          );
+        })}
       </fieldset>
       <button type="submit" className="button button--primary" disabled={busy}>
         {es.config.paywall.save}

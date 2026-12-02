@@ -8,9 +8,11 @@
  * requires an active store entitlement, the app trial, or an owner listed in
  * `PRO_ALLOWLIST_EMAILS`, and the app follows the same answer.
  *
- * Independent of `REVENUECAT_PROVIDER`, which only decides whether store
- * purchases are mirrored. Any value other than `off` or `on` stops boot, so a
- * typo can never flip payments silently either way.
+ * A requested `on` only takes effect while `REVENUECAT_PROVIDER=revenuecat`
+ * (item 13): with store purchases untrusted, paid and promotional Pro would
+ * grant nothing, so it resolves to off with a boot warning. Any value other
+ * than `off` or `on` stops boot, so a typo can never flip payments silently
+ * either way.
  *
  * Item 13: an explicit value staff set in the backoffice (`app_config`) takes
  * precedence over this variable; this is the environment's default.

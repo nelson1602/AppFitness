@@ -206,6 +206,10 @@ export interface PaywallConfig {
   environment: 'on' | 'off' | null;
   enforced: boolean;
   source: 'backoffice' | 'environment' | 'default';
+  /** Whether the server trusts store purchases (REVENUECAT_PROVIDER). */
+  storesEnabled: boolean;
+  /** Why a requested "on" is not in effect, or `null`. */
+  blockedReason: 'stores-disabled' | null;
   /** First effective activation (ISO), or `null`. */
   activatedAt: string | null;
 }

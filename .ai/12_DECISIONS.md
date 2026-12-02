@@ -14870,6 +14870,19 @@ screen still shows its data.
     - **Before rollout (checked 2026-12-02):** no environment has enforced:
       both Railway API services run with `PAYWALL_ENFORCEMENT` unset and
       `REVENUECAT_PROVIDER=disabled`. Railway keeps no variable history.
+    - **Never on without trusted store purchases** (Codex review on #301;
+      supersedes item 12's "`on` with the provider `disabled` runs the trial
+      and read-only"). With `REVENUECAT_PROVIDER=disabled` the store mirror
+      grants nothing (ADR-P046), so paid and promotional Pro would fall to
+      read-only after the trial. So a requested "on" only takes effect while
+      the provider is `revenuecat`: otherwise it resolves to off, reports
+      `blockedReason: 'stores-disabled'`, and is never recorded as the first
+      activation. `PAYWALL_ENFORCEMENT=on` with the provider disabled boots
+      (no boot failure, so a deploy never breaks on it) with a warning in the
+      log. The backoffice refuses any value that would ask for "on" there
+      ("Activado", or "Seguir el servidor" while the variable is `on`) with
+      409 `PAYWALL_STORES_DISABLED`, storing and auditing nothing; it shows
+      why and disables those choices. "Desactivado" is always allowed.
     - **Accepted risk:** accounts created while the paywall is off after a
       first activation (on → off → later on) count from their own creation,
       so part of their trial runs while nothing is enforced.

@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
 
 import {
   AppConfigService,
@@ -9,8 +13,9 @@ import { PrismaService } from '../../database/prisma.service';
 import { PaywallStateService } from '../../subscriptions/application/paywall-state.service';
 import { SubscriptionService } from '../../subscriptions/application/subscription.service';
 import {
+  type PaywallBlockedReason,
   type PaywallDbValue,
-  type PaywallSource,
+  type PaywallState,
   parsePaywallDbValue,
 } from '../../subscriptions/domain/paywall-state';
 import type { PromotionalDuration } from '../../subscriptions/domain/subscription.types';
@@ -54,10 +59,17 @@ export interface PaywallConfigView {
   /** `PAYWALL_ENFORCEMENT`; `null` when the variable is not set. */
   environment: 'on' | 'off' | null;
   enforced: boolean;
-  source: PaywallSource;
+  source: PaywallState['source'];
+  /** Whether store purchases are trusted (`REVENUECAT_PROVIDER`, ADR-P046). */
+  storesEnabled: boolean;
+  /** Why a requested "on" is not in effect, or `null`. */
+  blockedReason: PaywallBlockedReason | null;
   /** The first effective activation (ISO), or `null` if never on. */
   activatedAt: string | null;
 }
+
+/** The 409 the backoffice shows when "on" cannot take effect. */
+export const PAYWALL_STORES_DISABLED = 'PAYWALL_STORES_DISABLED';
 
 export function csvRow(user: UserSummary): string {
   return [
@@ -158,11 +170,23 @@ export class AppManagementService {
    * config write; turning it effectively on for the first time records the
    * activation in the same transaction, once, so existing accounts start
    * their trial there and a later off/on never restarts it.
+   *
+   * A value that would ask for "on" while store purchases are not trusted is
+   * refused (409) and nothing is stored: paid and promotional Pro would grant
+   * nothing, so paying users would fall to read-only after the trial.
    */
   async updatePaywall(
     actor: StaffContext,
     value: PaywallDbValue,
   ): Promise<PaywallConfigView> {
+    if (this.paywall.resolveValue(value).blockedReason === 'stores-disabled') {
+      throw new ConflictException({
+        statusCode: 409,
+        code: PAYWALL_STORES_DISABLED,
+        message:
+          'Store purchases are disabled on this server (REVENUECAT_PROVIDER=disabled): the paywall cannot be turned on, or paying users would lose access',
+      });
+    }
     await this.appConfig.current();
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM app_config WHERE id = 'global' FOR UPDATE`;
@@ -203,11 +227,7 @@ export class AppManagementService {
 
   private paywallView(
     value: PaywallDbValue,
-    state: {
-      enforced: boolean;
-      source: PaywallSource;
-      activatedAt: Date | null;
-    },
+    state: PaywallState,
   ): PaywallConfigView {
     const environment = this.paywall.environmentDefault;
     return {
@@ -219,6 +239,8 @@ export class AppManagementService {
         : null,
       enforced: state.enforced,
       source: state.source,
+      storesEnabled: this.paywall.storesEnabled,
+      blockedReason: state.blockedReason,
       activatedAt: state.activatedAt?.toISOString() ?? null,
     };
   }
