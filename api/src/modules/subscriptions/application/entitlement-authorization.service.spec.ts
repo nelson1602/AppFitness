@@ -1,11 +1,29 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 
+import {
+  type ProAllowlist,
+  resolveProAllowlist,
+} from '../../../config/pro-allowlist.config';
 import type { RevenueCatConfig } from '../../../config/revenuecat.config';
 import type { PrismaService } from '../../database/prisma.service';
 import {
-  EntitlementAuthorizationService,
+  EntitlementAuthorizationService as RealEntitlementAuthorizationService,
   SUBSCRIPTION_REQUIRED_CODE,
 } from './entitlement-authorization.service';
+
+/** No owner accounts listed: the case every older test here describes. */
+const NO_OWNERS = resolveProAllowlist({});
+
+/** The real service; the owner allowlist defaults to empty in these tests. */
+class EntitlementAuthorizationService extends RealEntitlementAuthorizationService {
+  constructor(
+    prisma: PrismaService,
+    config: RevenueCatConfig,
+    allowlist: ProAllowlist = NO_OWNERS,
+  ) {
+    super(prisma, config, allowlist);
+  }
+}
 
 const USER_ID = '00000000-0000-4000-8000-00000000aaaa';
 const ENTITLEMENT = 'appfitness_pro';
@@ -49,7 +67,7 @@ describe('EntitlementAuthorizationService', () => {
       ).resolves.toBeUndefined();
       expect(findAccount).toHaveBeenCalledWith({
         where: { id: USER_ID },
-        select: { trialStartedAt: true },
+        select: { email: true, trialStartedAt: true },
       });
     });
 
@@ -83,6 +101,86 @@ describe('EntitlementAuthorizationService', () => {
       );
       await service.assertPaidMutationAllowed(USER_ID);
       expect(findAccount).not.toHaveBeenCalled();
+    });
+  });
+
+  // ADR-P034 Amendment A item 11: PRO_ALLOWLIST_EMAILS owner/staff accounts.
+  describe('owner access', () => {
+    const OWNERS = resolveProAllowlist({
+      PRO_ALLOWLIST_EMAILS: ' Owner@Example.com ,staff@example.com,',
+    });
+    const NOW = new Date('2026-12-15T12:00:00.000Z');
+
+    beforeEach(() => {
+      jest.useFakeTimers().setSystemTime(NOW);
+      // No subscription and a trial that ended long ago.
+      findUnique.mockResolvedValue(null);
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it.each(['owner@example.com', 'OWNER@EXAMPLE.COM', 'staff@example.com'])(
+      'allows paid writes for a listed account (%s), whatever the case',
+      async (email) => {
+        findAccount.mockResolvedValue({ ...PAST_TRIAL, email });
+        const service = new EntitlementAuthorizationService(
+          prisma,
+          enabledConfig(),
+          OWNERS,
+        );
+        await expect(
+          service.assertPaidMutationAllowed(USER_ID),
+        ).resolves.toBeUndefined();
+      },
+    );
+
+    it('allows a listed account even with an expired store entitlement', async () => {
+      findUnique.mockResolvedValue({
+        entitlementId: ENTITLEMENT,
+        isActive: false,
+        expiresAt: new Date('2026-01-01T00:00:00.000Z'),
+      });
+      findAccount.mockResolvedValue({
+        ...PAST_TRIAL,
+        email: 'staff@example.com',
+      });
+      const service = new EntitlementAuthorizationService(
+        prisma,
+        enabledConfig(),
+        OWNERS,
+      );
+      await expect(
+        service.assertPaidMutationAllowed(USER_ID),
+      ).resolves.toBeUndefined();
+    });
+
+    it.each([
+      ['an unlisted account', { ...PAST_TRIAL, email: 'someone@example.com' }],
+      ['a look-alike address', { ...PAST_TRIAL, email: 'owner@example.co' }],
+      ['a missing account', null],
+    ])('still refuses %s with 402', async (_label, account) => {
+      findAccount.mockResolvedValue(account);
+      const service = new EntitlementAuthorizationService(
+        prisma,
+        enabledConfig(),
+        OWNERS,
+      );
+      await expect(
+        service.assertPaidMutationAllowed(USER_ID),
+      ).rejects.toMatchObject({ status: HttpStatus.PAYMENT_REQUIRED });
+    });
+
+    it('lists nobody when the variable is unset', async () => {
+      findAccount.mockResolvedValue({
+        ...PAST_TRIAL,
+        email: 'owner@example.com',
+      });
+      const service = new EntitlementAuthorizationService(
+        prisma,
+        enabledConfig(),
+      );
+      await expect(
+        service.assertPaidMutationAllowed(USER_ID),
+      ).rejects.toMatchObject({ status: HttpStatus.PAYMENT_REQUIRED });
     });
   });
 

@@ -27,9 +27,12 @@ const reset = jest.fn();
 let mockState: SubscriptionState;
 let mockLanguage: 'en' | 'es' = 'en';
 let mockDark = false;
+/** ADR-P034 Amendment A item 11: a listed owner/staff account. */
+let mockOwner = false;
 
 jest.mock('../subscription-store', () => ({
   useSubscriptionStore: <T,>(selector: (state: SubscriptionState) => T): T => selector(mockState),
+  useAppTrial: () => ({ daysLeft: null, subscribed: false, owner: mockOwner }),
 }));
 jest.mock('expo-router', () => {
   const React = jest.requireActual<typeof import('react')>('react');
@@ -151,10 +154,49 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockLanguage = 'en';
   mockDark = false;
+  mockOwner = false;
   setStore();
 });
 
 describe('SubscriptionScreen', () => {
+  describe('owner access (ADR-P034 Amendment A item 11)', () => {
+    it.each([
+      ['en', 'Permanent Pro access', 'This account has full access with no subscription needed.'],
+      [
+        'es',
+        'Acceso Pro permanente',
+        'Esta cuenta tiene acceso completo sin necesidad de suscripción.',
+      ],
+    ] as const)(
+      'shows a listed account its permanent access in %s, with nothing to buy',
+      async (language, title, body) => {
+        mockOwner = true;
+        mockLanguage = language;
+        setStore({ access: inactive, offer: paidOffer });
+        await render(<SubscriptionScreen />);
+
+        expect(screen.getByTestId('subscription-owner')).toBeTruthy();
+        expect(screen.getByText(title)).toBeTruthy();
+        expect(screen.getByText(body)).toBeTruthy();
+        expect(screen.queryByText(PRICE, { exact: false })).toBeNull();
+        expect(screen.queryAllByRole('button')).toHaveLength(0);
+      },
+    );
+
+    it('shows the owner card even when the store cannot be reached', async () => {
+      mockOwner = true;
+      setStore({ status: 'offline', offer: null, access: null });
+      await render(<SubscriptionScreen />);
+      expect(screen.getByTestId('subscription-owner')).toBeTruthy();
+    });
+
+    it('shows an unlisted account the offer as before', async () => {
+      await render(<SubscriptionScreen />);
+      expect(screen.queryByTestId('subscription-owner')).toBeNull();
+      expect(screen.getAllByText(PRICE, { exact: false }).length).toBeGreaterThan(0);
+    });
+  });
+
   it('loads on focus', async () => {
     await render(<SubscriptionScreen />);
     expect(load).toHaveBeenCalledTimes(1);

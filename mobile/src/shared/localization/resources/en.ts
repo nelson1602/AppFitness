@@ -2317,6 +2317,8 @@ export const en = {
   'subscription.retry': 'Try again',
   'subscription.retryAccessibility': 'Try loading your subscription again',
   'subscription.activeTitle': 'AppFitnessRD Pro is active',
+  'subscription.ownerTitle': 'Permanent Pro access',
+  'subscription.ownerBody': 'This account has full access with no subscription needed.',
   'subscription.activeRenewsOn': 'Renews on {date}',
   'subscription.activeEndsOn': "Access continues until {date}. It won't renew.",
   'subscription.activeNoDate': 'Your subscription is active on this account.',

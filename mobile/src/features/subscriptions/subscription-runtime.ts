@@ -144,6 +144,8 @@ export class AppTrialUnavailableError extends Error {
 export async function loadServerAppTrial(): Promise<{
   userId: string;
   endsAt: string | null;
+  /** ADR-P034 Amendment A item 11: a listed owner/staff account. */
+  owner: boolean;
 }> {
   let owner = requireSessionSnapshot();
   let response: Response;
@@ -156,11 +158,15 @@ export async function loadServerAppTrial(): Promise<{
       response = await requestStatus(rotated.accessToken);
     }
     if (!isSessionCurrent(owner) || !response.ok) throw new AppTrialUnavailableError();
-    const body = (await response.json()) as { trial?: { endsAt?: unknown } | null };
+    const body = (await response.json()) as {
+      trial?: { endsAt?: unknown } | null;
+      source?: unknown;
+    };
     const endsAt = body.trial?.endsAt;
     return {
       userId: owner.userId,
       endsAt: typeof endsAt === 'string' && Number.isFinite(Date.parse(endsAt)) ? endsAt : null,
+      owner: body.source === 'owner',
     };
   } catch {
     throw new AppTrialUnavailableError();

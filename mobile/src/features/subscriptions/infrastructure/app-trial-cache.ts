@@ -25,3 +25,28 @@ export async function writeCachedTrialEnd(userId: string, endsAt: string | null)
     endsAt,
   ]);
 }
+
+/**
+ * Whether the server last reported the account as a listed owner/staff account
+ * (ADR-P034 Amendment A item 11), so owner access also holds offline. Same
+ * rules as the trial end: device-local and never an authority.
+ */
+const ownerKeyOf = (userId: string): string => `pro-owner:${userId}`;
+
+export async function readCachedOwner(userId: string): Promise<boolean> {
+  const row = await queryFirst<{ value: string }>(`SELECT value FROM app_metadata WHERE key = ?`, [
+    ownerKeyOf(userId),
+  ]);
+  return row?.value === '1';
+}
+
+export async function writeCachedOwner(userId: string, owner: boolean): Promise<void> {
+  if (!owner) {
+    await run(`DELETE FROM app_metadata WHERE key = ?`, [ownerKeyOf(userId)]);
+    return;
+  }
+  await run(`INSERT OR REPLACE INTO app_metadata (key, value) VALUES (?, ?)`, [
+    ownerKeyOf(userId),
+    '1',
+  ]);
+}

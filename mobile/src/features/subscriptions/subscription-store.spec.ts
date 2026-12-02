@@ -37,6 +37,8 @@ function loadHarness(options: {
   signedInAs?: string;
   /** ADR-P034 Amendment A: the trial end the offline cache holds. */
   cachedTrialEndsAt?: string;
+  /** Amendment A item 11: whether the offline cache holds owner access. */
+  cachedOwner?: boolean;
 }): Harness {
   const listeners = new Set<Listener>();
   let generation = 0;
@@ -112,6 +114,8 @@ function loadHarness(options: {
     jest.doMock('./infrastructure/app-trial-cache', () => ({
       readCachedTrialEnd: jest.fn(async () => options.cachedTrialEndsAt ?? null),
       writeCachedTrialEnd: jest.fn(async () => undefined),
+      readCachedOwner: jest.fn(async () => options.cachedOwner ?? false),
+      writeCachedOwner: jest.fn(async () => undefined),
     }));
     jest.doMock('./infrastructure/revenuecat-purchases.adapter', () => ({
       RevenueCatPurchasesAdapter: class {
@@ -281,14 +285,16 @@ describe('subscription store session lifecycle (BUG-031)', () => {
   // ADR-P034 Amendment A (FEATURE-023 S-F): the app trial is access too.
   describe('app trial', () => {
     const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
-    const serverTrial = (endsAt: string | null) =>
-      jest
-        .fn()
-        .mockImplementation(async (url: string) =>
-          url.endsWith('/subscriptions/status')
-            ? { ok: true, status: 200, json: async () => ({ trial: endsAt ? { endsAt } : null }) }
-            : { ok: true, status: 200 },
-        ) as unknown as typeof fetch;
+    const serverTrial = (endsAt: string | null, source: string | null = null) =>
+      jest.fn().mockImplementation(async (url: string) =>
+        url.endsWith('/subscriptions/status')
+          ? {
+              ok: true,
+              status: 200,
+              json: async () => ({ trial: endsAt ? { endsAt } : null, source }),
+            }
+          : { ok: true, status: 200 },
+      ) as unknown as typeof fetch;
 
     it('makes an account without a store subscription writable during its server trial', async () => {
       globalThis.fetch = serverTrial(inDays(12));
@@ -318,6 +324,44 @@ describe('subscription store session lifecycle (BUG-031)', () => {
     it('uses the cached trial end offline', async () => {
       globalThis.fetch = jest.fn().mockRejectedValue(new TypeError('Network request failed'));
       const harness = loadHarness({ entitled: [], cachedTrialEndsAt: inDays(5) });
+      harness.startLikeRootLayout();
+      harness.signIn(ACCOUNT_B);
+      await settle();
+
+      expect(harness.access.getEntitlementAccess()).toEqual({ mode: 'active', userId: ACCOUNT_B });
+    });
+
+    // ADR-P034 Amendment A item 11: PRO_ALLOWLIST_EMAILS owner/staff accounts.
+    it('keeps a listed owner writable with no store subscription and the trial over', async () => {
+      globalThis.fetch = serverTrial(inDays(-200), 'owner');
+      const harness = loadHarness({ entitled: [] });
+      harness.startLikeRootLayout();
+      harness.signIn(ACCOUNT_B);
+      await settle();
+
+      expect(harness.access.getEntitlementAccess()).toEqual({ mode: 'active', userId: ACCOUNT_B });
+    });
+
+    it('keeps an unlisted account past its trial read-only', async () => {
+      globalThis.fetch = serverTrial(inDays(-200), 'trial');
+      const harness = loadHarness({ entitled: [] });
+      harness.startLikeRootLayout();
+      harness.signIn(ACCOUNT_B);
+      await settle();
+
+      expect(harness.access.getEntitlementAccess()).toEqual({
+        mode: 'read-only',
+        userId: ACCOUNT_B,
+      });
+    });
+
+    it('uses the cached owner access offline', async () => {
+      globalThis.fetch = jest.fn().mockRejectedValue(new TypeError('Network request failed'));
+      const harness = loadHarness({
+        entitled: [],
+        cachedTrialEndsAt: inDays(-200),
+        cachedOwner: true,
+      });
       harness.startLikeRootLayout();
       harness.signIn(ACCOUNT_B);
       await settle();

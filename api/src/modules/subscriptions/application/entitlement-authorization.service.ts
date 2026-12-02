@@ -1,6 +1,11 @@
 import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 
 import {
+  isProOwner,
+  PRO_ALLOWLIST,
+  type ProAllowlist,
+} from '../../../config/pro-allowlist.config';
+import {
   REVENUECAT_CONFIG,
   type RevenueCatConfig,
 } from '../../../config/revenuecat.config';
@@ -24,6 +29,8 @@ export class EntitlementAuthorizationService {
     private readonly prisma: PrismaService,
     @Inject(REVENUECAT_CONFIG)
     private readonly config: RevenueCatConfig,
+    @Inject(PRO_ALLOWLIST)
+    private readonly proAllowlist: ProAllowlist,
   ) {}
 
   async assertPaidMutationAllowed(userId: string): Promise<void> {
@@ -43,12 +50,15 @@ export class EntitlementAuthorizationService {
     // ADR-P046: nor does a sandbox purchase in production (testers aside).
     if (entitlementGrantsAccess(entitlement, this.config, userId)) return;
 
-    // ADR-P034 Amendment A: the app trial gives the same access for 30 days
-    // from the account's own trial start. The server's clock decides.
+    // ADR-P034 Amendment A: an owner/staff account listed in
+    // PRO_ALLOWLIST_EMAILS always has access (item 11); otherwise the app
+    // trial gives the same access for 30 days from the account's own trial
+    // start. The server's clock decides.
     const account = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { trialStartedAt: true },
+      select: { email: true, trialStartedAt: true },
     });
+    if (isProOwner(account?.email, this.proAllowlist)) return;
     if (!appTrialActive(account?.trialStartedAt ?? null)) {
       throw new HttpException(
         {

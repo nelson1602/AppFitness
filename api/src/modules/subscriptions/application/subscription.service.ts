@@ -8,6 +8,11 @@ import {
 import { AuditAction, Prisma, SubscriptionWebhookStatus } from '@prisma/client';
 
 import {
+  isProOwner,
+  PRO_ALLOWLIST,
+  type ProAllowlist,
+} from '../../../config/pro-allowlist.config';
+import {
   REVENUECAT_CONFIG,
   type RevenueCatConfig,
 } from '../../../config/revenuecat.config';
@@ -139,27 +144,36 @@ export class SubscriptionService {
     private readonly provider: EntitlementProvider,
     @Inject(REVENUECAT_CONFIG)
     private readonly config: RevenueCatConfig,
+    @Inject(PRO_ALLOWLIST)
+    private readonly proAllowlist: ProAllowlist,
   ) {}
 
   async getStatus(userId: string): Promise<SubscriptionStatusView> {
     const [row, account] = await Promise.all([
       this.prisma.subscriptionEntitlement.findUnique({ where: { userId } }),
-      // ADR-P034 Amendment A: the app trial, reported beside the store mirror.
+      // ADR-P034 Amendment A: the app trial and owner access, reported beside
+      // the store mirror.
       this.prisma.user.findUnique({
         where: { id: userId },
-        select: { trialStartedAt: true },
+        select: { email: true, trialStartedAt: true },
       }),
     ]);
     const trial = account ? appTrialView(account.trialStartedAt) : null;
+    // Item 11: a listed owner/staff account is active, independent of the
+    // provider and of the trial.
+    const owner = isProOwner(account?.email, this.proAllowlist);
+    const otherSource = (storeActive: boolean) =>
+      storeActive ? 'store' : trial?.active ? 'trial' : null;
     if (!row) {
       return {
-        state: 'UNKNOWN',
+        state: owner ? 'ACTIVE' : 'UNKNOWN',
         expiresAt: null,
         periodType: null,
         store: null,
         willRenew: null,
         lastReconciledAt: null,
         trial,
+        source: owner ? 'owner' : otherSource(false),
       };
     }
 
@@ -171,13 +185,14 @@ export class SubscriptionService {
         : row.isActive &&
           (row.expiresAt === null || row.expiresAt.getTime() > Date.now());
     return {
-      state: activeNow ? 'ACTIVE' : 'INACTIVE',
+      state: owner || activeNow ? 'ACTIVE' : 'INACTIVE',
       expiresAt: row.expiresAt?.toISOString() ?? null,
       periodType: row.periodType,
       store: row.store,
       willRenew: row.willRenew,
       lastReconciledAt: row.lastReconciledAt.toISOString(),
       trial,
+      source: owner ? 'owner' : otherSource(activeNow),
     };
   }
 

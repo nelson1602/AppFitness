@@ -59,6 +59,13 @@ export interface SubscriptionStatusView {
    * mirror above; `null` only when the account no longer exists.
    */
   trial: AppTrialView | null;
+  /**
+   * What grants access right now (ADR-P034 Amendment A): an owner/staff
+   * account listed in `PRO_ALLOWLIST_EMAILS` (then `state` is `ACTIVE`
+   * whatever the store says), the store entitlement, the app trial, or
+   * nothing.
+   */
+  source: 'owner' | 'store' | 'trial' | null;
 }
 
 export interface ParsedRevenueCatEvent {

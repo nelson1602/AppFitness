@@ -41,19 +41,25 @@ describe('Entitlement enforcement (e2e, provider enabled)', () => {
     'REVENUECAT_WEBHOOK_AUTH_TOKEN',
     'REVENUECAT_WEBHOOK_SIGNING_SECRET',
     'REVENUECAT_ENTITLEMENT_ID',
+    'PRO_ALLOWLIST_EMAILS',
   ] as const;
+  // ADR-P034 Amendment A item 11: listed in mixed case to prove the match
+  // ignores case (registration stores the address lower-cased).
+  const OWNER_SUFFIX = `${Date.now()}`;
+  const OWNER_EMAIL_LISTED = `Owner-${OWNER_SUFFIX}@AppFitness.local`;
   const previousEnv = Object.fromEntries(
     ENV.map((name) => [name, process.env[name]]),
   );
 
   async function register(
     label: string,
+    email?: string,
   ): Promise<{ id: string; token: string }> {
     const suffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
     const response = await request(app.getHttpServer())
       .post('/auth/register')
       .send({
-        email: `${label}-${suffix}@appfitness.local`,
+        email: email ?? `${label}-${suffix}@appfitness.local`,
         username: `${label}${suffix}`,
         password: 'Disposable-pw-12345',
       })
@@ -93,6 +99,7 @@ describe('Entitlement enforcement (e2e, provider enabled)', () => {
     process.env.REVENUECAT_WEBHOOK_AUTH_TOKEN = 'a'.repeat(32);
     process.env.REVENUECAT_WEBHOOK_SIGNING_SECRET = 'b'.repeat(32);
     process.env.REVENUECAT_ENTITLEMENT_ID = 'appfitness_pro';
+    process.env.PRO_ALLOWLIST_EMAILS = `staff-${OWNER_SUFFIX}@appfitness.local, ${OWNER_EMAIL_LISTED}`;
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -210,6 +217,43 @@ describe('Entitlement enforcement (e2e, provider enabled)', () => {
     } finally {
       await prisma.user.deleteMany({ where: { id: trialing.id } });
     }
+  });
+
+  // ADR-P034 Amendment A item 11: PRO_ALLOWLIST_EMAILS owner/staff access.
+  it('gives a listed account permanent access, past its trial and without a store entitlement', async () => {
+    const owner = await register(
+      'owner',
+      `owner-${OWNER_SUFFIX}@appfitness.local`,
+    );
+    try {
+      await endTrial(owner.id);
+      await request(app.getHttpServer())
+        .post('/sync/push')
+        .set('Authorization', `Bearer ${owner.token}`)
+        .send({ operations: [] })
+        .expect(400);
+      const status = await request(app.getHttpServer())
+        .get('/subscriptions/status')
+        .set('Authorization', `Bearer ${owner.token}`)
+        .expect(200);
+      expect(status.body).toMatchObject({
+        state: 'ACTIVE',
+        source: 'owner',
+        trial: { active: false },
+      });
+    } finally {
+      await prisma.user.deleteMany({ where: { id: owner.id } });
+    }
+  });
+
+  it('keeps an unlisted account past its trial at 402, with no owner source', async () => {
+    const status = await request(app.getHttpServer())
+      .get('/subscriptions/status')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+    expect(status.body).not.toMatchObject({ source: 'owner' });
+    await setMirror(false, null);
+    await push().expect(402);
   });
 
   it('keeps account deletion available without access', async () => {
