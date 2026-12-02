@@ -17,9 +17,9 @@ const config: AppConfig = {
 
 type FetchCall = [input: RequestInfo | URL, init?: RequestInit];
 
-/** Parsed JSON body of the PUT call (the GET shares the same URL). */
-function putBody(calls: FetchCall[]): unknown {
-  const body = calls.find(([, init]) => init?.method === 'PUT')?.[1]?.body;
+/** Parsed JSON body of the PATCH call. */
+function patchBody(calls: FetchCall[]): unknown {
+  const body = calls.find(([, init]) => init?.method === 'PATCH')?.[1]?.body;
   return typeof body === 'string' ? (JSON.parse(body) as unknown) : undefined;
 }
 
@@ -28,7 +28,7 @@ describe('ConfigScreen', () => {
     const user = userEvent.setup();
     const fetchMock = mockFetch({
       'GET config': { body: config },
-      'PUT config': { body: config },
+      'PATCH config/notice': { body: config },
     });
 
     render(<ConfigScreen />);
@@ -37,7 +37,9 @@ describe('ConfigScreen', () => {
       await screen.findByLabelText(es.config.maintenanceEnabled),
     );
     await user.type(screen.getByLabelText(es.config.messageEs), 'Hola');
-    await user.click(screen.getByRole('button', { name: es.config.save }));
+    await user.click(
+      screen.getByRole('button', { name: es.config.sendNotice }),
+    );
 
     expect(screen.getByRole('alert')).toHaveTextContent(
       es.config.messagesRequired,
@@ -67,7 +69,7 @@ describe('ConfigScreen', () => {
     expect(preview.querySelector('.preview--warning')).not.toBeNull();
   });
 
-  it('confirms and PUTs all five keys, sending null for empty values', async () => {
+  it('saves the minimum version independently of the draft notice', async () => {
     const user = userEvent.setup();
     const saved: AppConfig = {
       ...config,
@@ -76,7 +78,7 @@ describe('ConfigScreen', () => {
     };
     const fetchMock = mockFetch({
       'GET config': { body: config },
-      'PUT config': { body: saved },
+      'PATCH config/version': { body: saved },
     });
 
     render(<ConfigScreen />);
@@ -85,25 +87,26 @@ describe('ConfigScreen', () => {
       await screen.findByLabelText(es.config.minAndroidVersionCode),
       '12',
     );
-    await user.type(screen.getByLabelText(es.config.messageEs), '   ');
-    await user.click(screen.getByRole('button', { name: es.config.save }));
+    await user.type(
+      screen.getByLabelText(es.config.messageEs),
+      'Aviso sin enviar',
+    );
+    await user.click(
+      screen.getByRole('button', { name: es.config.saveVersion }),
+    );
 
     const dialog = screen.getByRole('dialog', {
-      name: es.config.confirmTitle,
+      name: es.config.saveVersion,
     });
-    expect(dialog).toHaveTextContent(es.config.summaryOff);
+    expect(dialog).toHaveTextContent('12');
     await user.click(
       within(dialog).getByRole('button', { name: es.config.confirm }),
     );
 
     expect(await screen.findByRole('status')).toHaveTextContent(
-      es.config.saved,
+      es.config.versionSaved,
     );
-    expect(putBody(fetchMock.mock.calls)).toEqual({
-      maintenanceEnabled: false,
-      maintenanceTone: 'info',
-      maintenanceMessageEs: null,
-      maintenanceMessageEn: null,
+    expect(patchBody(fetchMock.mock.calls)).toEqual({
       minAndroidVersionCode: 12,
     });
   });
@@ -112,7 +115,7 @@ describe('ConfigScreen', () => {
     const user = userEvent.setup();
     const fetchMock = mockFetch({
       'GET config': { body: config },
-      'PUT config': {
+      'PATCH config/notice': {
         body: { ...config, updatedAt: '2026-11-24T09:00:00.000Z' },
       },
     });
@@ -125,7 +128,9 @@ describe('ConfigScreen', () => {
     await user.click(screen.getByLabelText(es.config.tones.warning));
     await user.type(screen.getByLabelText(es.config.messageEs), ' Hola ');
     await user.type(screen.getByLabelText(es.config.messageEn), 'Hello');
-    await user.click(screen.getByRole('button', { name: es.config.save }));
+    await user.click(
+      screen.getByRole('button', { name: es.config.sendNotice }),
+    );
     await user.click(
       within(screen.getByRole('dialog')).getByRole('button', {
         name: es.config.confirm,
@@ -133,12 +138,11 @@ describe('ConfigScreen', () => {
     );
 
     await screen.findByRole('status');
-    expect(putBody(fetchMock.mock.calls)).toEqual({
+    expect(patchBody(fetchMock.mock.calls)).toEqual({
       maintenanceEnabled: true,
       maintenanceTone: 'warning',
       maintenanceMessageEs: 'Hola',
       maintenanceMessageEn: 'Hello',
-      minAndroidVersionCode: null,
     });
   });
 });

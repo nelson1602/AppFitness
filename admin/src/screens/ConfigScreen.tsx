@@ -35,6 +35,8 @@ function toForm(config: AppConfig): FormValues {
   };
 }
 
+type ConfigSection = 'notice' | 'version';
+
 type Validation =
   { ok: true; input: AppConfigInput } | { ok: false; error: string };
 
@@ -55,7 +57,8 @@ export function validateConfig(values: FormValues): Validation {
     if (!/^\d+$/.test(rawVersion) || !Number.isSafeInteger(parsed)) {
       return { ok: false, error: es.config.minAndroidInvalid };
     }
-    if (parsed < 1) return { ok: false, error: es.config.minAndroidInvalid };
+    if (parsed < 1 || parsed > 2_100_000_000)
+      return { ok: false, error: es.config.minAndroidInvalid };
     minAndroidVersionCode = parsed;
   }
   return {
@@ -76,10 +79,26 @@ export function ConfigScreen() {
   );
   const [banner, setBanner] = useState<BannerMessage | null>(null);
 
-  async function save(input: AppConfigInput): Promise<void> {
+  async function save(
+    input: AppConfigInput,
+    section: ConfigSection,
+  ): Promise<void> {
     try {
-      await configApi.update(input);
-      setBanner({ kind: 'success', text: es.config.saved });
+      const { minAndroidVersionCode, ...notice } = input;
+      if (section === 'notice') {
+        await configApi.sendNotice(notice);
+      } else {
+        await configApi.updateVersion(minAndroidVersionCode);
+      }
+      setBanner({
+        kind: 'success',
+        text:
+          section === 'version'
+            ? es.config.versionSaved
+            : notice.maintenanceEnabled
+              ? es.config.noticeSent
+              : es.config.noticeHidden,
+      });
       reload();
     } catch (err) {
       setBanner({
@@ -100,8 +119,7 @@ export function ConfigScreen() {
           <p className="muted">
             {es.config.updatedAt(formatDateTime(data.updatedAt))}
           </p>
-          {/* Remount with fresh values after every successful save. */}
-          <ConfigForm key={data.updatedAt} config={data} onSave={save} />
+          <ConfigForm config={data} onSave={save} />
         </>
       ) : null}
     </section>
@@ -113,128 +131,175 @@ function ConfigForm({
   onSave,
 }: {
   config: AppConfig;
-  onSave: (input: AppConfigInput) => Promise<void>;
+  onSave: (input: AppConfigInput, section: ConfigSection) => Promise<void>;
 }) {
   const [values, setValues] = useState<FormValues>(() => toForm(config));
   const [formError, setFormError] = useState<string | null>(null);
-  const [pending, setPending] = useState<AppConfigInput | null>(null);
+  const [pending, setPending] = useState<{
+    input: AppConfigInput;
+    section: ConfigSection;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
 
   function set<K extends keyof FormValues>(key: K, value: FormValues[K]) {
     setValues((prev) => ({ ...prev, [key]: value }));
   }
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const result = validateConfig(values);
+  function submit(section: ConfigSection) {
+    const saved = toForm(config);
+    const result = validateConfig(
+      section === 'notice'
+        ? { ...values, minAndroidVersionCode: saved.minAndroidVersionCode }
+        : { ...saved, minAndroidVersionCode: values.minAndroidVersionCode },
+    );
     if (!result.ok) {
       setFormError(result.error);
       return;
     }
     setFormError(null);
-    setPending(result.input);
+    setPending({ input: result.input, section });
   }
 
-  async function confirm(input: AppConfigInput) {
+  async function confirm(selection: NonNullable<typeof pending>) {
     setBusy(true);
-    // On success the parent also remounts this form with the saved values.
-    await onSave(input);
+    await onSave(selection.input, selection.section);
     setBusy(false);
     setPending(null);
   }
 
   return (
-    <form onSubmit={submit} noValidate>
+    <div>
       <ErrorText>{formError}</ErrorText>
-      <fieldset>
-        <legend>{es.config.maintenanceTitle}</legend>
-        <div className="checkbox">
-          <input
-            id="config-enabled"
-            type="checkbox"
-            checked={values.maintenanceEnabled}
-            onChange={(e) => set('maintenanceEnabled', e.target.checked)}
-          />
-          <label htmlFor="config-enabled">{es.config.maintenanceEnabled}</label>
-        </div>
+      <form
+        className="card"
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          submit('notice');
+        }}
+        noValidate
+      >
         <fieldset>
-          <legend>{es.config.tone}</legend>
-          <div className="radio-row">
-            {TONES.map((tone) => (
-              <div key={tone} className="checkbox">
-                <input
-                  id={`config-tone-${tone}`}
-                  type="radio"
-                  name="config-tone"
-                  value={tone}
-                  checked={values.maintenanceTone === tone}
-                  onChange={() => set('maintenanceTone', tone)}
-                />
-                <label htmlFor={`config-tone-${tone}`}>
-                  {es.config.tones[tone]}
-                </label>
-              </div>
-            ))}
+          <legend>{es.config.maintenanceTitle}</legend>
+          <p className="hint">{es.config.noticeHint}</p>
+          <div className="checkbox">
+            <input
+              id="config-enabled"
+              type="checkbox"
+              checked={values.maintenanceEnabled}
+              onChange={(e) => set('maintenanceEnabled', e.target.checked)}
+            />
+            <label htmlFor="config-enabled">
+              {es.config.maintenanceEnabled}
+            </label>
+          </div>
+          <fieldset>
+            <legend>{es.config.tone}</legend>
+            <div className="radio-row">
+              {TONES.map((tone) => (
+                <div key={tone} className="checkbox">
+                  <input
+                    id={`config-tone-${tone}`}
+                    type="radio"
+                    name="config-tone"
+                    value={tone}
+                    checked={values.maintenanceTone === tone}
+                    onChange={() => set('maintenanceTone', tone)}
+                  />
+                  <label htmlFor={`config-tone-${tone}`}>
+                    {es.config.tones[tone]}
+                  </label>
+                </div>
+              ))}
+            </div>
+          </fieldset>
+          <MessageField
+            id="config-message-es"
+            label={es.config.messageEs}
+            value={values.messageEs}
+            required={values.maintenanceEnabled}
+            onChange={(value) => set('messageEs', value)}
+          />
+          <MessageField
+            id="config-message-en"
+            label={es.config.messageEn}
+            value={values.messageEn}
+            required={values.maintenanceEnabled}
+            onChange={(value) => set('messageEn', value)}
+          />
+          <p className="hint">{es.config.bannerHint}</p>
+          <BannerPreview values={values} />
+        </fieldset>
+        <button
+          type="submit"
+          className="button button--primary"
+          disabled={busy}
+        >
+          {values.maintenanceEnabled
+            ? es.config.sendNotice
+            : es.config.hideNotice}
+        </button>
+      </form>
+
+      <form
+        className="card"
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          submit('version');
+        }}
+        noValidate
+      >
+        <fieldset>
+          <legend>{es.config.versionTitle}</legend>
+          <p className="hint">{es.config.versionHelp}</p>
+          <div className="field">
+            <label htmlFor="config-min-android">
+              {es.config.minAndroidVersionCode}
+            </label>
+            <input
+              id="config-min-android"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              step={1}
+              aria-describedby="config-min-android-hint"
+              value={values.minAndroidVersionCode}
+              onChange={(e) => set('minAndroidVersionCode', e.target.value)}
+            />
+            <p id="config-min-android-hint" className="hint">
+              {es.config.minAndroidHint}
+            </p>
           </div>
         </fieldset>
-        <MessageField
-          id="config-message-es"
-          label={es.config.messageEs}
-          value={values.messageEs}
-          required={values.maintenanceEnabled}
-          onChange={(value) => set('messageEs', value)}
-        />
-        <MessageField
-          id="config-message-en"
-          label={es.config.messageEn}
-          value={values.messageEn}
-          required={values.maintenanceEnabled}
-          onChange={(value) => set('messageEn', value)}
-        />
-        <p className="hint">{es.config.bannerHint}</p>
-        <BannerPreview values={values} />
-      </fieldset>
 
-      <fieldset>
-        <legend>{es.config.versionTitle}</legend>
-        <div className="field">
-          <label htmlFor="config-min-android">
-            {es.config.minAndroidVersionCode}
-          </label>
-          <input
-            id="config-min-android"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            step={1}
-            aria-describedby="config-min-android-hint"
-            value={values.minAndroidVersionCode}
-            onChange={(e) => set('minAndroidVersionCode', e.target.value)}
-          />
-          <p id="config-min-android-hint" className="hint">
-            {es.config.minAndroidHint}
-          </p>
+        <div className="button-row">
+          <button
+            type="submit"
+            className="button button--primary"
+            disabled={busy}
+          >
+            {es.config.saveVersion}
+          </button>
         </div>
-      </fieldset>
-
-      <div className="button-row">
-        <button type="submit" className="button button--primary">
-          {es.config.save}
-        </button>
-      </div>
+      </form>
 
       {pending ? (
         <ConfirmDialog
-          title={es.config.confirmTitle}
+          title={
+            pending.section === 'version'
+              ? es.config.saveVersion
+              : pending.input.maintenanceEnabled
+                ? es.config.sendNotice
+                : es.config.hideNotice
+          }
           confirmLabel={es.config.confirm}
           busy={busy}
           onCancel={() => setPending(null)}
           onConfirm={() => void confirm(pending)}
         >
-          <ConfigSummary input={pending} />
+          <ConfigSummary input={pending.input} section={pending.section} />
         </ConfirmDialog>
       ) : null}
-    </form>
+    </div>
   );
 }
 
@@ -289,7 +354,21 @@ function BannerPreview({ values }: { values: FormValues }) {
   );
 }
 
-function ConfigSummary({ input }: { input: AppConfigInput }) {
+function ConfigSummary({
+  input,
+  section,
+}: {
+  input: AppConfigInput;
+  section: ConfigSection;
+}) {
+  if (section === 'version') {
+    return (
+      <p>
+        {es.config.minAndroidVersionCode}:{' '}
+        {input.minAndroidVersionCode ?? es.config.noMinimum}
+      </p>
+    );
+  }
   return (
     <>
       <p>{es.config.confirmIntro}</p>
@@ -306,12 +385,6 @@ function ConfigSummary({ input }: { input: AppConfigInput }) {
         <dd>{input.maintenanceMessageEs ?? es.common.dash}</dd>
         <dt>{es.config.messageEn}</dt>
         <dd>{input.maintenanceMessageEn ?? es.common.dash}</dd>
-        <dt>{es.config.minAndroidVersionCode}</dt>
-        <dd>
-          {input.minAndroidVersionCode === null
-            ? es.config.noMinimum
-            : String(input.minAndroidVersionCode)}
-        </dd>
       </dl>
     </>
   );

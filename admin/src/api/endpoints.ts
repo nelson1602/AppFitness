@@ -143,6 +143,15 @@ export const configApi = {
   get: () => apiRequest<AppConfig>('config'),
   update: (input: AppConfigInput) =>
     apiRequest<AppConfig>('config', { method: 'PUT', body: input }),
+  sendNotice: (body: Omit<AppConfigInput, 'minAndroidVersionCode'>) =>
+    apiRequest<AppConfig>('config/notice', { method: 'PATCH', body }),
+  updateVersion: (
+    minAndroidVersionCode: AppConfigInput['minAndroidVersionCode'],
+  ) =>
+    apiRequest<AppConfig>('config/version', {
+      method: 'PATCH',
+      body: { minAndroidVersionCode },
+    }),
 };
 
 export const staffApi = {
@@ -185,6 +194,8 @@ export const rolesApi = {
 
 export interface AuditQuery {
   staffId: string;
+  staffEmail: string;
+  username: string;
   action: string;
   targetType: string;
   targetId: string;
@@ -197,6 +208,8 @@ export interface AuditQuery {
 export const auditApi = {
   list: (query: AuditQuery) =>
     apiRequest<Page<AuditEntry>>(`audit${toQuery({ ...query })}`),
+  exportCsv: (filters: Omit<AuditQuery, 'page' | 'pageSize'>) =>
+    apiDownload(`audit/export.csv${toQuery({ ...filters })}`, 'text/csv'),
 };
 
 export interface FoodListQuery {
