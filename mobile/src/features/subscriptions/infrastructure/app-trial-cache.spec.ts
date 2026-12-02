@@ -1,8 +1,10 @@
 import { queryFirst, run } from '@/shared/infrastructure/database';
 
 import {
+  readCachedEnforced,
   readCachedOwner,
   readCachedTrialEnd,
+  writeCachedEnforced,
   writeCachedOwner,
   writeCachedTrialEnd,
 } from './app-trial-cache';
@@ -62,5 +64,29 @@ describe('owner access cache (device-local, per account, never synced)', () => {
     ]);
     await writeCachedOwner('u1', false);
     expect(run).toHaveBeenLastCalledWith(expect.stringContaining('DELETE'), ['pro-owner:u1']);
+  });
+});
+
+describe('paywall switch cache (device-wide, never synced)', () => {
+  it('reads the last reported switch; anything else is off', async () => {
+    jest.mocked(queryFirst).mockResolvedValueOnce({ value: '1' });
+    await expect(readCachedEnforced()).resolves.toBe(true);
+    expect(queryFirst).toHaveBeenCalledWith(expect.stringContaining('app_metadata'), [
+      'paywall-enforced',
+    ]);
+    jest.mocked(queryFirst).mockResolvedValueOnce({ value: 'yes' });
+    await expect(readCachedEnforced()).resolves.toBe(false);
+    jest.mocked(queryFirst).mockResolvedValueOnce(null);
+    await expect(readCachedEnforced()).resolves.toBe(false);
+  });
+
+  it('stores the switch when on, and clears it when off', async () => {
+    await writeCachedEnforced(true);
+    expect(run).toHaveBeenLastCalledWith(expect.stringContaining('INSERT OR REPLACE'), [
+      'paywall-enforced',
+      '1',
+    ]);
+    await writeCachedEnforced(false);
+    expect(run).toHaveBeenLastCalledWith(expect.stringContaining('DELETE'), ['paywall-enforced']);
   });
 });
