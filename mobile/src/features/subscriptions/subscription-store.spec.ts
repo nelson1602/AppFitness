@@ -39,6 +39,11 @@ function loadHarness(options: {
   cachedTrialEndsAt?: string;
   /** Amendment A item 11: whether the offline cache holds owner access. */
   cachedOwner?: boolean;
+  /**
+   * Amendment A item 12: the paywall switch as the offline cache holds it.
+   * On by default here: this suite is about enforced access.
+   */
+  cachedEnforced?: boolean;
 }): Harness {
   const listeners = new Set<Listener>();
   let generation = 0;
@@ -116,6 +121,8 @@ function loadHarness(options: {
       writeCachedTrialEnd: jest.fn(async () => undefined),
       readCachedOwner: jest.fn(async () => options.cachedOwner ?? false),
       writeCachedOwner: jest.fn(async () => undefined),
+      readCachedEnforced: jest.fn(async () => options.cachedEnforced ?? true),
+      writeCachedEnforced: jest.fn(async () => undefined),
     }));
     jest.doMock('./infrastructure/revenuecat-purchases.adapter', () => ({
       RevenueCatPurchasesAdapter: class {
@@ -164,8 +171,9 @@ function loadHarness(options: {
       holds.set(userId, new Promise<void>((resolve) => (release = resolve)));
       return { release: () => release() };
     },
+    // ADR-P034 Amendment A item 12: the root layout only wires enforcement;
+    // the purchase runtime starts once the (cached or served) switch is on.
     startLikeRootLayout: () => {
-      runtime.initializeSubscriptionPurchases();
       store.initializeSubscriptionAccessEnforcement();
     },
   };
@@ -218,13 +226,17 @@ describe('subscription store session lifecycle (BUG-031)', () => {
   it('makes an active subscriber writable after a cold-start session restoration', async () => {
     const harness = loadHarness({ entitled: [ACCOUNT_A] });
     harness.startLikeRootLayout();
-    expect(harness.access.getEntitlementAccess().mode).toBe('checking');
-
-    // The persisted session is restored after the composition root ran.
-    harness.signIn(ACCOUNT_A);
-    expect(harness.access.getEntitlementAccess()).toEqual({ mode: 'checking', userId: ACCOUNT_A });
     await settle();
 
+    // The persisted session is restored after the composition root ran. The
+    // first provider read fails closed ("checking") until it answers.
+    const held = harness.holdAccess(ACCOUNT_A);
+    harness.signIn(ACCOUNT_A);
+    await settle();
+    expect(harness.access.getEntitlementAccess()).toEqual({ mode: 'checking', userId: ACCOUNT_A });
+
+    held.release();
+    await settle();
     expect(harness.access.getEntitlementAccess()).toEqual({ mode: 'active', userId: ACCOUNT_A });
   });
 
@@ -285,16 +297,106 @@ describe('subscription store session lifecycle (BUG-031)', () => {
   // ADR-P034 Amendment A (FEATURE-023 S-F): the app trial is access too.
   describe('app trial', () => {
     const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
-    const serverTrial = (endsAt: string | null, source: string | null = null) =>
+    const serverTrial = (endsAt: string | null, source: string | null = null, enforced = true) =>
       jest.fn().mockImplementation(async (url: string) =>
         url.endsWith('/subscriptions/status')
           ? {
               ok: true,
               status: 200,
-              json: async () => ({ trial: endsAt ? { endsAt } : null, source }),
+              json: async () => ({ trial: endsAt ? { endsAt } : null, source, enforced }),
             }
           : { ok: true, status: 200 },
       ) as unknown as typeof fetch;
+
+    // ADR-P034 Amendment A item 12: PAYWALL_ENFORCEMENT, read from the server.
+    describe('the paywall switch', () => {
+      it('off: everyone stays unregulated and the store SDK is never started, key or not', async () => {
+        globalThis.fetch = serverTrial(inDays(-200), 'trial', false);
+        const harness = loadHarness({ entitled: [], cachedEnforced: false });
+        harness.startLikeRootLayout();
+        harness.signIn(ACCOUNT_B);
+        await settle();
+
+        expect(harness.access.getEntitlementAccess()).toEqual({
+          mode: 'unregulated',
+          userId: null,
+        });
+        expect(harness.constructed).not.toHaveBeenCalled();
+        expect(harness.store.subscriptionStore.getState().status).toBe('unavailable');
+      });
+
+      it('off from the server wins over an "on" left in the cache', async () => {
+        globalThis.fetch = serverTrial(inDays(-200), 'trial', false);
+        const harness = loadHarness({ entitled: [], cachedEnforced: true });
+        harness.startLikeRootLayout();
+        harness.signIn(ACCOUNT_B);
+        await settle();
+
+        expect(harness.access.getEntitlementAccess().mode).toBe('unregulated');
+      });
+
+      it('a server that does not report the switch counts as off', async () => {
+        globalThis.fetch = jest
+          .fn()
+          .mockImplementation(async (url: string) =>
+            url.endsWith('/subscriptions/status')
+              ? { ok: true, status: 200, json: async () => ({ trial: null, source: null }) }
+              : { ok: true, status: 200 },
+          ) as unknown as typeof fetch;
+        const harness = loadHarness({ entitled: [], cachedEnforced: false });
+        harness.startLikeRootLayout();
+        harness.signIn(ACCOUNT_B);
+        await settle();
+
+        expect(harness.access.getEntitlementAccess().mode).toBe('unregulated');
+        expect(harness.constructed).not.toHaveBeenCalled();
+      });
+
+      it('on in a build without a store key: the trial, then read-only, still apply', async () => {
+        delete process.env[ANDROID_KEY];
+        const ended = inDays(-3);
+        globalThis.fetch = serverTrial(ended);
+        const harness = loadHarness({ entitled: [], cachedEnforced: false });
+        harness.startLikeRootLayout();
+        harness.signIn(ACCOUNT_B);
+        await settle();
+
+        expect(harness.access.getEntitlementAccess()).toEqual({
+          mode: 'read-only',
+          userId: ACCOUNT_B,
+        });
+        expect(harness.access.getAccessEndedAt()).toBe(ended);
+      });
+
+      it('turned on while signed in: the store starts and the account is enforced', async () => {
+        let enforced = false;
+        globalThis.fetch = jest.fn().mockImplementation(async (url: string) =>
+          url.endsWith('/subscriptions/status')
+            ? {
+                ok: true,
+                status: 200,
+                json: async () => ({ trial: { endsAt: inDays(-3) }, source: null, enforced }),
+              }
+            : { ok: true, status: 200 },
+        ) as unknown as typeof fetch;
+        const harness = loadHarness({ entitled: [ACCOUNT_A], cachedEnforced: false });
+        harness.startLikeRootLayout();
+        harness.signIn(ACCOUNT_A);
+        await settle();
+        expect(harness.access.getEntitlementAccess().mode).toBe('unregulated');
+
+        // The next status read (here: an account change back) sees it on.
+        enforced = true;
+        harness.signOut();
+        harness.signIn(ACCOUNT_A);
+        await settle();
+        expect(harness.constructed).toHaveBeenCalledTimes(1);
+        expect(harness.access.getEntitlementAccess()).toEqual({
+          mode: 'active',
+          userId: ACCOUNT_A,
+        });
+      });
+    });
 
     it('makes an account without a store subscription writable during its server trial', async () => {
       globalThis.fetch = serverTrial(inDays(12));

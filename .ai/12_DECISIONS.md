@@ -14820,6 +14820,23 @@ screen still shows its data.
     skipped and the boot log gives counts only, never an address. It is not a
     RevenueCat promotional: testers keep the backoffice grant (owner decision
     2), which expires and is audited.
+12. **One payments switch, in the environment** (owner decision 2026-12-02,
+    Option 1). `PAYWALL_ENFORCEMENT=off|on`, default `off`; any other value
+    stops boot. Off: the paid-write guard refuses nothing and
+    `GET /subscriptions/status` reports `enforced: false`, so the app stays
+    unregulated (everyone at full access): no trial banner or prompt, no
+    read-only, no owner card, purchasing reported unavailable, and the
+    RevenueCat SDK is never started, even in a build that carries the public
+    key. On: the guard enforces items 2, 9 and 11, and the app follows the same
+    answer. The switch replaces "the build has a key" as the phone's trigger
+    and "the provider is enabled" as the server's; `REVENUECAT_PROVIDER` keeps
+    only store mirroring, so `on` with the provider `disabled` runs the trial
+    and read-only with nothing to buy. The phone caches the switch device-wide
+    (one server setting) for offline cold starts; a live server answer always
+    wins over the cache, and a server that does not report it counts as off.
+    A change reaches the phone at its next status read (sign-in, cold start or
+    a new local day). Item 10's build check stays with S-G (#284), held until
+    launch.
 
 **Risks accepted with this amendment.**
 - The app trial asks for no payment method, so trial-to-paid conversion will

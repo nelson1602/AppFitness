@@ -3488,6 +3488,8 @@ After the trial there is no free tier. Without `appfitness_pro`, nothing writes 
 - [ ] S-E Maestro `subscription-expired-readonly.yml` on the emulator; API scope test widened
 - [x] S-F App trial (owner decision 1; order S-F, S-G, S-B, S-C, S-D, S-E approved 2026-11-30): `users.trial_started_at` (migration `20261130120000_app_trial`, existing accounts = creation date); the paid-write authorization accepts an active trial; `GET /subscriptions/status` reports `trial`; the app combines the store entitlement with the server trial (cached per account for offline use, never read-only while the trial is unknown); the day-20 dismissible prompt and the Inicio days-left banner; the frozen instant is the later of the trial end and the store expiry (codex/paywall-s-f)
 - [x] S-O Owner access (ADR-P034 Amendment A item 11, owner request 2026-11-30, before S-G): `PRO_ALLOWLIST_EMAILS` on Railway (never hardcoded) gives listed accounts permanent access in the paid-write authorization and `GET /subscriptions/status` (`state: ACTIVE`, `source: owner`); the app treats them as active (cached offline), with no trial banner or prompt and an "Acceso Pro permanente" card instead of the paywall (codex/paywall-owner-access)
+- [x] S-W The payments switch (ADR-P034 Amendment A item 12, owner decision 2026-12-02): `PAYWALL_ENFORCEMENT=off|on` on Railway, default off; the 402 guard and `GET /subscriptions/status` (`enforced`) follow it, and so does the app (unregulated while off, the RevenueCat SDK never started, cached device-wide for offline). The root layout no longer starts the purchase runtime (codex/paywall-s-b)
+- [ ] Owner, before turning the switch on: decide the trial start for existing accounts. Today it counts from account creation (S-F backfill), so every account older than 30 days goes read-only the day the switch is turned on, unless it has promotional Pro or is a listed owner
 - [ ] S-G Build-time check: a release build without a valid public RevenueCat key fails
 - [ ] Owner, consoles: RevenueCat annual product in offering `default`; Play base plans each with a 10-day free trial for new customers; App Store group with the same introductory offer
 - [ ] Owner: promotional Pro for existing testers from the backoffice before activation (decision 2)
@@ -3599,7 +3601,7 @@ Local notifications at each meal of the plan and on training days, with a "Ya co
 - [x] Perfil → Recordatorios: switches, times, quiet hours, the permission flow (denied → "Abrir ajustes"), read-only notice
 - [ ] Device evidence: Android 13+ permission dialog, a delivered reminder, "Ya comí" opening the log (emulator); watch mirroring on the owner's real devices
 - [ ] New EAS build (native modules); first EAS Update only after a build with `expo-updates` exists
-- [ ] Once FEATURE-023 S-F is on main: cap the window at the app trial's end too
+- [x] Once FEATURE-023 S-F is on main: cap the window at the app trial's end too (`trialAccessEndsAt`, codex/paywall-s-b)
 - [ ] Release checklist: raise `expo.version` on any native change (ADR-P051 item 3); Play Data Safety review for the update check
 
 ---

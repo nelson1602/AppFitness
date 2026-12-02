@@ -11,6 +11,12 @@ import type { EntitlementAccessPublisher } from './subscription.store';
  * It sits between the subscription store and the shared access projection as
  * an `EntitlementAccessPublisher`, so the store and every consumer of the
  * projection stay unchanged.
+ *
+ * The server's paywall switch (`PAYWALL_ENFORCEMENT`, item 12) gates it all:
+ * until the server reports `enforced: true` the projection stays unregulated
+ * (everyone at full access) whatever the store or the trial say. Once on, a
+ * build without a store key counts as "no store subscription", so the trial,
+ * the owner list and read-only still apply.
  */
 
 /** The app shows the trial prompt and banner from this many days left. */
@@ -28,6 +34,12 @@ export interface AccessSourcesState {
    * account with permanent access (ADR-P034 Amendment A item 11).
    */
   readonly trial: ServerAccess | undefined;
+  /**
+   * The server's paywall switch (item 12), device-wide and kept across
+   * accounts: one server setting. `false` until the server (or the cache)
+   * says `true`.
+   */
+  readonly enforced: boolean;
 }
 
 export interface ServerAccess {
@@ -35,7 +47,15 @@ export interface ServerAccess {
   readonly owner: boolean;
 }
 
-const INITIAL: AccessSourcesState = { userId: null, provider: null, trial: undefined };
+const INITIAL: AccessSourcesState = {
+  userId: null,
+  provider: null,
+  trial: undefined,
+  enforced: false,
+};
+
+/** A build with no store key: the provider can never report a subscription. */
+const NO_STORE = { active: false, endedAt: null } as const;
 
 export interface AccessCombiner extends EntitlementAccessPublisher {
   readonly state: StoreApi<AccessSourcesState>;
@@ -44,6 +64,8 @@ export interface AccessCombiner extends EntitlementAccessPublisher {
    * for none) and whether the account is a listed owner.
    */
   setTrial(userId: string, endsAt: string | null, owner?: boolean): void;
+  /** The server's (or the cached) paywall switch (item 12). */
+  setEnforced(enforced: boolean): void;
   /** Re-evaluates the trial against the clock (a new day, a return to the app). */
   republish(): void;
 }
@@ -74,8 +96,8 @@ export function trialDaysLeft(
  * provider's to report. Local reminders stop scheduling past it (ADR-P050).
  */
 export function trialAccessEndsAt(state: AccessSourcesState, nowMs: number): string | null {
-  const { provider, trial } = state;
-  if (provider?.active === true || trial?.owner === true) return null;
+  const { provider, trial, enforced } = state;
+  if (!enforced || provider?.active === true || trial?.owner === true) return null;
   return trialActive(trial?.endsAt, nowMs) ? (trial?.endsAt ?? null) : null;
 }
 
@@ -84,9 +106,15 @@ export function createAccessCombiner(
   now: () => number = Date.now,
 ): AccessCombiner {
   const state = createStore<AccessSourcesState>(() => INITIAL);
+  /** What the store last said about its build: `null` until it said anything. */
+  let storeConfigured: boolean | null = null;
+  /** Whether the projection is currently enforcing (told `configure(true)`). */
+  let enforcing = false;
 
   const publish = () => {
-    const { userId, provider, trial } = state.getState();
+    if (!enforcing) return;
+    const { userId, trial } = state.getState();
+    const provider = storeConfigured === false ? NO_STORE : state.getState().provider;
     if (userId === null || provider === null) return;
     if (provider.active || trial?.owner === true || trialActive(trial?.endsAt, now())) {
       target.set(userId, true);
@@ -99,9 +127,24 @@ export function createAccessCombiner(
     else target.set(userId, false, endedAt);
   };
 
+  /** Enforce only with the server's switch on and the store's build known. */
+  const apply = () => {
+    const want = state.getState().enforced && storeConfigured !== null;
+    if (want !== enforcing) {
+      enforcing = want;
+      target.configure(want);
+      const { userId } = state.getState();
+      if (want && userId !== null) target.begin(userId);
+    }
+    publish();
+  };
+
   return {
     state,
-    configure: (enabled) => target.configure(enabled),
+    configure: (enabled) => {
+      storeConfigured = enabled;
+      apply();
+    },
     begin: (userId) => {
       const current = state.getState();
       // A new provider read for the same account keeps the trial already known.
@@ -110,7 +153,7 @@ export function createAccessCombiner(
         provider: null,
         trial: current.userId === userId ? current.trial : undefined,
       });
-      target.begin(userId);
+      if (enforcing) target.begin(userId);
     },
     set: (userId, active, endedAt = null) => {
       const current = state.getState();
@@ -122,14 +165,19 @@ export function createAccessCombiner(
       publish();
     },
     reset: () => {
-      state.setState(INITIAL);
-      target.reset();
+      // The switch is one server setting: it survives an account change.
+      state.setState({ ...INITIAL, enforced: state.getState().enforced });
+      if (enforcing) target.reset();
     },
     setTrial: (userId, endsAt, owner = false) => {
       const current = state.getState();
       if (current.userId !== null && current.userId !== userId) return;
       state.setState({ userId, provider: current.provider, trial: { endsAt, owner } });
       publish();
+    },
+    setEnforced: (enforced) => {
+      state.setState({ enforced });
+      apply();
     },
     republish: publish,
   };

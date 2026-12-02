@@ -1,6 +1,12 @@
 import { Logger, Module } from '@nestjs/common';
 
 import {
+  describePaywall,
+  PAYWALL_CONFIG,
+  type PaywallConfig,
+  resolvePaywallConfig,
+} from '../../config/paywall.config';
+import {
   describeProAllowlist,
   PRO_ALLOWLIST,
   type ProAllowlist,
@@ -38,6 +44,15 @@ import { ActiveEntitlementGuard } from './presentation/guards/active-entitlement
         new Logger('Subscriptions').log(
           `Payments mode: ${describeRevenueCatMode(config)}`,
         );
+        return config;
+      },
+    },
+    {
+      provide: PAYWALL_CONFIG,
+      useFactory: (): PaywallConfig => {
+        const config = resolvePaywallConfig();
+        // ADR-P034 Amendment A item 12: the switch the app also follows.
+        new Logger('Subscriptions').log(`Paywall: ${describePaywall(config)}`);
         return config;
       },
     },

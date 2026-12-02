@@ -66,6 +66,12 @@ export interface SubscriptionStatusView {
    * nothing.
    */
   source: 'owner' | 'store' | 'trial' | null;
+  /**
+   * The paywall switch, `PAYWALL_ENFORCEMENT` (ADR-P034 Amendment A item 12).
+   * While `false` nothing is enforced and the app shows no trial, read-only or
+   * purchase screen, whatever the fields above say.
+   */
+  enforced: boolean;
 }
 
 export interface ParsedRevenueCatEvent {

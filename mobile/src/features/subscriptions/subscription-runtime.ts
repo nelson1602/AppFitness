@@ -146,6 +146,11 @@ export async function loadServerAppTrial(): Promise<{
   endsAt: string | null;
   /** ADR-P034 Amendment A item 11: a listed owner/staff account. */
   owner: boolean;
+  /**
+   * ADR-P034 Amendment A item 12: the server's paywall switch. Only an
+   * explicit `true` turns it on; a server that does not report it is off.
+   */
+  enforced: boolean;
 }> {
   let owner = requireSessionSnapshot();
   let response: Response;
@@ -161,12 +166,14 @@ export async function loadServerAppTrial(): Promise<{
     const body = (await response.json()) as {
       trial?: { endsAt?: unknown } | null;
       source?: unknown;
+      enforced?: unknown;
     };
     const endsAt = body.trial?.endsAt;
     return {
       userId: owner.userId,
       endsAt: typeof endsAt === 'string' && Number.isFinite(Date.parse(endsAt)) ? endsAt : null,
       owner: body.source === 'owner',
+      enforced: body.enforced === true,
     };
   } catch {
     throw new AppTrialUnavailableError();

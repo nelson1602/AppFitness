@@ -8,6 +8,10 @@ import {
 import { AuditAction, Prisma, SubscriptionWebhookStatus } from '@prisma/client';
 
 import {
+  PAYWALL_CONFIG,
+  type PaywallConfig,
+} from '../../../config/paywall.config';
+import {
   isProOwner,
   PRO_ALLOWLIST,
   type ProAllowlist,
@@ -146,9 +150,19 @@ export class SubscriptionService {
     private readonly config: RevenueCatConfig,
     @Inject(PRO_ALLOWLIST)
     private readonly proAllowlist: ProAllowlist,
+    @Inject(PAYWALL_CONFIG)
+    private readonly paywall: PaywallConfig,
   ) {}
 
   async getStatus(userId: string): Promise<SubscriptionStatusView> {
+    const view = await this.statusFromMirror(userId);
+    // ADR-P034 Amendment A item 12: the app follows the server's switch.
+    return { ...view, enforced: this.paywall.enforced };
+  }
+
+  private async statusFromMirror(
+    userId: string,
+  ): Promise<Omit<SubscriptionStatusView, 'enforced'>> {
     const [row, account] = await Promise.all([
       this.prisma.subscriptionEntitlement.findUnique({ where: { userId } }),
       // ADR-P034 Amendment A: the app trial and owner access, reported beside

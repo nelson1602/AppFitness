@@ -40,6 +40,29 @@ export async function readCachedOwner(userId: string): Promise<boolean> {
   return row?.value === '1';
 }
 
+/**
+ * The server's paywall switch as last reported (ADR-P034 Amendment A item 12),
+ * so an enforced server stays enforced offline. Device-wide, not per account:
+ * it is one server setting, and a second account on the phone must not run
+ * open while its own status loads. Absent means off.
+ */
+const ENFORCED_KEY = 'paywall-enforced';
+
+export async function readCachedEnforced(): Promise<boolean> {
+  const row = await queryFirst<{ value: string }>(`SELECT value FROM app_metadata WHERE key = ?`, [
+    ENFORCED_KEY,
+  ]);
+  return row?.value === '1';
+}
+
+export async function writeCachedEnforced(enforced: boolean): Promise<void> {
+  if (!enforced) {
+    await run(`DELETE FROM app_metadata WHERE key = ?`, [ENFORCED_KEY]);
+    return;
+  }
+  await run(`INSERT OR REPLACE INTO app_metadata (key, value) VALUES (?, ?)`, [ENFORCED_KEY, '1']);
+}
+
 export async function writeCachedOwner(userId: string, owner: boolean): Promise<void> {
   if (!owner) {
     await run(`DELETE FROM app_metadata WHERE key = ?`, [ownerKeyOf(userId)]);

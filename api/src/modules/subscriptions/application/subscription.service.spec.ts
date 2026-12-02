@@ -28,6 +28,8 @@ const TRIAL_ACCOUNT = {
 };
 /** ADR-P034 Amendment A item 11: nobody listed unless a test says so. */
 const NO_OWNERS = resolveProAllowlist({});
+/** ADR-P034 Amendment A item 12: the paywall switch, off (the default). */
+const SWITCH_OFF = { enforced: false };
 
 const activeSnapshot = (): ProviderEntitlementSnapshot => ({
   entitlementId: 'appfitness_pro',
@@ -284,6 +286,7 @@ describe('SubscriptionService', () => {
       provider,
       { provider: 'disabled' },
       NO_OWNERS,
+      SWITCH_OFF,
     );
   });
 
@@ -347,6 +350,7 @@ describe('SubscriptionService', () => {
         { ...provider, enabled: false },
         { provider: 'disabled' },
         NO_OWNERS,
+        SWITCH_OFF,
       );
       await expect(
         off.staffChangePromotional(USER_ID, { grant: 'weekly' }),
@@ -403,6 +407,7 @@ describe('SubscriptionService', () => {
         provider,
         { provider: 'disabled' },
         owners,
+        SWITCH_OFF,
       );
 
     it('reports a listed account ACTIVE from "owner", with no mirror and no trial left', async () => {
@@ -575,11 +580,30 @@ describe('SubscriptionService', () => {
         sandboxAllowedUserIds: new Set<string>(),
       },
       NO_OWNERS,
+      SWITCH_OFF,
     );
     await expect(production.getStatus(USER_ID)).resolves.toMatchObject({
       state: 'INACTIVE',
     });
   });
+
+  // ADR-P034 Amendment A item 12: the app follows the server's switch.
+  it.each([false, true])(
+    'reports the paywall switch (enforced: %s) beside everything else',
+    async (enforced) => {
+      const switched = new SubscriptionService(
+        prisma as unknown as PrismaService,
+        audit as unknown as AuditService,
+        provider,
+        { provider: 'disabled' },
+        NO_OWNERS,
+        { enforced },
+      );
+      await expect(switched.getStatus(USER_ID)).resolves.toMatchObject({
+        enforced,
+      });
+    },
+  );
 
   it('fails reconciliation closed when disabled or when provider lookup fails', async () => {
     Object.defineProperty(provider, 'enabled', { value: false });

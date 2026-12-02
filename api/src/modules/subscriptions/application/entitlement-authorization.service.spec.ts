@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 
+import type { PaywallConfig } from '../../../config/paywall.config';
 import {
   type ProAllowlist,
   resolveProAllowlist,
@@ -13,15 +14,19 @@ import {
 
 /** No owner accounts listed: the case every older test here describes. */
 const NO_OWNERS = resolveProAllowlist({});
+/** The paywall switch (item 12): on in every older test here, which describe enforcement. */
+const SWITCH_ON: PaywallConfig = { enforced: true };
+const SWITCH_OFF: PaywallConfig = { enforced: false };
 
-/** The real service; the owner allowlist defaults to empty in these tests. */
+/** The real service; no owners and the switch on unless a test says otherwise. */
 class EntitlementAuthorizationService extends RealEntitlementAuthorizationService {
   constructor(
     prisma: PrismaService,
     config: RevenueCatConfig,
     allowlist: ProAllowlist = NO_OWNERS,
+    paywall: PaywallConfig = SWITCH_ON,
   ) {
-    super(prisma, config, allowlist);
+    super(prisma, config, allowlist, paywall);
   }
 }
 
@@ -184,15 +189,59 @@ describe('EntitlementAuthorizationService', () => {
     });
   });
 
-  it('keeps paid-write enforcement dormant while the provider is disabled', async () => {
-    const service = new EntitlementAuthorizationService(prisma, {
-      provider: 'disabled',
+  // ADR-P034 Amendment A item 12: PAYWALL_ENFORCEMENT, not the provider.
+  describe('the paywall switch', () => {
+    it('off: nothing is refused, even with the provider on and no access', async () => {
+      const service = new EntitlementAuthorizationService(
+        prisma,
+        enabledConfig(),
+        NO_OWNERS,
+        SWITCH_OFF,
+      );
+
+      await expect(
+        service.assertPaidMutationAllowed(USER_ID),
+      ).resolves.toBeUndefined();
+      expect(findUnique).not.toHaveBeenCalled();
+      expect(findAccount).not.toHaveBeenCalled();
     });
 
-    await expect(
-      service.assertPaidMutationAllowed(USER_ID),
-    ).resolves.toBeUndefined();
-    expect(findUnique).not.toHaveBeenCalled();
+    it('on with the provider disabled: an ended trial is refused (402)', async () => {
+      findUnique.mockResolvedValue(null);
+      const service = new EntitlementAuthorizationService(prisma, {
+        provider: 'disabled',
+      });
+
+      await expect(
+        service.assertPaidMutationAllowed(USER_ID),
+      ).rejects.toMatchObject({
+        status: HttpStatus.PAYMENT_REQUIRED,
+      });
+    });
+
+    it('on with the provider disabled: a running trial and a listed owner pass', async () => {
+      findUnique.mockResolvedValue(null);
+      findAccount.mockResolvedValue({ trialStartedAt: new Date() });
+      const trial = new EntitlementAuthorizationService(prisma, {
+        provider: 'disabled',
+      });
+      await expect(
+        trial.assertPaidMutationAllowed(USER_ID),
+      ).resolves.toBeUndefined();
+
+      findAccount.mockResolvedValue({
+        ...PAST_TRIAL,
+        email: 'Owner@Example.com',
+      });
+      const owner = new EntitlementAuthorizationService(
+        prisma,
+        { provider: 'disabled' },
+        resolveProAllowlist({ PRO_ALLOWLIST_EMAILS: 'owner@example.com' }),
+      );
+      await expect(
+        owner.assertPaidMutationAllowed(USER_ID),
+      ).resolves.toBeUndefined();
+    });
   });
 
   it.each([

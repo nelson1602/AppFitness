@@ -12,10 +12,7 @@ import { registerDayRollover } from '@/features/dashboard/application/use-home-d
 import { EvaluationGateRedirect } from '@/features/evaluation/presentation/evaluation-gate-redirect';
 import { registerNutritionSyncAppliers } from '@/features/nutrition';
 import { registerProgressSyncAppliers } from '@/features/progress';
-import {
-  initializeSubscriptionAccessEnforcement,
-  initializeSubscriptionPurchases,
-} from '@/features/subscriptions';
+import { initializeSubscriptionAccessEnforcement } from '@/features/subscriptions';
 import { registerWeeklyPlanSyncAppliers } from '@/features/weekly-plan/infrastructure/sync-appliers';
 import { registerWellnessSyncAppliers } from '@/features/wellness';
 import { registerProfileSyncAppliers } from '@/features/profile';
@@ -34,7 +31,8 @@ import { holdSplashForBrandFonts, useBrandFonts, useTheme } from '@/shared/theme
 // Monitoring is a no-op unless the build injects a Sentry DSN
 // (ADR-P010) — dev, tests, and E2E builds run without it.
 initMonitoring();
-initializeSubscriptionPurchases();
+// ADR-P034 Amendment A item 12: the purchase runtime (RevenueCat SDK) starts
+// only once the server's paywall switch is on; this wires access to it.
 initializeSubscriptionAccessEnforcement();
 // ADR-P034 Amendment A: the read-only view clock's "first seen" fallback.
 startReadOnlySinceTracking();
