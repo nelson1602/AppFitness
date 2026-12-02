@@ -33,12 +33,75 @@ import { MEAL_SLOTS } from './meal-plan';
  *    swap; a swap that does not fit in what is left is not made (v1.1.0).
  * 5. remaining ≤ 0: every pending meal says the day is covered and offers one
  *    light option of at most 100 kcal, or skipping it.
+ * 6. A ceiling per meal (v1.4.0, Addendum BUG-060): a pending meal scaled up
+ *    never passes the lower of 1.5 × its kcal as planned today and a share of
+ *    the day's target (merienda 20 %, the others 40 %), and never drops below
+ *    what was planned because of it. What a meal cannot take goes to the other
+ *    pending meals, in proportion to their plan and under their own ceilings;
+ *    what none can take is not planned today (`unplacedCalories`): the
+ *    existing day-to-day carry-over may add it back on the coming days.
  *
  * Deleting a logged food lowers "consumed", so the overlay recomputes to the
  * plan as it was: nothing is stored. Pure and deterministic: identical inputs
  * give deep-equal outputs. Wellness wording only.
  */
-export const MEAL_REBALANCE_RULE_VERSION = 'meal-rebalance@1.3.0';
+export const MEAL_REBALANCE_RULE_VERSION = 'meal-rebalance@1.4.0';
+
+/** v1.4.0: a pending meal scaled up keeps to at most this × its kcal as planned today. */
+export const MAX_MEAL_SCALE = 1.5;
+/** v1.4.0: …and at most this share of the day's target. */
+export const MAX_MEAL_SHARE: Readonly<Record<MealSlot, number>> = {
+  BREAKFAST: 0.4,
+  LUNCH: 0.4,
+  SNACK: 0.2,
+  DINNER: 0.4,
+};
+
+/**
+ * v1.4.0: the most kcal a pending meal may be given today — the lower of the
+ * two ceilings, but never less than the meal as planned.
+ */
+export function mealCeiling(slot: MealSlot, plannedCalories: number, target: number): number {
+  const ceiling = Math.min(plannedCalories * MAX_MEAL_SCALE, target * MAX_MEAL_SHARE[slot]);
+  return Math.max(plannedCalories, ceiling);
+}
+
+/**
+ * v1.4.0: shares `available` kcal among meals in proportion to their plan, each
+ * under its ceiling; what a capped meal cannot take goes to the others. Returns
+ * each meal's budget and what no meal could take.
+ */
+export function shareUnderCeilings(
+  meals: readonly { planned: number; ceiling: number }[],
+  available: number,
+): { budgets: number[]; unplaced: number } {
+  const budgets = meals.map(() => 0);
+  const capped = meals.map(() => false);
+  let left = available;
+  // Each round caps at least one more meal or places everything left.
+  for (let round = 0; round <= meals.length && left > EPS; round += 1) {
+    const open = meals.map((_, i) => i).filter((i) => !capped[i]);
+    const weight = open.reduce((sum, i) => sum + meals[i].planned, 0);
+    if (open.length === 0 || weight <= 0) break;
+    let placed = 0;
+    for (const i of open) {
+      const want = budgets[i] + (left * meals[i].planned) / weight;
+      if (want >= meals[i].ceiling - EPS) {
+        placed += meals[i].ceiling - budgets[i];
+        budgets[i] = meals[i].ceiling;
+        capped[i] = true;
+      }
+    }
+    if (placed === 0) {
+      // No meal reached its ceiling: everything left fits proportionally.
+      for (const i of open) budgets[i] += (left * meals[i].planned) / weight;
+      left = 0;
+      break;
+    }
+    left -= placed;
+  }
+  return { budgets, unplaced: Math.max(0, left) };
+}
 
 /** Pending meals at most 5 % under what is left (never over it) are kept as planned. */
 export const REBALANCE_TOLERANCE = 0.05;
@@ -148,6 +211,12 @@ export interface DayRebalance {
    * not plan, so a covered day plans exactly its target.
    */
   plannedTotalCalories: number;
+  /**
+   * v1.4.0: kcal left today that no pending meal can take under its ceiling
+   * (step 6), rounded; 0 when everything fits. Not planned today — the
+   * day-to-day carry-over may add it back on the coming days.
+   */
+  unplacedCalories: number;
 }
 
 const r1 = (n: number): number => Math.round(n * 10) / 10;
@@ -323,6 +392,7 @@ export function rebalanceDay(input: RebalanceInput): DayRebalance {
     consumedCalories: consumed,
     remainingCalories: remaining,
     fittedPlan: today.fitted ? today.meals : [],
+    unplacedCalories: 0,
   } as const;
   const asPlanned = (): RebalancedMeal[] =>
     today.fitted
@@ -423,6 +493,17 @@ export function rebalanceDay(input: RebalanceInput): DayRebalance {
     rest.reduce((sum, meal) => sum + meal.totals.proteinG, 0),
   );
 
+  // 6. v1.4.0: no meal scaled past its ceiling; what one cannot take goes to the
+  // others, and what none can take is not planned today.
+  const shared = shareUnderCeilings(
+    rest.map((meal) => ({
+      planned: meal.totals.calories,
+      ceiling: mealCeiling(meal.slot, meal.totals.calories, target),
+    })),
+    Math.max(0, restScale * restPlanned),
+  );
+  const budgetOf = new Map(rest.map((meal, i) => [meal.slot, shared.budgets[i]]));
+
   const meals = pending.map((meal): RebalancedMeal => {
     const plannedCalories = meal.totals.calories;
     const lighter = swaps.get(meal.slot);
@@ -437,9 +518,15 @@ export function rebalanceDay(input: RebalanceInput): DayRebalance {
         plannedCalories,
       };
     }
-    const budget = plannedCalories * restScale;
+    const budget = budgetOf.get(meal.slot) ?? plannedCalories * restScale;
+    // v1.4.0: a meal held at its ceiling grows less than the day's scale, so its
+    // protein foods grow no more than the meal itself (the others keep a share).
+    const factor =
+      restScale > 1 && plannedCalories > 0
+        ? Math.min(proteinFactor, budget / plannedCalories)
+        : proteinFactor;
     return {
-      ...portioned(meal, budget, proteinFactor),
+      ...portioned(meal, budget, factor),
       status: budget < MIN_MEAL_KCAL ? 'optional' : 'scaled',
       plannedCalories,
     };
@@ -451,5 +538,6 @@ export function rebalanceDay(input: RebalanceInput): DayRebalance {
     scale,
     meals,
     plannedTotalCalories: Math.min(target, consumed + kcalOf(meals)),
+    unplacedCalories: Math.round(shared.unplaced),
   };
 }

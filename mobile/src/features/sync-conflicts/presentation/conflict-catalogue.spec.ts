@@ -242,9 +242,10 @@ describe('catalogue parity', () => {
   // ADR-P052: the weekly Coach report (+38), and the nine strings of the old
   // "Semanas anteriores" sheet it replaces (−9) (+29, 2083); then its Inicio
   // card (+5, 2088), then a moved session not yet done (+1, 2089).
-  it('reaches 2089 keys in each language — 1781 shipped plus a 308-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2089);
-    expect(Object.keys(es)).toHaveLength(2089);
+  // BUG-060: kcal no meal can take today (+1, 2090).
+  it('reaches 2090 keys in each language — 1781 shipped plus a 309-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2090);
+    expect(Object.keys(es)).toHaveLength(2090);
     expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(166);
   });
 

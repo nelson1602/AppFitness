@@ -15377,6 +15377,20 @@ Status: proposed with the BUG-056 PR; the owner accepts it with that PR (text ap
 - **S5 Display.** A Registrado slot shows "Registrado ✓" / "Logged ✓" in place of "Lo comí". It offers no "Lo comí", skip or light option, and its plan kcal reads like a closed meal's. Comido keeps "Comido ✓". This applies to every saved day of the current week, not only today (owner, 2026-11-27): the day the food log has loaded is read live, the week's other days as the weekly plan last loaded them.
 - **S6 Undo (amends B9).** Deleting the last item that made a slot Registrado makes it pending again, and the rebalance reruns. Nothing is stored to undo.
 
+### Addendum BUG-060 — A ceiling per meal in the rebalance (proposed 2026-12-01, owner decisions)
+
+Status: proposed with the BUG-060 PR; the owner accepts it with that PR (decisions approved 2026-12-01). Rule `meal-rebalance@1.4.0`. Carry-over `carry-over@1.1.0` is unchanged. No schema change. Code: `nutrition/domain/meal-rebalance.ts`; tests: `meal-rebalance.ceiling.spec.ts`, `rebalance-ui.spec.tsx`.
+
+**Found on the emulator (2026-12-01).** With breakfast and lunch eaten and dinner skipped, the only pending meal, merienda, was scaled by "what's left ÷ what's planned" (≈ 3.3×) to about 1,050 kcal. The rule had no ceiling per meal.
+
+- **M1 Ceiling (owner decision 1).** A pending meal scaled up gets at most the lower of 1.5 × its kcal as planned today and a share of the day's target: merienda 20 %, breakfast, lunch and dinner 40 %. It never drops below what was planned because of the ceiling, and scaling down is unchanged.
+- **M2 Redistribute.** What a meal can't take goes to the other pending meals today, in proportion to their plan and under their own ceilings, until everything is placed or every pending meal is at its ceiling (`shareUnderCeilings`).
+- **M3 What doesn't fit today (owner decision 2).** When every pending meal is at its ceiling, the rest is not planned today: `unplacedCalories` on the rebalance.
+  - Nutrición's day header says "{kcal} no caben hoy en tus comidas. Mañana el iCoach puede subir un poco tu meta."
+  - The existing carry-over (v11-B, C1–C9) may add it back on the coming days, with its caps (10 % a day over 3 days), its "day looks complete" check (C3) and its safe minimum (C5). If C3 isn't met, nothing carries over.
+- **M4 Protein.** A meal held at its ceiling grows less than the day's scale, so its protein-rich foods grow no more than the meal itself and its other foods keep a share. Meals that aren't capped portion exactly as in v1.3.0.
+- **M5 Unchanged.** The 150 kcal smallest meal and the lighter dish (B4), the light option on a covered day, quarter-serving portions, today's fitted plan (v11-A) and "never more than what is left".
+
 ### Consequences
 
 - **Positive:** the design's coaching promises become real, tested behaviour.

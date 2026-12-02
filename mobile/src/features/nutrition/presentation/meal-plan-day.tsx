@@ -84,6 +84,8 @@ export interface ViewDay {
     status: DayRebalance['status'];
     consumedCalories: number;
     targetCalories: number;
+    /** Addendum BUG-060: kcal no open meal can take today (carry-over may add them back). */
+    unplacedCalories?: number;
   };
   /** Today only (Addendum v11-B): the day-to-day carry-over sentence's data. */
   carryOver?: CarryOverMessage | null;
@@ -581,6 +583,14 @@ export function MealPlanPanel({
                 target: formatKcalQuantity(day.rebalance.targetCalories, language),
               },
             )}
+          </AppText>
+        ) : null}
+        {(day.rebalance?.unplacedCalories ?? 0) > 0 ? (
+          // Addendum BUG-060: what no meal can take today, and where it goes.
+          <AppText testID="plan-rebalance-unplaced" tone="onStageVariant" variant="caption">
+            {interpolate(t('nutrition.rebalance.unplaced'), {
+              kcal: formatKcalQuantity(day.rebalance?.unplacedCalories ?? 0, language),
+            })}
           </AppText>
         ) : null}
       </View>

@@ -1375,6 +1375,8 @@ export const es = {
   'nutrition.rebalance.before': 'antes',
   'nutrition.rebalance.dayAdjusted':
     'Llevas {consumed} de {target}. El iCoach ajustó tus comidas pendientes.',
+  'nutrition.rebalance.unplaced':
+    '{kcal} no caben hoy en tus comidas. Mañana el iCoach puede subir un poco tu meta.',
   'nutrition.rebalance.dayCovered':
     'Llevas {consumed} de {target}. Ya cubriste tus calorías de hoy.',
   'nutrition.rebalance.preview':
