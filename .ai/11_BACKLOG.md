@@ -3608,6 +3608,58 @@ Local notifications at each meal of the plan and on training days, with a "Ya co
 
 ---
 
+## [BUG-061] Perfil Shows Raw Package Ids as the Health Connect Source
+
+Status: Fixed on codex/hc-source-friendly-name (not pushed)
+Priority: P2
+Type: Bug
+Owner: Mobile
+Created: 2026-12-02
+Updated: 2026-12-02
+
+### Description
+
+Perfil → "Reloj y Health Connect" showed raw package ids as "Fuente de datos" and in the option pills, for example `com.android.healthconnect.phone.jf82649…` for the phone's own data. Only five apps had readable names. See ADR-P048 Amendment 2.
+
+### Acceptance Criteria
+
+- [x] The phone's own data reads "Teléfono (Health Connect)" / "Phone (Health Connect)", matched by prefix.
+- [x] Known apps: Samsung Health, Google Fit, Huawei Health, Honor, Fitbit, Garmin Connect, Mi Fitness, Zepp, Zepp Life, WHOOP.
+- [x] Any other app reads "Otra app (Health Connect)" / "Other app (Health Connect)"; two such apps are numbered.
+- [x] Package names appear only under the collapsed "Detalles técnicos" / "Technical details".
+- [x] Which origin is read (`health-source@1.0.0`) is unchanged.
+
+### Related Documents
+
+ADR-P048 (Amendments 1 and 2)
+
+---
+
+## [TASK] Health Connect Source: the App's Own Name from Android (Native)
+
+Status: Open — needs an ADR first (owner chose Option A for BUG-061)
+Priority: P3
+Type: Task
+Owner: Mobile
+Created: 2026-12-02
+Updated: 2026-12-02
+
+### Description
+
+An app not in BUG-061's list reads "Otra app (Health Connect)". It could show its real name from `PackageManager.getApplicationLabel`. No installed library offers this: react-native-health-connect 4.1.3, expo-application and expo-device were checked. It needs:
+
+1. a local Expo native module (`mobile/modules/app-label`, Kotlin), the repo's first;
+2. a config plugin adding a manifest `<queries>` entry for the Health Connect rationale intent (`androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE`). Android 11+ package visibility hides other apps' labels without it. Not `QUERY_ALL_PACKAGES`, which Google Play restricts;
+3. a native build (new versionCode) and a device check.
+
+### Acceptance Criteria
+
+- [ ] ADR (ADR-P048 amendment or a new ADR) accepted for the native module and the manifest entry.
+- [ ] Unknown apps show the label Android returns. "Otra app (Health Connect)" remains only when the label can't be read (or on Web/iOS).
+- [ ] The package name still appears only under "Detalles técnicos".
+
+---
+
 ## [BUG-059] Food Search Shows English USDA Names in Spanish
 
 Status: Fixed on codex/bug059-spanish-food-names (not pushed)

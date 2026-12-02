@@ -345,7 +345,7 @@ describe('Perfil data source (ADR-P048 amendment)', () => {
     expect(mockSetSource).toHaveBeenLastCalledWith(null);
   });
 
-  it('an unknown app shows its package name; a pick with no data today stays listed', async () => {
+  it('an unknown app shows "Otra app"; a pick with no data today stays listed', async () => {
     useHealthConnectStore.setState({
       sources: [{ packageName: 'com.example.tracker', isWatch: false, steps: 10 }],
       source: 'com.garmin.android.apps.connectmobile',
@@ -353,11 +353,68 @@ describe('Perfil data source (ADR-P048 amendment)', () => {
     });
     await render(<HealthConnectSettings status="connected" />);
     expect(screen.getByTestId('profile-health-source-com.example.tracker')).toHaveTextContent(
-      'com.example.tracker',
+      'Otra app (Health Connect)',
     );
     expect(
       screen.getByTestId('profile-health-source-com.garmin.android.apps.connectmobile'),
     ).toHaveProp('accessibilityState', { disabled: false, selected: true });
+  });
+
+  describe('BUG-061: no package name outside "Detalles técnicos"', () => {
+    const PHONE = 'com.android.healthconnect.phone.jf82649a1';
+    beforeEach(() => {
+      useHealthConnectStore.setState({
+        sources: [
+          { packageName: PHONE, isWatch: false, steps: 900 },
+          { packageName: 'com.example.tracker', isWatch: false, steps: 10 },
+        ],
+        source: PHONE,
+        pickedSource: null,
+      });
+    });
+
+    it('the phone reads "Teléfono (Health Connect)" in the current line and its pill', async () => {
+      await render(<HealthConnectSettings status="connected" />);
+      expect(screen.getByTestId('profile-health-source-current')).toHaveTextContent(
+        'Fuente de datos: Teléfono (Health Connect)',
+      );
+      expect(screen.getByTestId(`profile-health-source-${PHONE}`)).toHaveTextContent(
+        'Teléfono (Health Connect)',
+      );
+      expect(screen.queryByText(/com\.android|com\.example/)).toBeNull();
+      expect(screen.queryByTestId('profile-health-source-details')).toBeNull();
+    });
+
+    it('"Detalles técnicos" opens to show each id with its name, and closes', async () => {
+      await render(<HealthConnectSettings status="connected" />);
+      const toggle = screen.getByTestId('profile-health-source-details-toggle');
+      expect(toggle).toHaveTextContent('Detalles técnicos');
+      expect(toggle).toHaveProp('accessibilityState', { expanded: false });
+      await fireEvent.press(toggle);
+      expect(toggle).toHaveProp('accessibilityState', { expanded: true });
+      expect(screen.getByTestId(`profile-health-source-details-${PHONE}`)).toHaveTextContent(
+        `Teléfono (Health Connect): ${PHONE}`,
+      );
+      expect(
+        screen.getByTestId('profile-health-source-details-com.example.tracker'),
+      ).toHaveTextContent('Otra app (Health Connect): com.example.tracker');
+      await fireEvent.press(toggle);
+      expect(screen.queryByTestId('profile-health-source-details')).toBeNull();
+    });
+
+    it('English names', async () => {
+      mockLanguage = 'en';
+      await render(<HealthConnectSettings status="connected" />);
+      expect(screen.getByTestId('profile-health-source-current')).toHaveTextContent(
+        'Data source: Phone (Health Connect)',
+      );
+      expect(screen.getByTestId('profile-health-source-com.example.tracker')).toHaveTextContent(
+        'Other app (Health Connect)',
+      );
+      expect(screen.getByTestId('profile-health-source-details-toggle')).toHaveTextContent(
+        'Technical details',
+      );
+    });
   });
 
   it('hidden when nothing was found and nothing picked, and when not connected', async () => {

@@ -249,9 +249,11 @@ describe('catalogue parity', () => {
   // ADR-P034 Amendment A item 11: the owner-access card (+2, 2148).
   // FEATURE-023 S-B: the "Activa Pro" notification and the watch card's
   // last-sync line and read-only body (+4, 2152).
-  it('reaches 2152 keys in each language — 1781 shipped plus a 371-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2152);
-    expect(Object.keys(es)).toHaveLength(2152);
+  // BUG-061: Health Connect source names for the phone and unknown apps, and
+  // "Detalles técnicos" with its line (+4, 2156).
+  it('reaches 2156 keys in each language — 1781 shipped plus a 375-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2156);
+    expect(Object.keys(es)).toHaveLength(2156);
     expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(166);
   });
 

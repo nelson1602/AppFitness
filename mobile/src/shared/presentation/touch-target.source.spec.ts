@@ -171,8 +171,9 @@ const REGISTRY: Record<string, readonly Rule[]> = {
     'floor-both',
     'floor',
   ],
-  // ADR-P048 amendment 1: the data-source radio pills, drawn like the language pills.
-  'src/features/health-connect/presentation/HealthSourcePicker.tsx': ['floor'],
+  // ADR-P048 amendment 1: the data-source radio pills, drawn like the language pills;
+  // BUG-061: the "Detalles técnicos" toggle.
+  'src/features/health-connect/presentation/HealthSourcePicker.tsx': ['floor', 'floor-both'],
   'src/features/workout/presentation/RoutineBuilder.tsx': ['content', 'content'],
   'src/features/workout/presentation/WorkoutLogScreen.tsx': ['floor', 'content'],
   'src/shared/localization/language-selector.tsx': ['floor'],
@@ -220,8 +221,9 @@ it('classifies every production Pressable, and only those', () => {
 // ADR-P048 amendment 1: the Health Connect data-source pills (one).
 // ADR-P050: the reminder settings' switch row (one).
 // ADR-P053: a Coach question's header and its "¿Por qué?" (two).
-it('counts exactly 60 production Pressables', () => {
-  expect(discovered.reduce((total, { sites }) => total + sites.length, 0)).toBe(60);
+// BUG-061: the data source's "Detalles técnicos" toggle (one).
+it('counts exactly 61 production Pressables', () => {
+  expect(discovered.reduce((total, { sites }) => total + sites.length, 0)).toBe(61);
 });
 
 describe.each(

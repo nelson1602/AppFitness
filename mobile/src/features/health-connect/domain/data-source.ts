@@ -45,24 +45,71 @@ export function chooseSource(
   return [...pool].sort(mostSteps)[0].packageName;
 }
 
-/** Known apps' display names; any other origin shows its package name. */
+/** Known apps' display names (brand names, not translated). */
 const KNOWN_SOURCES: Readonly<Record<string, string>> = {
   'com.sec.android.app.shealth': 'Samsung Health',
   'com.google.android.apps.fitness': 'Google Fit',
   'com.huawei.health': 'Huawei Health',
   'com.fitbit.FitbitMobile': 'Fitbit',
   'com.garmin.android.apps.connectmobile': 'Garmin Connect',
+  'com.xiaomi.wearable': 'Mi Fitness',
+  'com.huami.watch.hmwatchmanager': 'Zepp',
+  'com.xiaomi.hm.health': 'Zepp Life',
+  'com.whoop.android': 'WHOOP',
 };
 /** Honor's app is named differently per language ("Salud" / "Health"). */
 export const HONOR_HEALTH_PACKAGE = 'com.hihonor.health';
+/**
+ * Data the phone itself records through Health Connect. Its origin carries a
+ * per-device suffix (`com.android.healthconnect.phone.<id>`), so it is matched
+ * by prefix.
+ */
+export const HEALTH_CONNECT_PHONE_PREFIX = 'com.android.healthconnect.phone';
+
+/** Localized names for the origins whose name depends on the language. */
+export interface SourceLabels {
+  /** Honor's app: "Honor Salud" / "Honor Health". */
+  honor: string;
+  /** The phone's own Health Connect data. */
+  phone: string;
+  /** Any app not known above; a package name is never shown (BUG-061). */
+  other: string;
+}
+
+const isPhone = (packageName: string) =>
+  packageName === HEALTH_CONNECT_PHONE_PREFIX ||
+  packageName.startsWith(`${HEALTH_CONNECT_PHONE_PREFIX}.`);
+
+/** The name to show for one origin. Never the package name. */
+export function sourceLabel(packageName: string, labels: SourceLabels): string {
+  if (packageName === HONOR_HEALTH_PACKAGE) return labels.honor;
+  if (isPhone(packageName)) return labels.phone;
+  return KNOWN_SOURCES[packageName] ?? labels.other;
+}
 
 /**
- * The name to show for an origin. `honorLabel` is the localized name of
- * Honor's app; brand names are not translated.
+ * Names for a list of origins, one per package. Origins that would share a
+ * name (two unknown apps, say) are numbered "… 1", "… 2" in package-name
+ * order, so every option stays distinguishable and the numbering is the same
+ * for the same packages.
  */
-export function sourceLabel(packageName: string, honorLabel: string): string {
-  if (packageName === HONOR_HEALTH_PACKAGE) return honorLabel;
-  return KNOWN_SOURCES[packageName] ?? packageName;
+export function sourceLabelMap(
+  packageNames: readonly string[],
+  labels: SourceLabels,
+): Map<string, string> {
+  const unique = [...new Set(packageNames)].sort((a, b) => a.localeCompare(b));
+  const byLabel = new Map<string, string[]>();
+  for (const packageName of unique) {
+    const label = sourceLabel(packageName, labels);
+    byLabel.set(label, [...(byLabel.get(label) ?? []), packageName]);
+  }
+  const result = new Map<string, string>();
+  for (const [label, packages] of byLabel) {
+    packages.forEach((packageName, index) =>
+      result.set(packageName, packages.length > 1 ? `${label} ${index + 1}` : label),
+    );
+  }
+  return result;
 }
 
 export interface OriginSession {
