@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 
 import { loadHomeData, useHomeData } from '@/features/dashboard/application/use-home-data';
@@ -11,7 +11,8 @@ import { Banner } from '@/shared/presentation';
 
 import { canSeedDevHistory } from '@/features/weekly-plan/application/dev-history-seed';
 import { useWeeklyPlanStore } from '@/features/weekly-plan/application/weekly-plan.store';
-import { PastWeeksPanel } from '@/features/weekly-plan/presentation/PastWeeksPanel';
+import { useWeeklyReportStore } from '@/features/weekly-report/application/weekly-report.store';
+import { PastWeeksPanel } from '@/features/weekly-report/presentation/PastWeeksPanel';
 
 import { useProgressStore } from '../application/progress.store';
 import { buildMeasurementTiles, buildWeekSummary, buildWeightChart } from '../domain/progress-tab';
@@ -21,7 +22,8 @@ import { MeasurementsPanel, WeekSummaryPanel, WeightPanel } from './ProgressTabP
  * The Progreso tab (ADR-P039; v8.1 restores the approved prototype): "Peso"
  * with the weight line against the target and today's weight inline,
  * "Medidas" against about four weeks ago, "Resumen de la semana" with
- * workouts, volume and average kcal, then "Semanas anteriores" (ADR-P042).
+ * workouts, volume and average kcal, then "Semanas anteriores" (ADR-P042),
+ * whose rows open each week's Coach report (ADR-P052).
  * Every number comes from the existing stores through the pure read models in
  * `domain/progress-tab`; the full progress screen stays at `/progress-log`.
  */
@@ -35,7 +37,8 @@ export function ProgressTab() {
   const targetWeightKg = useGoalStore((s) => s.goal?.targetWeightKg ?? null);
   const today = useLocalDay((s) => s.today);
   const { summary, currentWeightKg } = useHomeData();
-  const pastWeeks = useWeeklyPlanStore((s) => s.pastWeeks);
+  const reports = useWeeklyReportStore((s) => s.history);
+  const currentReport = useWeeklyReportStore((s) => s.current);
   const seedHistory = useWeeklyPlanStore((s) => s.seedHistory);
   const weekStart = isoWeekStart(today);
 
@@ -43,8 +46,8 @@ export function ProgressTab() {
     useCallback(() => {
       loadHomeData();
       void useProgressStore.getState().loadWeekActivity(weekStart);
-      // ADR-P042: plan vs. done for every past week with a saved plan.
-      void useWeeklyPlanStore.getState().loadHistory();
+      // ADR-P042 / ADR-P052: every past week's Coach report (plan vs. done).
+      void useWeeklyReportStore.getState().load();
     }, [weekStart]),
   );
 
@@ -87,10 +90,17 @@ export function ProgressTab() {
       <MeasurementsPanel tiles={buildMeasurementTiles(bodyMeasurements)} />
       <WeekSummaryPanel week={week} />
       <PastWeeksPanel
+        current={currentReport}
+        onOpen={(week) => router.push({ pathname: '/weekly-report', params: { week } })}
         onSeed={
-          canSeedDevHistory() ? () => void seedHistory(t('workout.log.defaultName')) : undefined
+          canSeedDevHistory()
+            ? () =>
+                void seedHistory(t('workout.log.defaultName')).then(() =>
+                  useWeeklyReportStore.getState().load(),
+                )
+            : undefined
         }
-        weeks={pastWeeks}
+        reports={reports}
       />
     </TabScreen>
   );

@@ -63,6 +63,8 @@ export async function loadWeekLogs(userId: string, planIds: readonly string[]): 
       localDate: localDateOf(log.startedAt),
       finished: log.finishedAt !== null,
       planLink: log.planLink,
+      id: log.id,
+      startedAt: log.startedAt,
     })),
     mealSlotsDone: new Set(slots),
     caloriesByDate: new Map(
@@ -259,42 +261,6 @@ export async function regenerateCurrentWeek(
     notes,
     now.toISOString(),
   );
-}
-
-/** One row of "Semanas anteriores" with the note the iCoach wrote for the next week. */
-export interface PastWeek {
-  adherence: WeekAdherence;
-  /** The notes of the plan that FOLLOWED this week: what the iCoach adjusted. */
-  nextWeekNotes: WeeklyPlan['notes'];
-}
-
-/** Past weeks, newest first (ADR-P042 D7). Weeks without a saved plan are not shown. */
-export async function loadPastWeeks(now: Date = new Date()): Promise<PastWeek[]> {
-  const userId = requireUserId();
-  const weekStart = weekStartOf(localDateOf(now.toISOString()));
-  const past = await listPastPlanRevisions(userId, weekStart);
-  if (past.length === 0) return [];
-  const current = await listWeekRevisions(userId, weekStart);
-  const all = [...past, ...current];
-  const logs = await loadWeekLogs(
-    userId,
-    past.map((revision) => revision.id),
-  );
-
-  const byWeek = new Map<string, WeeklyPlan[]>();
-  for (const revision of past) {
-    byWeek.set(revision.weekStart, [...(byWeek.get(revision.weekStart) ?? []), revision]);
-  }
-  const weeks: PastWeek[] = [];
-  for (const [week, revisions] of [...byWeek.entries()].sort((a, b) => b[0].localeCompare(a[0]))) {
-    const adherence = computeWeekAdherence(revisions, logs);
-    if (!adherence) continue;
-    const next = all
-      .filter((revision) => revision.weekStart === addDays(week, 7))
-      .sort((a, b) => a.revision - b.revision)[0];
-    weeks.push({ adherence, nextWeekNotes: next?.notes ?? [] });
-  }
-  return weeks;
 }
 
 /** This week's adherence so far, for the current plan. */

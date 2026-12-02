@@ -9,6 +9,8 @@ import {
 } from '@/features/nutrition/presentation/use-today-rebalance';
 import { type CoachChange, latestCoachChange } from '@/features/weekly-plan/domain/realtime-recalc';
 import { PlanChangePrompt } from '@/features/weekly-plan/presentation/PlanChangePrompt';
+import { useWeeklyReportStore } from '@/features/weekly-report/application/weekly-report.store';
+import { WeeklyReportCard } from '@/features/weekly-report/presentation/WeeklyReportCard';
 import { useLocalization } from '@/shared/localization';
 import { Banner } from '@/shared/presentation';
 
@@ -31,7 +33,8 @@ import {
  *
  * Everything the old dashboard also carried (setup checklist, sync, the email
  * reminder, the full recommendation list, subscription) lives in Perfil →
- * "Cuenta y ajustes" now; nothing was removed.
+ * "Cuenta y ajustes" now; nothing was removed. ADR-P052 adds one timely card
+ * above them: the weekly Coach report, Sunday to Tuesday.
  */
 export function DashboardScreen() {
   const { t } = useLocalization();
@@ -60,6 +63,8 @@ export function DashboardScreen() {
     useCallback(() => {
       void refresh();
       loadHomeData();
+      // ADR-P052 slice 2: the weekly report card.
+      void useWeeklyReportStore.getState().load();
     }, [refresh]),
   );
 
@@ -78,6 +83,8 @@ export function DashboardScreen() {
   return (
     <TabScreen>
       <PlanChangePrompt />
+      {/* ADR-P052 slice 2: only Sunday to Tuesday, until the report is opened. */}
+      <WeeklyReportCard />
       <GoalCard goalType={goalType} summary={summary} />
       <CoachCard
         carryOver={carryOver}

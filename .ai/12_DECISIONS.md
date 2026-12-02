@@ -14967,7 +14967,7 @@ Each package is installed with `npx expo install` at the SDK 57-compatible versi
 | Animation | `react-native-reanimated` | installed, unused, approved | ADR-P035 D5 |
 | Gradient text ("cuenta." in the login headline) | `@react-native-masked-view/masked-view` | not installed | **Amendment 2026-10-22 (owner):** masks a gradient fill to text shapes on native. On Web, where masked text may not render, the text falls back to solid `cyan`. Masked text keeps a plain `Text` accessibility name, and its colours are contrast-gated at both gradient endpoints. |
 
-**Explicitly not added:** `expo-linear-gradient` (the platform gradient split stays), `expo-blur`, chart libraries, push notifications (`expo-notifications`; ADR-P039 is in-app only) and any AI SDK.
+**Explicitly not added:** `expo-linear-gradient` (the platform gradient split stays), `expo-blur`, chart libraries, push notifications (`expo-notifications`; ADR-P039 is in-app only) and any AI SDK. *(2026-11-30: ADR-P050 adds `expo-notifications` for local reminders only; there is still no push.)*
 
 ### Consequences
 
@@ -16104,6 +16104,133 @@ Every change is audited (`catalog.food_create|revise|retire|restore`, target `fo
 ### Related Documents
 
 ADR-P011, ADR-P026, ADR-P034, ADR-P041, ADR-P046, `.ai/05_SECURITY.md`, `api/DEPLOYMENT.md`, `admin/README.md`
+
+---
+
+## ADR-P052 — Sunday Coach Report (Weekly Report, Pro)
+
+Status: Proposed with FEATURE-025 slice 1; the owner accepts it by merging that PR (decisions 1–4 approved 2026-12-01)
+Date: 2026-12-01
+Owner: Mobile
+Numbering: ADR-P050 and ADR-P051 are taken by PR #289 (local reminders, expo-updates).
+
+### Context
+
+The owner asked for a Sunday Coach report: plan adherence by meal slot, workouts done against planned, weight against the goal, average calories against the target, and what the Coach adjusted and why, with a history of past weeks. It must be deterministic, versioned, built from local data, without a language model, and Pro-gated under ADR-P034 Amendment A, with past reports readable in read-only. "Semanas anteriores" (ADR-P042 D7, `plan-adherence@1.0.0`) already computed most of it.
+
+### Decision
+
+1. **One history (owner decision 1).** "Semanas anteriores" lists the reports; a row opens the week's report at `/weekly-report?week=YYYY-MM-DD`, which replaces the old detail sheet. The design README is updated to match.
+2. **Rule `weekly-report@1.0.0`** (`features/weekly-report/domain`). It is pure and makes no clock, store or database access. It reuses `computeWeekAdherence` (score, sessions, meals, calories), `computeWeekProgress` (extras), `completedMoves` (R3) and `progressionNotes`; nothing is copied. It adds:
+   - **Meals by slot:** planned, done and percent for each slot (Desayuno, Almuerzo, Merienda, Cena).
+   - **Extras:** finished workouts that fulfilled no planned session.
+   - **Weight:** the change over the week, the latest weigh-in, the distance to the goal, and the direction (`toward`, `away`, or `steady` below 0.1 kg).
+   - **Calories:** the logged days.
+   - **Coach lines:** each is a `{code, params, ruleId, date?}`:
+     - during the week: confirmed plan updates (`plan-update (ADR-P042 D3)`, `realtime-recalc@1.0.0 R6` for new targets, `plan-days@1.0.0` for an accepted day) and sessions the Coach moved (`realtime-recalc@1.0.0 R3`).
+       - **Moved sessions** are listed as soon as they are moved, done or not (owner, 2026-12-01). The week is replayed day by day, each day seeing only the workouts logged before it; each skipped session keeps its last destination, and a session that lost that day to another is dropped.
+       - "Days in force" are the plan's training days. A session done on its new day reads "lo completaste".
+     - for the following week: the notes it was actually built with (`plan-progression@1.0.0`, `plan-days@1.0.0`).
+3. **Local snapshot (owner decision 2).** SQLite migration 011 adds `weekly_reports (user_id, week_start)`, holding the report JSON and its rule version.
+   - **When a week is frozen:** once it has ended and the following week either has a plan or has also ended (`canFreeze`).
+   - **No rewrites:** `INSERT OR IGNORE`, so a later rule version never rewords a past week.
+   - **Local only:** it is not synced and is erased with the account (`local_user` cascade, and the database file deleted on account deletion). A new phone rebuilds missing weeks from the synced plan and logs, but only while the account has Pro.
+4. **Sunday (owner decision 3).** The current week's report opens on Sunday, labelled "Provisional: se cierra a la medianoche del domingo". Its next-week lines preview the same `progressionNotes` that Monday's plan will use. The days proposal is not previewed, so it appears only in the final report.
+5. **Plain reasons (owner decision 4).** Each Coach line is one sentence that says what changed and why. The rule id appears only under that line's "¿Por qué?" toggle (`accessibilityState.expanded`).
+6. **Pro gating (ADR-P034).** Access is read from the entitlement boundary (`unregulated`/`active` → allowed).
+   - **With access:** ended weeks are frozen, and Sunday shows the provisional report.
+   - **Read-only, or while access is unknown:**
+     - nothing new is frozen or previewed, and there is no Sunday report;
+     - frozen reports stay readable;
+     - an ended week that was never frozen is still shown from its saved plan and logs, as "Semanas anteriores" always was, so nothing is hidden (Amendment A item 4), without the next-week preview;
+     - the report screen shows one "Activar Pro".
+   - **Pending:** when the paywall stack lands, the frozen instant of Amendment A item 3 also bounds which weeks count as ended.
+7. **Not in `weekly-report@1.0.0`.** Mid-week calorie overlays (meal rebalance, carry-over, the R2 activity bonus) and R4 lightening are not listed. Their inputs (Health Connect sessions, the assessment at the time, removed cardio kept 14 days) are not stored per day, so recomputing them later would not be faithful. Listing them needs a local journal of the changes as they are shown, and that would be a new rule version.
+
+### Consequences
+
+- **Positive:**
+  - one deterministic, explainable weekly summary;
+  - past weeks stay exactly as they were;
+  - no server, sync or native change: JS and a SQLite migration only, so it can ship through EAS Update (ADR-P051) to builds that include expo-updates (#289).
+- **Negative:** a second local table to keep in step with the history; snapshots don't follow the account to a new phone (they are rebuilt while Pro).
+- **Slice 2 (Inicio card, `reportCardFor`):** the card shows above the other Inicio blocks.
+  - On Sunday it offers this week's provisional report; on Monday and Tuesday, last week's.
+  - It stays until that week's report is opened. The last opened week is a device preference per account (`app_metadata` key `weekly-report-seen:<userId>`), never synced.
+  - In read-only it shows on Sunday as one "Activar Pro"; while access is unknown, it doesn't show.
+- **Slice 3:** the Sunday reminder (off by default, 18:00) through ADR-P050, after #289 merges.
+
+### Related Documents
+
+ADR-P034 (Amendment A), ADR-P040 (Addendum v10-A), ADR-P042, ADR-P050, ADR-P051, `docs/design/README.md`, FEATURE-025
+
+---
+
+## ADR-P050 — Local Reminders for Meals and Training (Pro)
+
+Status: Accepted (owner approval of the plan, 2026-11-30); in force once its PR merges
+Date: 2026-11-30
+Owner: Mobile
+Supersedes: nothing. Amends ADR-P039 D4 (the bell stays in-app; reminders are a separate, local-only feature) and lifts the redesign ADR's "not added: `expo-notifications`" note for local use only.
+
+### Context
+
+The owner asked for reminders at each meal and on training days, with a "Ya comí" action that also shows on Wear OS and Apple Watch. The app had no notifications outside the in-app bell. Meal slots have no times in the data model.
+
+### Decision
+
+1. **Local only.** `expo-notifications` (Expo SDK 57, already on the approved stack) schedules local notifications. No push token, no server, no API change; nothing leaves the phone.
+2. **Rule `reminders@1.0.0`, pure and deterministic.** One-off reminders per date over a rolling 7-day window (at most 35, under iOS's 64), never repeating triggers, so a slot can be skipped on one date:
+   - a meal reminder per meal slot of the plan, at the person's time for that slot; none when the slot is already eaten, logged or skipped (`MealSlotStatus`);
+   - a training reminder on the plan's training days; none once a workout is logged that day;
+   - none in quiet hours (skipped, never moved), none in the past.
+3. **Rebuilt, never patched.** The phone's schedule is cancelled and rebuilt from the rule on launch and return to foreground, a new local day, every meal or workout log and "Omitir", plan regeneration or rebalance, a settings change, and an access change. Sign-out or an account switch cancels everything.
+4. **Times.** Defaults: breakfast 7:30, lunch 12:30, snack 16:00, dinner 19:30, training 17:30. Each is editable in Perfil → Recordatorios, with one switch for meals, one for training and optional quiet hours (off by default). Settings are kept on the phone per account and never synced.
+5. **"Ya comí".** An action on every meal reminder (and the tap itself) opens the food log with that meal preselected (the food log is today's). It never logs on its own: a background log would bypass the paid-write boundary and the sync queue. Reminders are not `localOnly`, so Wear OS bridging and Apple Watch mirroring show them with the action, which opens the app on the phone. The library opens the app with its own `expo-notifications://` URL; `app/+native-intent.tsx` keeps Expo Router from navigating to it (cold start: `/`, then the reminder's screen; app running: no navigation), otherwise it overrode the reminder's screen (emulator, 2026-11-30).
+6. **Permission.** Asked only when the person turns a switch on, after a short rationale. Denied: the switch stays off and "Abrir ajustes" is offered. Android: one "Recordatorios" channel; no exact-alarm permission (Play restricts `USE_EXACT_ALARM`), so delivery may be a few minutes late under battery saving. The library adds only `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`.
+7. **Pro (ADR-P034 Amendment A).** Scheduled only while access is active (or the build is unregulated). Read-only cancels all and schedules none. The window also stops at the instant access ends, so a lapsed account gets nothing while the app is closed.
+8. **Privacy.** Neutral text with no calories, weights or medical data, because it can show on a lock screen or a watch. Nothing is collected or sent.
+9. **Build.** A native module: it needs a new EAS build, not an EAS Update.
+
+### Consequences
+
+- A meal logged on another device clears its reminder only once this phone opens and syncs.
+- Without exact alarms, a reminder can arrive a few minutes late.
+- The watch behaviour can only be proven on real paired devices.
+
+### Related Documents
+
+ADR-P034 (Amendment A), ADR-P039 D4, ADR-P040 Addendum BUG-056 (`MealSlotStatus`), ADR-P051
+
+---
+
+## ADR-P051 — Over-the-Air JavaScript Updates (expo-updates)
+
+Status: Accepted (owner decision, 2026-11-30); in force once its PR merges
+Date: 2026-11-30
+Owner: Mobile / Deployment
+Supersedes: nothing.
+
+### Context
+
+Every change, even JavaScript-only, needed a new EAS build because `expo-updates` was not installed. The owner chose to add it in the same build as ADR-P050 to save future builds.
+
+### Decision
+
+1. **`expo-updates`** (Expo SDK 57, already on the approved stack), served by EAS Update at `https://u.expo.dev/<projectId>`.
+2. **One channel per EAS profile:** `development`, `internal`, `production`, `e2e`. An update published to a channel reaches only builds of that profile.
+3. **`runtimeVersion` policy `appVersion`.** An update reaches only builds with the same `expo.version`. **Rule: any native change (a new native dependency, an SDK upgrade, a config plugin or permission change) must raise `expo.version` in `app.json`**, or an update with incompatible JavaScript could reach older builds. Store `versionCode` stays remote and auto-incremented as before.
+4. **Default behaviour:** the app starts with the JavaScript it has and downloads a newer update in the background for the next launch. Updates are published only on purpose (`eas update --channel …`), never from CI automatically.
+5. **Privacy.** At launch the app asks EAS for updates, sending its platform, runtime version, channel and an anonymous per-install id; no account data. The owner should check whether the Play Data Safety form needs a note.
+
+### Consequences
+
+- JavaScript-only fixes can ship without a build. Builds made before this ADR have no `expo-updates` and never receive updates.
+- Forgetting to raise `expo.version` after a native change is the main risk; the release checklist should say so.
+
+### Related Documents
+
+ADR-P050, ADR-P047 (local variants), `.ai/10_DEPLOYMENT.md`
 
 ---
 

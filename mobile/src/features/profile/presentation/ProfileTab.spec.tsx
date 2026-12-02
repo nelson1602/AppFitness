@@ -271,6 +271,8 @@ describe('ProfileTab (ADR-P039)', () => {
 
       expect(screen.queryByTestId('profile-security')).toBeNull();
       expect(screen.queryByTestId('mock-biometric-switch')).toBeNull();
+      // ADR-P050: local reminders are phone-only too.
+      expect(screen.queryByTestId('profile-reminders')).toBeNull();
     } finally {
       jest.restoreAllMocks();
     }
@@ -282,6 +284,8 @@ describe('ProfileTab (ADR-P039)', () => {
     ['profile-edit', '/profile-edit'],
     ['profile-subscription', '/subscription'],
     ['profile-privacy-data', '/privacy-data'],
+    // ADR-P050: Recordatorios, after Meta → Seguridad → Próximamente.
+    ['profile-reminders-open', '/reminders'],
   ] as const)('%s opens %s (never acts directly)', async (testID, href) => {
     await render(<ProfileTab />);
     await fireEvent.press(screen.getByTestId(testID));

@@ -3,6 +3,12 @@
     "name": "AppFitnessRD",
     "slug": "appfitness",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/edf05078-6821-4bcc-b501-1d737badd36a"
+    },
     "orientation": "portrait",
     "icon": "./assets/brand/appfitnessrd-icon-v4.png",
     "scheme": "appfitness",
@@ -21,7 +27,8 @@
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.DUMP"
+        "android.permission.DUMP",
+        "com.google.android.c2dm.permission.RECEIVE"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#002C8F",
@@ -45,6 +52,13 @@
         }
       ],
       "expo-sqlite",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/brand/appfitnessrd-adaptive-monochrome-v3.png",
+          "color": "#002C8F"
+        }
+      ],
       [
         "expo-secure-store",
         {

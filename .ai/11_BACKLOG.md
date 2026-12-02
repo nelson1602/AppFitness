@@ -3479,6 +3479,62 @@ Common Dominican foods have no bundled catalogue entry, so searching them in Spa
 
 ---
 
+## [FEATURE-025] Sunday Coach Report (Weekly Report, Pro, ADR-P052)
+
+Status: In progress — slices 1 and 2 on feat/weekly-report (not pushed); slice 3 waits for #289
+Priority: P1 (owner 2026-12-01)
+Type: Feature
+Owner: Mobile
+Created: 2026-12-01
+Updated: 2026-12-01
+
+### Description
+
+A deterministic weekly report built from local data (rule `weekly-report@1.0.0`, no language model). It covers meal adherence by slot, workouts done against planned, weight against the goal, average calories against the target, and what the Coach adjusted, each with a plain reason and its rule under "¿Por qué?". It opens on Sunday, and past weeks keep a frozen local copy. It is Pro under ADR-P034 Amendment A: past reports stay readable in read-only.
+
+### Acceptance Criteria
+
+- [x] Slice 1:
+  - rule and tests;
+  - SQLite migration 011 (snapshots, never rewritten);
+  - report screen;
+  - "Semanas anteriores" opens the reports (owner decision 1);
+  - es/en copy;
+  - read-only behaviour.
+- [x] Slice 2: Inicio card "Tu reporte semanal está listo", shown from Sunday until opened or until Tuesday ends; in read-only, one "Activar Pro" on Sunday.
+- [ ] Slice 3 (after #289): Sunday reminder through ADR-P050, off by default, 18:00, quiet hours respected, opening the report.
+- [ ] Later (new rule version): list meal rebalance, carry-over, the R2 bonus and R4 lightening from a local journal (ADR-P052 item 7).
+
+### Related Documents
+
+ADR-P052, ADR-P042, ADR-P034, ADR-P050, `docs/design/README.md`
+
+---
+
+## [FEATURE-024] Local Reminders for Meals and Training (Pro) + OTA Updates
+
+Status: In progress
+Priority: P1 (owner 2026-11-30)
+Type: Feature
+Owner: Mobile
+Created: 2026-11-30
+Updated: 2026-11-30
+
+### Description
+
+Local notifications at each meal of the plan and on training days, with a "Ya comí" action that also shows on Wear OS and Apple Watch (ADR-P050, `reminders@1.0.0`). Pro only (ADR-P034 Amendment A). In the same build, `expo-updates` for over-the-air JavaScript updates (ADR-P051). Branch `feat/local-reminders`, separate from the paywall stack.
+
+- [x] ADR-P050 and ADR-P051; `expo-notifications` and `expo-updates`; updates URL, `runtimeVersion` policy `appVersion`, a channel per EAS profile
+- [x] `reminders@1.0.0` planner (closed slots, trained days, quiet hours, access end; daylight saving) and the rebuild-only scheduler
+- [x] Notifier (channel "Recordatorios", private on the lock screen, "Ya comí" opens the food log with the meal preselected, never `localOnly`)
+- [x] Perfil → Recordatorios: switches, times, quiet hours, the permission flow (denied → "Abrir ajustes"), read-only notice
+- [ ] Device evidence: Android 13+ permission dialog, a delivered reminder, "Ya comí" opening the log (emulator); watch mirroring on the owner's real devices
+- [ ] New EAS build (native modules); first EAS Update only after a build with `expo-updates` exists
+- [ ] Once FEATURE-023 S-F is on main: cap the window at the app trial's end too
+- [ ] Release checklist: raise `expo.version` on any native change (ADR-P051 item 3); Play Data Safety review for the update check
+
+---
+
 ## [BUG-059] Food Search Shows English USDA Names in Spanish
 
 Status: Fixed on codex/bug059-spanish-food-names (not pushed)
