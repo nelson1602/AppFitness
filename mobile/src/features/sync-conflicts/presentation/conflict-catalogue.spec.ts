@@ -237,9 +237,11 @@ describe('catalogue parity', () => {
   // BUG-056: the "Registrado" badge and its accessibility label (+2, 2022).
   // BUG-058: the "too many biometric attempts" notice (+1, 2023).
   // BUG-059: "Ver más productos (N)" for branded USDA results (+1, 2024).
-  it('reaches 2024 keys in each language — 1781 shipped plus a 243-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2024);
-    expect(Object.keys(es)).toHaveLength(2024);
+  // ADR-P050: local reminders — the notification copy (9) and Perfil →
+  // Recordatorios (21) (+30, 2054).
+  it('reaches 2054 keys in each language — 1781 shipped plus a 273-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2054);
+    expect(Object.keys(es)).toHaveLength(2054);
     expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(166);
   });
 

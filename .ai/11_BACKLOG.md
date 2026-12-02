@@ -3479,6 +3479,30 @@ Common Dominican foods have no bundled catalogue entry, so searching them in Spa
 
 ---
 
+## [FEATURE-024] Local Reminders for Meals and Training (Pro) + OTA Updates
+
+Status: In progress
+Priority: P1 (owner 2026-11-30)
+Type: Feature
+Owner: Mobile
+Created: 2026-11-30
+Updated: 2026-11-30
+
+### Description
+
+Local notifications at each meal of the plan and on training days, with a "Ya comí" action that also shows on Wear OS and Apple Watch (ADR-P050, `reminders@1.0.0`). Pro only (ADR-P034 Amendment A). In the same build, `expo-updates` for over-the-air JavaScript updates (ADR-P051). Branch `feat/local-reminders`, separate from the paywall stack.
+
+- [x] ADR-P050 and ADR-P051; `expo-notifications` and `expo-updates`; updates URL, `runtimeVersion` policy `appVersion`, a channel per EAS profile
+- [x] `reminders@1.0.0` planner (closed slots, trained days, quiet hours, access end; daylight saving) and the rebuild-only scheduler
+- [x] Notifier (channel "Recordatorios", private on the lock screen, "Ya comí" opens the food log with the meal preselected, never `localOnly`)
+- [x] Perfil → Recordatorios: switches, times, quiet hours, the permission flow (denied → "Abrir ajustes"), read-only notice
+- [ ] Device evidence: Android 13+ permission dialog, a delivered reminder, "Ya comí" opening the log (emulator); watch mirroring on the owner's real devices
+- [ ] New EAS build (native modules); first EAS Update only after a build with `expo-updates` exists
+- [ ] Once FEATURE-023 S-F is on main: cap the window at the app trial's end too
+- [ ] Release checklist: raise `expo.version` on any native change (ADR-P051 item 3); Play Data Safety review for the update check
+
+---
+
 ## [BUG-059] Food Search Shows English USDA Names in Spanish
 
 Status: Fixed on codex/bug059-spanish-food-names (not pushed)

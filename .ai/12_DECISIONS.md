@@ -14967,7 +14967,7 @@ Each package is installed with `npx expo install` at the SDK 57-compatible versi
 | Animation | `react-native-reanimated` | installed, unused, approved | ADR-P035 D5 |
 | Gradient text ("cuenta." in the login headline) | `@react-native-masked-view/masked-view` | not installed | **Amendment 2026-10-22 (owner):** masks a gradient fill to text shapes on native. On Web, where masked text may not render, the text falls back to solid `cyan`. Masked text keeps a plain `Text` accessibility name, and its colours are contrast-gated at both gradient endpoints. |
 
-**Explicitly not added:** `expo-linear-gradient` (the platform gradient split stays), `expo-blur`, chart libraries, push notifications (`expo-notifications`; ADR-P039 is in-app only) and any AI SDK.
+**Explicitly not added:** `expo-linear-gradient` (the platform gradient split stays), `expo-blur`, chart libraries, push notifications (`expo-notifications`; ADR-P039 is in-app only) and any AI SDK. *(2026-11-30: ADR-P050 adds `expo-notifications` for local reminders only; there is still no push.)*
 
 ### Consequences
 
@@ -16090,6 +16090,74 @@ Every change is audited (`catalog.food_create|revise|retire|restore`, target `fo
 ### Related Documents
 
 ADR-P011, ADR-P026, ADR-P034, ADR-P041, ADR-P046, `.ai/05_SECURITY.md`, `api/DEPLOYMENT.md`, `admin/README.md`
+
+---
+
+## ADR-P050 — Local Reminders for Meals and Training (Pro)
+
+Status: Accepted (owner approval of the plan, 2026-11-30); in force once its PR merges
+Date: 2026-11-30
+Owner: Mobile
+Supersedes: nothing. Amends ADR-P039 D4 (the bell stays in-app; reminders are a separate, local-only feature) and lifts the redesign ADR's "not added: `expo-notifications`" note for local use only.
+
+### Context
+
+The owner asked for reminders at each meal and on training days, with a "Ya comí" action that also shows on Wear OS and Apple Watch. The app had no notifications outside the in-app bell. Meal slots have no times in the data model.
+
+### Decision
+
+1. **Local only.** `expo-notifications` (Expo SDK 57, already on the approved stack) schedules local notifications. No push token, no server, no API change; nothing leaves the phone.
+2. **Rule `reminders@1.0.0`, pure and deterministic.** One-off reminders per date over a rolling 7-day window (at most 35, under iOS's 64), never repeating triggers, so a slot can be skipped on one date:
+   - a meal reminder per meal slot of the plan, at the person's time for that slot; none when the slot is already eaten, logged or skipped (`MealSlotStatus`);
+   - a training reminder on the plan's training days; none once a workout is logged that day;
+   - none in quiet hours (skipped, never moved), none in the past.
+3. **Rebuilt, never patched.** The phone's schedule is cancelled and rebuilt from the rule on launch and return to foreground, a new local day, every meal or workout log and "Omitir", plan regeneration or rebalance, a settings change, and an access change. Sign-out or an account switch cancels everything.
+4. **Times.** Defaults: breakfast 7:30, lunch 12:30, snack 16:00, dinner 19:30, training 17:30. Each is editable in Perfil → Recordatorios, with one switch for meals, one for training and optional quiet hours (off by default). Settings are kept on the phone per account and never synced.
+5. **"Ya comí".** An action on every meal reminder (and the tap itself) opens the food log with that meal preselected (the food log is today's). It never logs on its own: a background log would bypass the paid-write boundary and the sync queue. Reminders are not `localOnly`, so Wear OS bridging and Apple Watch mirroring show them with the action, which opens the app on the phone. The library opens the app with its own `expo-notifications://` URL; `app/+native-intent.tsx` keeps Expo Router from navigating to it (cold start: `/`, then the reminder's screen; app running: no navigation), otherwise it overrode the reminder's screen (emulator, 2026-11-30).
+6. **Permission.** Asked only when the person turns a switch on, after a short rationale. Denied: the switch stays off and "Abrir ajustes" is offered. Android: one "Recordatorios" channel; no exact-alarm permission (Play restricts `USE_EXACT_ALARM`), so delivery may be a few minutes late under battery saving. The library adds only `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`.
+7. **Pro (ADR-P034 Amendment A).** Scheduled only while access is active (or the build is unregulated). Read-only cancels all and schedules none. The window also stops at the instant access ends, so a lapsed account gets nothing while the app is closed.
+8. **Privacy.** Neutral text with no calories, weights or medical data, because it can show on a lock screen or a watch. Nothing is collected or sent.
+9. **Build.** A native module: it needs a new EAS build, not an EAS Update.
+
+### Consequences
+
+- A meal logged on another device clears its reminder only once this phone opens and syncs.
+- Without exact alarms, a reminder can arrive a few minutes late.
+- The watch behaviour can only be proven on real paired devices.
+
+### Related Documents
+
+ADR-P034 (Amendment A), ADR-P039 D4, ADR-P040 Addendum BUG-056 (`MealSlotStatus`), ADR-P051
+
+---
+
+## ADR-P051 — Over-the-Air JavaScript Updates (expo-updates)
+
+Status: Accepted (owner decision, 2026-11-30); in force once its PR merges
+Date: 2026-11-30
+Owner: Mobile / Deployment
+Supersedes: nothing.
+
+### Context
+
+Every change, even JavaScript-only, needed a new EAS build because `expo-updates` was not installed. The owner chose to add it in the same build as ADR-P050 to save future builds.
+
+### Decision
+
+1. **`expo-updates`** (Expo SDK 57, already on the approved stack), served by EAS Update at `https://u.expo.dev/<projectId>`.
+2. **One channel per EAS profile:** `development`, `internal`, `production`, `e2e`. An update published to a channel reaches only builds of that profile.
+3. **`runtimeVersion` policy `appVersion`.** An update reaches only builds with the same `expo.version`. **Rule: any native change (a new native dependency, an SDK upgrade, a config plugin or permission change) must raise `expo.version` in `app.json`**, or an update with incompatible JavaScript could reach older builds. Store `versionCode` stays remote and auto-incremented as before.
+4. **Default behaviour:** the app starts with the JavaScript it has and downloads a newer update in the background for the next launch. Updates are published only on purpose (`eas update --channel …`), never from CI automatically.
+5. **Privacy.** At launch the app asks EAS for updates, sending its platform, runtime version, channel and an anonymous per-install id; no account data. The owner should check whether the Play Data Safety form needs a note.
+
+### Consequences
+
+- JavaScript-only fixes can ship without a build. Builds made before this ADR have no `expo-updates` and never receive updates.
+- Forgetting to raise `expo.version` after a native change is the main risk; the release checklist should say so.
+
+### Related Documents
+
+ADR-P050, ADR-P047 (local variants), `.ai/10_DEPLOYMENT.md`
 
 ---
 

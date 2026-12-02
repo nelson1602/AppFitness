@@ -353,8 +353,11 @@ function DailyTotals({ totals }: { totals: ConsumedMacros }) {
   );
 }
 
-/** Local-first food log; copy is localized while persistence stays catalog-key based. */
-export function FoodLogScreen() {
+/**
+ * Local-first food log; copy is localized while persistence stays catalog-key based.
+ * `defaultMealType` preselects the meal (ADR-P050: a reminder's "Ya comí").
+ */
+export function FoodLogScreen({ defaultMealType }: { defaultMealType?: MealTypeName } = {}) {
   const theme = useTheme();
   const { t } = useLocalization();
   const { status, items, totals, sync, writeError, load, addFood, syncNow } = useFoodLogStore();
@@ -409,6 +412,9 @@ export function FoodLogScreen() {
       ) : (
         <>
           <FoodLogAddForm
+            // A new preselected meal (another reminder) starts the form afresh.
+            key={defaultMealType ?? 'default'}
+            defaultMealType={defaultMealType}
             onAdd={(key, meal, count) => void addFood(key, meal, count)}
             activePreferences={activePreferences}
           />
