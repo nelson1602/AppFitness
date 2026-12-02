@@ -12,7 +12,7 @@ import {
 } from '@/features/weekly-plan/domain/carry-over-cardio';
 import { applyMoves, type SessionMove } from '@/features/weekly-plan/domain/realtime-recalc';
 import type { PlanNote } from '@/features/weekly-plan/domain/weekly-plan';
-import { noteText } from '@/features/weekly-plan/presentation/PastWeeksPanel';
+import { noteText } from '@/features/weekly-plan/presentation/week-copy';
 import {
   formatDate,
   formatNumber,

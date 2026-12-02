@@ -16093,6 +16093,65 @@ ADR-P011, ADR-P026, ADR-P034, ADR-P041, ADR-P046, `.ai/05_SECURITY.md`, `api/DEP
 
 ---
 
+## ADR-P052 — Sunday Coach Report (Weekly Report, Pro)
+
+Status: Proposed with FEATURE-025 slice 1; the owner accepts it by merging that PR (decisions 1–4 approved 2026-12-01)
+Date: 2026-12-01
+Owner: Mobile
+Numbering: ADR-P050 and ADR-P051 are taken by PR #289 (local reminders, expo-updates).
+
+### Context
+
+The owner asked for a Sunday Coach report: plan adherence by meal slot, workouts done against planned, weight against the goal, average calories against the target, and what the Coach adjusted and why, with a history of past weeks. It must be deterministic, versioned, built from local data, without a language model, and Pro-gated under ADR-P034 Amendment A, with past reports readable in read-only. "Semanas anteriores" (ADR-P042 D7, `plan-adherence@1.0.0`) already computed most of it.
+
+### Decision
+
+1. **One history (owner decision 1).** "Semanas anteriores" lists the reports; a row opens the week's report at `/weekly-report?week=YYYY-MM-DD`, which replaces the old detail sheet. The design README is updated to match.
+2. **Rule `weekly-report@1.0.0`** (`features/weekly-report/domain`). It is pure and makes no clock, store or database access. It reuses `computeWeekAdherence` (score, sessions, meals, calories), `computeWeekProgress` (extras), `completedMoves` (R3) and `progressionNotes`; nothing is copied. It adds:
+   - **Meals by slot:** planned, done and percent for each slot (Desayuno, Almuerzo, Merienda, Cena).
+   - **Extras:** finished workouts that fulfilled no planned session.
+   - **Weight:** the change over the week, the latest weigh-in, the distance to the goal, and the direction (`toward`, `away`, or `steady` below 0.1 kg).
+   - **Calories:** the logged days.
+   - **Coach lines:** each is a `{code, params, ruleId, date?}`:
+     - during the week: confirmed plan updates (`plan-update (ADR-P042 D3)`, `realtime-recalc@1.0.0 R6` for new targets, `plan-days@1.0.0` for an accepted day) and sessions the Coach moved (`realtime-recalc@1.0.0 R3`).
+       - **Moved sessions** are listed as soon as they are moved, done or not (owner, 2026-12-01). The week is replayed day by day, each day seeing only the workouts logged before it; each skipped session keeps its last destination, and a session that lost that day to another is dropped.
+       - "Days in force" are the plan's training days. A session done on its new day reads "lo completaste".
+     - for the following week: the notes it was actually built with (`plan-progression@1.0.0`, `plan-days@1.0.0`).
+3. **Local snapshot (owner decision 2).** SQLite migration 011 adds `weekly_reports (user_id, week_start)`, holding the report JSON and its rule version.
+   - **When a week is frozen:** once it has ended and the following week either has a plan or has also ended (`canFreeze`).
+   - **No rewrites:** `INSERT OR IGNORE`, so a later rule version never rewords a past week.
+   - **Local only:** it is not synced and is erased with the account (`local_user` cascade, and the database file deleted on account deletion). A new phone rebuilds missing weeks from the synced plan and logs, but only while the account has Pro.
+4. **Sunday (owner decision 3).** The current week's report opens on Sunday, labelled "Provisional: se cierra a la medianoche del domingo". Its next-week lines preview the same `progressionNotes` that Monday's plan will use. The days proposal is not previewed, so it appears only in the final report.
+5. **Plain reasons (owner decision 4).** Each Coach line is one sentence that says what changed and why. The rule id appears only under that line's "¿Por qué?" toggle (`accessibilityState.expanded`).
+6. **Pro gating (ADR-P034).** Access is read from the entitlement boundary (`unregulated`/`active` → allowed).
+   - **With access:** ended weeks are frozen, and Sunday shows the provisional report.
+   - **Read-only, or while access is unknown:**
+     - nothing new is frozen or previewed, and there is no Sunday report;
+     - frozen reports stay readable;
+     - an ended week that was never frozen is still shown from its saved plan and logs, as "Semanas anteriores" always was, so nothing is hidden (Amendment A item 4), without the next-week preview;
+     - the report screen shows one "Activar Pro".
+   - **Pending:** when the paywall stack lands, the frozen instant of Amendment A item 3 also bounds which weeks count as ended.
+7. **Not in `weekly-report@1.0.0`.** Mid-week calorie overlays (meal rebalance, carry-over, the R2 activity bonus) and R4 lightening are not listed. Their inputs (Health Connect sessions, the assessment at the time, removed cardio kept 14 days) are not stored per day, so recomputing them later would not be faithful. Listing them needs a local journal of the changes as they are shown, and that would be a new rule version.
+
+### Consequences
+
+- **Positive:**
+  - one deterministic, explainable weekly summary;
+  - past weeks stay exactly as they were;
+  - no server, sync or native change: JS and a SQLite migration only, so it can ship through EAS Update (ADR-P051) to builds that include expo-updates (#289).
+- **Negative:** a second local table to keep in step with the history; snapshots don't follow the account to a new phone (they are rebuilt while Pro).
+- **Slice 2 (Inicio card, `reportCardFor`):** the card shows above the other Inicio blocks.
+  - On Sunday it offers this week's provisional report; on Monday and Tuesday, last week's.
+  - It stays until that week's report is opened. The last opened week is a device preference per account (`app_metadata` key `weekly-report-seen:<userId>`), never synced.
+  - In read-only it shows on Sunday as one "Activar Pro"; while access is unknown, it doesn't show.
+- **Slice 3:** the Sunday reminder (off by default, 18:00) through ADR-P050, after #289 merges.
+
+### Related Documents
+
+ADR-P034 (Amendment A), ADR-P040 (Addendum v10-A), ADR-P042, ADR-P050, ADR-P051, `docs/design/README.md`, FEATURE-025
+
+---
+
 ## ADR-P050 — Local Reminders for Meals and Training (Pro)
 
 Status: Accepted (owner approval of the plan, 2026-11-30); in force once its PR merges

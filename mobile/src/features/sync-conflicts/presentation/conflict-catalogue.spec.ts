@@ -239,9 +239,12 @@ describe('catalogue parity', () => {
   // BUG-059: "Ver más productos (N)" for branded USDA results (+1, 2024).
   // ADR-P050: local reminders — the notification copy (9) and Perfil →
   // Recordatorios (21) (+30, 2054).
-  it('reaches 2054 keys in each language — 1781 shipped plus a 273-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2054);
-    expect(Object.keys(es)).toHaveLength(2054);
+  // ADR-P052: the weekly Coach report (+38), and the nine strings of the old
+  // "Semanas anteriores" sheet it replaces (−9) (+29, 2083); then its Inicio
+  // card (+5, 2088), then a moved session not yet done (+1, 2089).
+  it('reaches 2089 keys in each language — 1781 shipped plus a 308-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2089);
+    expect(Object.keys(es)).toHaveLength(2089);
     expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(166);
   });
 
