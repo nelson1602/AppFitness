@@ -147,6 +147,9 @@ const REGISTRY: Record<string, readonly Rule[]> = {
   // The list's round close button, then each notification row.
   'src/features/shell/presentation/notification-list.tsx': ['floor-both', 'floor'],
   'src/features/wellness/presentation/wellness-token-group.tsx': ['floor'],
+  // ADR-P053 Pregúntale al Coach: each question's full-width header, then
+  // each answer's "¿Por qué?" toggle (at least 48 × 48).
+  'src/features/coach-ask/presentation/AskCoachScreen.tsx': ['floor', 'floor-both'],
   // ADR-P042 / ADR-P052 Semanas anteriores: each week row (full width); it
   // opens the week's report, which replaced the detail sheet and its close button.
   'src/features/weekly-report/presentation/PastWeeksPanel.tsx': ['floor'],
@@ -216,8 +219,9 @@ it('classifies every production Pressable, and only those', () => {
 // ADR-P047 D4: "Cerrar sesión y borrar datos de este teléfono" (one).
 // ADR-P048 amendment 1: the Health Connect data-source pills (one).
 // ADR-P050: the reminder settings' switch row (one).
-it('counts exactly 58 production Pressables', () => {
-  expect(discovered.reduce((total, { sites }) => total + sites.length, 0)).toBe(58);
+// ADR-P053: a Coach question's header and its "¿Por qué?" (two).
+it('counts exactly 60 production Pressables', () => {
+  expect(discovered.reduce((total, { sites }) => total + sites.length, 0)).toBe(60);
 });
 
 describe.each(

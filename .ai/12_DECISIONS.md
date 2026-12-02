@@ -16107,6 +16107,52 @@ ADR-P011, ADR-P026, ADR-P034, ADR-P041, ADR-P046, `.ai/05_SECURITY.md`, `api/DEP
 
 ---
 
+## ADR-P053 — "Pregúntale al Coach": Guided Questions (Pro)
+
+Status: Proposed with FEATURE-026 slices 1–2; the owner accepts it by merging that PR (decisions 1–4 approved 2026-12-01)
+Date: 2026-12-01
+Owner: Mobile
+Numbering: ADR-P050/P051 are taken by PR #289 and ADR-P052 by PR #293.
+
+### Context
+
+The owner asked for guided Coach questions: no free text and no language model, with answers from the deterministic engine and local data. Each answer says why and offers one action that applies it.
+
+### Decision
+
+1. **Guided only.** A fixed list of questions on the `/ask-coach` screen, opened from Inicio's Coach card. Each answer is a pure, versioned rule (`features/coach-ask/domain`) fed by the stores Nutrición and Entrenamientos already use.
+   - An answer is a plain sentence, plus a "¿Por qué?" toggle that shows the reason and the rule id, plus one action button.
+2. **`coach-ask-remaining@1.0.0` — "¿Qué como con las kcal que me quedan?"**
+   - The next open meal's budget is the kcal today's rebalance (`meal-rebalance@1.3.0`) gives it, never more than what is left of the day.
+   - It offers up to 3 catalogue dishes for that meal, adapted to the person's exclusions (`lighterDishesFor`), within the budget and at least half of it, closest first, then richest in protein.
+   - If nothing is left: "Ya cubriste tu meta de hoy". If no meal is open: says so. If no dish fits: the planned meal is the answer.
+   - Action: "Registrar" logs the dish to that meal, like "Lo comí" with the light option (ADR-P040 v10-B).
+3. **`coach-ask-skip@1.0.0` — "Me salté una comida o un entreno"**
+   - **Meal:** previews "Omitir" with today's rebalance with that meal closed, showing the other meals' new kcal. When the day would end below the engine's safe minimum (`floorCalories`), it says so and offers no "Omitir". Action: "Omitir mi {comida}" (the existing skipped-meals store).
+   - **Workout:** for each of this week's sessions before today that wasn't done, it shows where R3 (`realtime-recalc@1.0.0`) moved it, or that the week has no room left. Action: "Ver entrenamientos".
+4. **Phone-only changes (owner decision 2).** Applied answers use the existing local stores (food log, skipped meals). A dish swap is stored on the phone per account and day, never synced; the saved plan is never edited mid-week (ADR-P042 D2).
+   - **`coach-ask-swap@1.0.0` — "Cambia este plato" (slice 2), today's open meals only.**
+     - **What it offers:** catalogue dishes for the same meal, adapted to exclusions, within ±10 % of the saved plan's meal kcal and with at least 80 % of its protein; up to 3, closest first, then richest in protein. The yardstick is the saved plan's meal, never a previous swap, so swaps can't drift.
+     - **Applying it:** "Cambiar" stores the swap (`app_metadata` key `meal-swaps:<userId>:<date>`, an overlay like "Omitir"). `applyMealSwaps` puts the dish into today's rebalance input, so the other open meals are re-portioned around it, Nutrición shows it ("Cambiado hoy"), and "Lo comí" logs it.
+     - **Undo:** "Volver al plato del plan".
+     - **No longer offered:** a swap whose dish later becomes excluded is ignored.
+     - **Entry from the meal:** today's open meals in Nutrición get "Cambiar plato", which opens the question on that meal. It stays visible but disabled in read-only.
+5. **Pro (ADR-P034 Amendment A, owner decision 4).** In read-only the entry and the questions stay visible but disabled, with one "Activar Pro"; nothing is computed or applied. While access is unknown, they are disabled with no call to action.
+6. **Later slices.**
+   - "Me duele X hoy" (`coach-ask-pain@1.0.0`) is built behind a feature flag that stays **off** until a qualified professional approves the red-flag list (owner decision 1). The review doc is sent separately. The injury map (ADR-P040 D5) is still pending review, and ADR-P031 D4 stands.
+   - "¿Por qué cambió mi plan?" comes after #293 merges, reusing its Coach sentences (owner decision 3).
+
+### Consequences
+
+- **Positive:** answers explain themselves and reuse the engine's rules, so they can't contradict Nutrición or Entrenamientos; it is JS only, so it ships via EAS Update (ADR-P051).
+- **Negative:** dish suggestions exist only for Dominican dish plans (`country DO`), like the rebalance's lighter dish; other plans get the planned meal as the answer.
+
+### Related Documents
+
+ADR-P031, ADR-P034 (Amendment A), ADR-P040 (D5, Addenda v10-A, v10-B, v11-B), ADR-P042, ADR-P051, FEATURE-026
+
+---
+
 ## ADR-P052 — Sunday Coach Report (Weekly Report, Pro)
 
 Status: Proposed with FEATURE-025 slice 1; the owner accepts it by merging that PR (decisions 1–4 approved 2026-12-01)
