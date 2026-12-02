@@ -60,6 +60,7 @@ export const STAFF_AUDIT_ACTIONS = [
   // Amendment 1 (PR 2).
   'config.update',
   'user.export',
+  'audit.export',
   'subscription.grant_promotional',
   'subscription.revoke_promotional',
   'catalog.food_create',

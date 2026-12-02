@@ -16094,6 +16094,12 @@ The owner needs a backoffice to support users (verification, password reset, loc
 - **Exercises are read-only** until phones can download catalogue updates (that needs its own ADR and an app build).
 Every change is audited (`catalog.food_create|revise|retire|restore`, target `food`, before/after).
 
+### Amendment 2 — audit tools and separate app settings
+
+The audit viewer uses the existing `audit.read` permission for the filtered CSV export, capped at 10,000 rows. The CSV includes only fields already available in the audit viewer, neutralizes spreadsheet formulas, and records the export and row count as `audit.export`. The optional username filter resolves current user accounts and matches user targets only. Audit paging accepts at most 1,000 rows per request.
+
+The notice and minimum Android version are independently updated through `PATCH /admin/api/config/notice` and `PATCH /admin/api/config/version` under `config.manage`. The full `PUT` remains available. All writes serialize on the existing global row and append their before and after values in the same transaction.
+
 ### Consequences
 
 - **Positive:** support work no longer needs database access; every staff action is attributable and permanent in the trail; staff cannot reach health data.

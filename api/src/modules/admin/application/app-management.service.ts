@@ -9,6 +9,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { SubscriptionService } from '../../subscriptions/application/subscription.service';
 import type { PromotionalDuration } from '../../subscriptions/domain/subscription.types';
 import type { StaffContext } from '../domain/staff.types';
+import { csvCell } from './csv';
 import { StaffAuditService } from './staff-audit.service';
 import {
   type UserListQuery,
@@ -35,17 +36,7 @@ export const EXPORT_COLUMNS = [
   'is_pro',
 ] as const;
 
-/**
- * One CSV cell (RFC 4180). A value that a spreadsheet would run as a formula
- * (leading = + - @, tab or carriage return) gets a leading apostrophe, so an
- * email or username can never execute in Excel or Sheets (CSV injection).
- */
-export function csvCell(value: string | number | boolean | null): string {
-  if (value === null) return '';
-  let text = String(value);
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
+export { csvCell } from './csv';
 
 export function csvRow(user: UserSummary): string {
   return [
@@ -85,26 +76,32 @@ export class AppManagementService {
     return { ...editableFields(row), updatedAt: row.updatedAt };
   }
 
-  async updateConfig(actor: StaffContext, input: AppConfigInput) {
-    const es = input.maintenanceMessageEs?.trim() || null;
-    const en = input.maintenanceMessageEn?.trim() || null;
-    if (input.maintenanceEnabled && (!es || !en)) {
-      throw new BadRequestException(
-        'The banner needs its Spanish and English text',
-      );
+  async updateConfig(actor: StaffContext, input: Partial<AppConfigInput>) {
+    const patch = { ...input };
+    if ('maintenanceMessageEs' in input) {
+      patch.maintenanceMessageEs = input.maintenanceMessageEs?.trim() || null;
     }
-    const next: AppConfigInput = {
-      maintenanceEnabled: input.maintenanceEnabled,
-      maintenanceTone: input.maintenanceTone,
-      maintenanceMessageEs: es,
-      maintenanceMessageEn: en,
-      minAndroidVersionCode: input.minAndroidVersionCode,
-    };
-    const before = editableFields(await this.appConfig.current());
+    if ('maintenanceMessageEn' in input) {
+      patch.maintenanceMessageEn = input.maintenanceMessageEn?.trim() || null;
+    }
+    await this.appConfig.current();
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM app_config WHERE id = 'global' FOR UPDATE`;
+      const before = editableFields(
+        await tx.appConfig.findUniqueOrThrow({ where: { id: 'global' } }),
+      );
+      const next = { ...before, ...patch };
+      if (
+        next.maintenanceEnabled &&
+        (!next.maintenanceMessageEs || !next.maintenanceMessageEn)
+      ) {
+        throw new BadRequestException(
+          'The banner needs its Spanish and English text',
+        );
+      }
       const row = await tx.appConfig.update({
         where: { id: 'global' },
-        data: { ...next, updatedByStaffId: actor.id },
+        data: { ...patch, updatedByStaffId: actor.id },
       });
       await this.audit.record(
         {

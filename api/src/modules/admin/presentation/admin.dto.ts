@@ -183,6 +183,23 @@ export class UserSearchQuery extends PageQuery {
 
 export class AuditQuery extends PageQuery {
   @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  override pageSize = 25;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(320)
+  staffEmail?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  username?: string;
+
+  @IsOptional()
   @IsUUID()
   staffId?: string;
 
@@ -220,7 +237,7 @@ export class DeleteUserDto {
 
 // ─── Amendment 1 (PR 2) ──────────────────────────────────────────────────────
 
-export class UpdateAppConfigDto {
+export class UpdateNoticeDto {
   @IsBoolean()
   maintenanceEnabled!: boolean;
 
@@ -236,7 +253,17 @@ export class UpdateAppConfigDto {
   @IsString()
   @MaxLength(300)
   maintenanceMessageEn!: string | null;
+}
 
+export class UpdateVersionDto {
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(2_100_000_000)
+  minAndroidVersionCode!: number | null;
+}
+
+export class UpdateAppConfigDto extends UpdateNoticeDto {
   @IsOptional()
   @IsInt()
   @Min(1)

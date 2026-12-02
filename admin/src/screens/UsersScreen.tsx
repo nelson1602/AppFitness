@@ -27,7 +27,7 @@ export function localDay(date: Date): string {
 }
 
 /** Hands a Blob to the browser as a file download, then frees its URL. */
-function saveBlob(blob: Blob, fileName: string): void {
+export function saveBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

@@ -46,6 +46,8 @@ import {
   TotpCodeDto,
   UpdateRoleDto,
   UpdateAppConfigDto,
+  UpdateNoticeDto,
+  UpdateVersionDto,
   UpdateStaffDto,
   UserExportQuery,
   UserSearchQuery,
@@ -380,6 +382,22 @@ export class AdminUsersController {
   auditLog(@Query() query: AuditQuery) {
     return this.audit.list(query);
   }
+
+  @RequirePermission('audit.read')
+  @Get('audit/export.csv')
+  async auditCsv(
+    @CurrentStaff() actor: StaffContext,
+    @Query() query: AuditQuery,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const csv = await this.audit.exportCsv(actor, query);
+    response.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    response.setHeader(
+      'Content-Disposition',
+      'attachment; filename="auditoria.csv"',
+    );
+    return csv;
+  }
 }
 
 /** ADR-P049 amendment 1: app config, CSV export, promotional Pro. */
@@ -406,6 +424,31 @@ export class AdminAppController {
       maintenanceTone: body.maintenanceTone,
       maintenanceMessageEs: body.maintenanceMessageEs ?? null,
       maintenanceMessageEn: body.maintenanceMessageEn ?? null,
+      minAndroidVersionCode: body.minAndroidVersionCode ?? null,
+    });
+  }
+
+  @RequirePermission('config.manage')
+  @Patch('config/notice')
+  updateNotice(
+    @CurrentStaff() actor: StaffContext,
+    @Body() body: UpdateNoticeDto,
+  ) {
+    return this.app.updateConfig(actor, {
+      maintenanceEnabled: body.maintenanceEnabled,
+      maintenanceTone: body.maintenanceTone,
+      maintenanceMessageEs: body.maintenanceMessageEs ?? null,
+      maintenanceMessageEn: body.maintenanceMessageEn ?? null,
+    });
+  }
+
+  @RequirePermission('config.manage')
+  @Patch('config/version')
+  updateVersion(
+    @CurrentStaff() actor: StaffContext,
+    @Body() body: UpdateVersionDto,
+  ) {
+    return this.app.updateConfig(actor, {
       minAndroidVersionCode: body.minAndroidVersionCode ?? null,
     });
   }
