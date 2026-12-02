@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { MealSlot } from '@/features/nutrition/domain/meal-plan';
+import { MEAL_REBALANCE_RULE_VERSION } from '@/features/nutrition/domain/meal-rebalance';
 import { useWeeklyPlanStore } from '@/features/weekly-plan/application/weekly-plan.store';
 import { useMealSwapsStore } from '@/features/nutrition/application/meal-swaps.store';
 import { useSkippedMealsStore } from '@/features/nutrition/application/skipped-meals.store';
@@ -422,7 +423,7 @@ function SwapAnswerView({
           ) : null}
           <Why
             reason={interpolate(t('coachAsk.swap.why'), { slot: slotName(slot) })}
-            rule={`${COACH_ASK_SWAP_RULE_VERSION} · meal-rebalance@1.3.0`}
+            rule={`${COACH_ASK_SWAP_RULE_VERSION} · ${MEAL_REBALANCE_RULE_VERSION}`}
             testID="ask-coach-swap"
           />
         </View>

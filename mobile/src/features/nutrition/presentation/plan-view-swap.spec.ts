@@ -1,4 +1,4 @@
-import type { DayRebalance } from '../domain/meal-rebalance';
+import { type DayRebalance, MEAL_REBALANCE_RULE_VERSION } from '../domain/meal-rebalance';
 import type { ViewDay } from './meal-plan-day';
 import type { TodayRebalance } from './use-today-rebalance';
 import { withRebalance } from './use-nutrition-plan-view';
@@ -33,7 +33,7 @@ const day: ViewDay = {
 };
 
 const rebalance: DayRebalance = {
-  ruleVersion: 'meal-rebalance@1.3.0',
+  ruleVersion: MEAL_REBALANCE_RULE_VERSION,
   status: 'unchanged',
   targetCalories: 2000,
   consumedCalories: 0,
