@@ -546,3 +546,118 @@ describe('subscription runtime RevenueCat Test Store boundary (S-5, D-2)', () =>
     expect(harness.logError).not.toHaveBeenCalled();
   });
 });
+
+describe('subscription runtime app trial status (ADR-P034 Amendment A item 2)', () => {
+  const originalFetch = globalThis.fetch;
+  const UNREADABLE = {
+    name: 'AppTrialUnavailableError',
+    message: 'The app trial could not be read from the server',
+  };
+  const rotated = {
+    accessToken: 'access-2',
+    refreshToken: 'refresh-2',
+    user: { id: ACCOUNT_ID, email: 'owner@example.test', username: 'owner' },
+  };
+  const okBody = (body: unknown) => ({ ok: true, status: 200, json: () => Promise.resolve(body) });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  it('reads the server trial end with only the bearer token', async () => {
+    const harness = loadReconciliationRuntime();
+    harness.fetch.mockResolvedValue(okBody({ trial: { endsAt: '2027-01-30T10:00:00.000Z' } }));
+
+    await expect(harness.runtime.loadServerAppTrial()).resolves.toEqual({
+      userId: ACCOUNT_ID,
+      endsAt: '2027-01-30T10:00:00.000Z',
+      owner: false,
+    });
+    expect(harness.fetch).toHaveBeenCalledWith('http://localhost:3001/subscriptions/status', {
+      headers: { Authorization: 'Bearer access-1' },
+    });
+  });
+
+  it('reports no trial when the server has none or sends something that is not a date', async () => {
+    for (const body of [
+      { trial: null },
+      {},
+      { trial: { endsAt: 'soon' } },
+      { trial: { endsAt: 5 } },
+    ]) {
+      const harness = loadReconciliationRuntime();
+      harness.fetch.mockResolvedValue(okBody(body));
+      await expect(harness.runtime.loadServerAppTrial()).resolves.toEqual({
+        userId: ACCOUNT_ID,
+        endsAt: null,
+        owner: false,
+      });
+    }
+  });
+
+  it('marks a listed owner/staff account (ADR-P034 Amendment A item 11)', async () => {
+    const harness = loadReconciliationRuntime();
+    harness.fetch.mockResolvedValue(okBody({ trial: null, source: 'owner' }));
+    await expect(harness.runtime.loadServerAppTrial()).resolves.toEqual({
+      userId: ACCOUNT_ID,
+      endsAt: null,
+      owner: true,
+    });
+  });
+
+  it('refreshes once after 401 and retries with the rotated token', async () => {
+    const harness = loadReconciliationRuntime();
+    harness.fetch
+      .mockResolvedValueOnce({ ok: false, status: 401 })
+      .mockResolvedValueOnce(okBody({ trial: { endsAt: '2027-01-30T10:00:00.000Z' } }));
+    harness.refreshTokens.mockImplementation(async () => {
+      harness.setSnapshot({ ...rotated, generation: 2, userId: ACCOUNT_ID });
+      return rotated;
+    });
+
+    await expect(harness.runtime.loadServerAppTrial()).resolves.toMatchObject({
+      endsAt: '2027-01-30T10:00:00.000Z',
+    });
+    expect(harness.fetch).toHaveBeenNthCalledWith(2, 'http://localhost:3001/subscriptions/status', {
+      headers: { Authorization: 'Bearer access-2' },
+    });
+  });
+
+  it('fails as unreadable when the refresh fails or rotates to another account', async () => {
+    const failed = loadReconciliationRuntime();
+    failed.fetch.mockResolvedValue({ ok: false, status: 401 });
+    failed.refreshTokens.mockResolvedValue(null);
+    await expect(failed.runtime.loadServerAppTrial()).rejects.toMatchObject(UNREADABLE);
+
+    const other = loadReconciliationRuntime();
+    other.fetch.mockResolvedValue({ ok: false, status: 401 });
+    other.refreshTokens.mockResolvedValue({ ...rotated, user: { ...rotated.user, id: 'other' } });
+    await expect(other.runtime.loadServerAppTrial()).rejects.toMatchObject(UNREADABLE);
+    expect(other.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails as unreadable on a server error, a network error or a session change', async () => {
+    const refused = loadReconciliationRuntime();
+    refused.fetch.mockResolvedValue({ ok: false, status: 503 });
+    await expect(refused.runtime.loadServerAppTrial()).rejects.toMatchObject(UNREADABLE);
+
+    const offline = loadReconciliationRuntime();
+    offline.fetch.mockRejectedValue(new Error('network'));
+    await expect(offline.runtime.loadServerAppTrial()).rejects.toMatchObject(UNREADABLE);
+
+    const changed = loadReconciliationRuntime();
+    changed.fetch.mockResolvedValue(okBody({ trial: null }));
+    changed.isSessionCurrent.mockReturnValue(false);
+    await expect(changed.runtime.loadServerAppTrial()).rejects.toMatchObject(UNREADABLE);
+  });
+
+  it('does not retry the reconciliation for a refresh that rotates to another account', async () => {
+    const harness = loadReconciliationRuntime();
+    harness.fetch.mockResolvedValue({ ok: false, status: 401 });
+    harness.refreshTokens.mockResolvedValue({ ...rotated, user: { ...rotated.user, id: 'other' } });
+    await expect(harness.runtime.reconcileServerSubscription()).rejects.toMatchObject({
+      name: 'SubscriptionReconciliationError',
+    });
+    expect(harness.fetch).toHaveBeenCalledTimes(1);
+  });
+});
