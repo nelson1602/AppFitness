@@ -236,12 +236,15 @@ describe('catalogue parity', () => {
   // "update required" screen's title, body and action (+3, 2020).
   // BUG-056: the "Registrado" badge and its accessibility label (+2, 2022).
   // BUG-058: the "too many biometric attempts" notice (+1, 2023).
+  // BUG-059: "Ver más productos (N)" for branded USDA results (+1, 2024).
+  // ADR-P050: local reminders — the notification copy (9) and Perfil →
+  // Recordatorios (21) (+30, 2054).
   // ADR-P052: the weekly Coach report (+38), and the nine strings of the old
-  // "Semanas anteriores" sheet it replaces (−9) (+29, 2052); then its Inicio
-  // card (+5, 2057), then a moved session not yet done (+1, 2058).
-  it('reaches 2058 keys in each language — 1781 shipped plus a 277-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2058);
-    expect(Object.keys(es)).toHaveLength(2058);
+  // "Semanas anteriores" sheet it replaces (−9) (+29, 2083); then its Inicio
+  // card (+5, 2088), then a moved session not yet done (+1, 2089).
+  it('reaches 2089 keys in each language — 1781 shipped plus a 308-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2089);
+    expect(Object.keys(es)).toHaveLength(2089);
     expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(166);
   });
 

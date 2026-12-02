@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import RootLayout from '@/app/_layout';
 import { startAppConfigWatch } from '@/features/app-config';
+import { initializeReminders } from '@/features/reminders/reminders-runtime';
 
 let mockUpdateRequired = false;
 
@@ -65,6 +66,10 @@ jest.mock('@/features/shell/application/welcome-gate', () => ({
   initializeWelcomeGate: jest.fn(),
 }));
 jest.mock('@/features/workout', () => ({ registerWorkoutSyncAppliers: jest.fn() }));
+jest.mock('@/features/reminders/reminders-runtime', () => ({ initializeReminders: jest.fn() }));
+jest.mock('@/features/reminders/presentation/ReminderOpenHandler', () => ({
+  ReminderOpenHandler: mockStub('Reminder open handler'),
+}));
 jest.mock('@/shared/application/local-day', () => ({ startLocalDayWatch: jest.fn() }));
 jest.mock('@/shared/infrastructure/monitoring/sentry', () => ({ initMonitoring: jest.fn() }));
 jest.mock('@/shared/localization', () => ({
@@ -95,6 +100,14 @@ describe('RootLayout — update required (ADR-P049 amendment 1)', () => {
 
   it('starts the app config watch at load', () => {
     expect(startAppConfigWatch).toHaveBeenCalledTimes(1);
+  });
+
+  // ADR-P050: the reminders are composed here, and a tapped reminder needs the
+  // handler mounted beside the navigator (missing, "Ya comí" opened nothing).
+  it('starts the reminders at load and mounts the reminder open handler', async () => {
+    expect(initializeReminders).toHaveBeenCalledTimes(1);
+    await render(<RootLayout />);
+    expect(screen.getByText('Reminder open handler')).toBeOnTheScreen();
   });
 
   it('renders the navigator and its gates while no update is required', async () => {

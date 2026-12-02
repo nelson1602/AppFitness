@@ -3511,6 +3511,58 @@ ADR-P052, ADR-P042, ADR-P034, ADR-P050, `docs/design/README.md`
 
 ---
 
+## [FEATURE-024] Local Reminders for Meals and Training (Pro) + OTA Updates
+
+Status: In progress
+Priority: P1 (owner 2026-11-30)
+Type: Feature
+Owner: Mobile
+Created: 2026-11-30
+Updated: 2026-11-30
+
+### Description
+
+Local notifications at each meal of the plan and on training days, with a "Ya comí" action that also shows on Wear OS and Apple Watch (ADR-P050, `reminders@1.0.0`). Pro only (ADR-P034 Amendment A). In the same build, `expo-updates` for over-the-air JavaScript updates (ADR-P051). Branch `feat/local-reminders`, separate from the paywall stack.
+
+- [x] ADR-P050 and ADR-P051; `expo-notifications` and `expo-updates`; updates URL, `runtimeVersion` policy `appVersion`, a channel per EAS profile
+- [x] `reminders@1.0.0` planner (closed slots, trained days, quiet hours, access end; daylight saving) and the rebuild-only scheduler
+- [x] Notifier (channel "Recordatorios", private on the lock screen, "Ya comí" opens the food log with the meal preselected, never `localOnly`)
+- [x] Perfil → Recordatorios: switches, times, quiet hours, the permission flow (denied → "Abrir ajustes"), read-only notice
+- [ ] Device evidence: Android 13+ permission dialog, a delivered reminder, "Ya comí" opening the log (emulator); watch mirroring on the owner's real devices
+- [ ] New EAS build (native modules); first EAS Update only after a build with `expo-updates` exists
+- [ ] Once FEATURE-023 S-F is on main: cap the window at the app trial's end too
+- [ ] Release checklist: raise `expo.version` on any native change (ADR-P051 item 3); Play Data Safety review for the update check
+
+---
+
+## [BUG-059] Food Search Shows English USDA Names in Spanish
+
+Status: Fixed on codex/bug059-spanish-food-names (not pushed)
+Priority: P1
+Type: Bug
+Owner: Mobile / Backend
+Created: 2026-12-01
+Updated: 2026-12-01
+
+### Description
+
+With the app in Spanish, searching "maduro" listed USDA's English names first ("Maduros sweet plantain chips", "Plantain, raw"). BUG-057 added search aliases only; no displayed name changed. See ADR-P045 Amendment BUG-059.
+
+### Acceptance Criteria
+
+- [x] In Spanish, USDA foods read in Spanish in search results, saved foods and logged items (`food-names-es@1.0.0`, all or nothing); in English nothing changes.
+- [x] The stored name stays the USDA description, the server's snapshot (ADR-P012).
+- [x] Results run in this order: shared catalogue and own foods, Spanish Open Food Facts, other Open Food Facts, generic USDA, branded USDA. This applies on the server before the limit and on the phone.
+- [x] Branded USDA products wait behind "Ver más productos (N)" unless they are all there is or the search names their brand.
+- [x] The design README no longer says Open Food Facts is unused (ADR-P045 reinstated it).
+- [ ] Grow the word tables in reviewed batches as new untranslated names show up (each wording change is a new rule version).
+
+### Related Documents
+
+ADR-P045 (Amendment BUG-059), ADR-P012, BUG-057
+
+---
+
 ## [BUG-058] Biometric Sign-In Failure on Android (Cannot Reproduce)
 
 Status: Cannot reproduce — diagnosis kept for matching if it returns; hardening implemented on codex/bug058-biometric-hardening (not yet pushed)

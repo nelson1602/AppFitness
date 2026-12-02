@@ -5,8 +5,11 @@ import FoodLogRoute from '@/app/food-log';
 let mockSessionStatus: 'unknown' | 'authenticated' | 'anonymous';
 let mockLanguage: 'en' | 'es' = 'en';
 let mockStackTitle: string | undefined;
+let mockParams: { mealType?: string } = {};
+let mockPreselected: string | undefined;
 
 jest.mock('expo-router', () => ({
+  useLocalSearchParams: () => mockParams,
   Redirect: ({ href }: { href: string }) => {
     const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
     return <Text>Redirect: {href}</Text>;
@@ -39,8 +42,9 @@ jest.mock('@/shared/localization', () => {
 });
 
 jest.mock('@/features/nutrition/presentation/FoodLogScreen', () => ({
-  FoodLogScreen: () => {
+  FoodLogScreen: ({ defaultMealType }: { defaultMealType?: string }) => {
     const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+    mockPreselected = defaultMealType;
     return <Text>Food log content</Text>;
   },
 }));
@@ -49,6 +53,20 @@ describe('FoodLogRoute', () => {
   beforeEach(() => {
     mockLanguage = 'en';
     mockStackTitle = undefined;
+    mockParams = {};
+    mockPreselected = undefined;
+  });
+
+  // ADR-P050: a reminder's "Ya comí" opens the log with its meal chosen.
+  it('preselects the meal a reminder names, and ignores anything else', async () => {
+    mockSessionStatus = 'authenticated';
+    mockParams = { mealType: 'LUNCH' };
+    await render(<FoodLogRoute />);
+    expect(mockPreselected).toBe('LUNCH');
+
+    mockParams = { mealType: 'BRUNCH' };
+    await render(<FoodLogRoute />);
+    expect(mockPreselected).toBeUndefined();
   });
 
   it('shows a skeleton while session restoration is pending', async () => {

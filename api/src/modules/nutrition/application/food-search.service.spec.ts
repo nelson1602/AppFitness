@@ -456,6 +456,38 @@ describe('FoodSearchService.search (ADR-P045)', () => {
     const response = await service.search(USER, 'chicharron de cerdo', 2);
     expect(response.results).toHaveLength(2);
   });
+
+  // BUG-059: an imported USDA food used to come before every live hit, and the
+  // limit then cut the Spanish Open Food Facts results.
+  it('ranks a stored USDA food with USDA, so the limit keeps Spanish results', async () => {
+    const fetchMock = mockFetch(OK_ROUTES);
+    const { service, foods } = build(fetchMock);
+    foods.rows.push({
+      ...row({
+        id: deriveFoodId('fdc.999001', 1),
+        catalogKey: 'fdc.999001',
+        name: 'Chicharron de cerdo, USDA import',
+        brand: 'SOME BRAND',
+      }),
+      deletedAt: null,
+    });
+    const response = await service.search(USER, 'Chicharrón de cerdo', 2);
+    expect(response.results.map((r) => r.source)).toEqual(['off', 'off']);
+    expect(response.results[0].name).toBe('Chicharrón de cerdo');
+
+    const all = await service.search(USER, 'Chicharrón de cerdo', 15);
+    const keys = all.results.map((r) => r.sourceId);
+    expect(keys.indexOf('fdc.999001')).toBeGreaterThan(
+      keys.indexOf(OFF_CHICHARRON.code),
+    );
+    // Branded USDA comes last: only branded USDA may follow it.
+    const after = all.results.slice(keys.indexOf('fdc.999001') + 1);
+    expect(after.every((r) => r.source === 'fdc' && r.brand !== null)).toBe(
+      true,
+    );
+    const before = all.results.slice(0, keys.indexOf('fdc.999001'));
+    expect(before.some((r) => r.source === 'off')).toBe(true);
+  });
 });
 
 describe('FoodSearchService.importExternal (ADR-P045)', () => {

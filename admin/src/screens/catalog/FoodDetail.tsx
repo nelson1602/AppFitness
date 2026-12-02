@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { catalogFoodName, type CatalogLanguage } from './catalogLanguage';
 import { useState } from 'react';
 import { errorMessage } from '../../api/client';
 import { catalogApi } from '../../api/endpoints';
@@ -17,6 +19,8 @@ type Mode = 'view' | 'correct' | 'retire';
 
 interface FoodDetailProps {
   foodId: string;
+  language: CatalogLanguage;
+  languageControl: ReactNode;
   notice: BannerMessage | null;
   onNotice: NotifyFn;
   onDismissNotice: () => void;
@@ -24,6 +28,8 @@ interface FoodDetailProps {
 
 export function FoodDetail({
   foodId,
+  language,
+  languageControl,
   notice,
   onNotice,
   onDismissNotice,
@@ -72,7 +78,12 @@ export function FoodDetail({
       <p>
         <a href={href(paths.catalog)}>{es.catalog.detail.back}</a>
       </p>
-      <h1 id="catalog-food-title">{food?.name ?? es.catalog.title}</h1>
+      <div className="catalog-heading">
+        <h1 id="catalog-food-title">
+          {food ? catalogFoodName(food, language) : es.catalog.title}
+        </h1>
+        {languageControl}
+      </div>
       <Banner message={notice} onDismiss={onDismissNotice} />
       {error ? <ErrorText>{errorMessage(error)}</ErrorText> : null}
       {loading && !data ? <Loading /> : null}

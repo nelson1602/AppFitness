@@ -15,6 +15,70 @@ const dashboard = {
 };
 
 describe('App', () => {
+  it('filters recent activity and supports up to 1000 events', async () => {
+    const user = userEvent.setup();
+    mockFetch({
+      'GET auth/me': {
+        body: makeMe(['metrics.read', 'users.read', 'audit.read']),
+      },
+      'GET metrics/dashboard': { body: dashboard },
+      'GET metrics/activity?limit=10': { body: [] },
+      'GET metrics/activity?limit=1000': { body: [] },
+      'GET metrics/activity?limit=1000&type=registered': {
+        body: [
+          {
+            type: 'registered',
+            id: 'user-1',
+            at: '2026-11-20T18:00:00Z',
+            username: 'atleta',
+          },
+        ],
+      },
+    });
+
+    render(<App />);
+    const limit = await screen.findByRole('combobox', {
+      name: es.dashboard.eventLimit,
+    });
+    expect(limit).toHaveValue('10');
+    expect(
+      within(limit)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['10', '20', '30', '40', '50', '100', '500', '1000']);
+    await user.selectOptions(limit, '1000');
+    await user.selectOptions(
+      screen.getByLabelText(es.dashboard.eventType),
+      'registered',
+    );
+    expect(await screen.findByRole('link', { name: 'atleta' })).toHaveAttribute(
+      'href',
+      '#/usuarios/user-1',
+    );
+  });
+
+  it('opens the compact menu and closes it after navigation or Escape', async () => {
+    const user = userEvent.setup();
+    mockFetch({
+      'GET auth/me': { body: makeMe(['metrics.read']) },
+      'GET metrics/dashboard': { body: dashboard },
+    });
+
+    render(<App />);
+    const menu = await screen.findByRole('button', { name: es.nav.label });
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+    await user.click(menu);
+    expect(menu).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard('{Escape}');
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+    expect(menu).toHaveFocus();
+
+    await user.click(menu);
+    await user.click(screen.getByRole('link', { name: es.nav.dashboard }));
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
   it('shows the login screen when there is no session (401 on /auth/me)', async () => {
     mockFetch({ 'GET auth/me': { status: 401, body: { statusCode: 401 } } });
 

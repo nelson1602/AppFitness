@@ -53,6 +53,23 @@ export interface InviteAcceptResponse {
   otpauthUri: string;
 }
 
+export type ActivityType = 'registered' | 'verified' | 'administrative';
+
+export type ActivityEntry =
+  | {
+      type: 'registered' | 'verified';
+      id: string;
+      at: string;
+      username: string | null;
+    }
+  | {
+      type: 'administrative';
+      id: string;
+      at: string;
+      action: string;
+      staffEmail: string | null;
+    };
+
 export interface DashboardMetrics {
   totalUsers: number;
   newPerDay: { date: string; count: number }[];
