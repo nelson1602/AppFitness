@@ -20,6 +20,8 @@ const MUTATION = /@(Post|Put|Patch|Delete)\(([^)]*)\)/g;
  * product mutation and must carry the server-side entitlement guard.
  */
 const UNGATED = new Set([
+  // ADR-P049: reading staff notices is available to every signed-in account.
+  "app-config/app-config.controller.ts @Put('notices/:id/receipt')",
   "auth/presentation/auth.controller.ts @Post('register')",
   "auth/presentation/auth.controller.ts @Post('login')",
   "auth/presentation/auth.controller.ts @Post('refresh')",

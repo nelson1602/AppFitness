@@ -186,6 +186,7 @@ export interface AuditEntry {
 export type MaintenanceTone = 'info' | 'warning';
 
 export interface AppConfig {
+  maintenanceExpiresAt?: string | null;
   maintenanceEnabled: boolean;
   maintenanceTone: MaintenanceTone;
   maintenanceMessageEs: string | null;

@@ -18,13 +18,26 @@ const TONES: MaintenanceTone[] = ['info', 'warning'];
 interface FormValues {
   maintenanceEnabled: boolean;
   maintenanceTone: MaintenanceTone;
+  temporal?: boolean;
+  expiresLocal?: string;
   messageEs: string;
   messageEn: string;
   minAndroidVersionCode: string;
 }
 
+function toLocalDateTime(value: string): string {
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
+}
+
 function toForm(config: AppConfig): FormValues {
   return {
+    temporal: Boolean(config.maintenanceExpiresAt),
+    expiresLocal: config.maintenanceExpiresAt
+      ? toLocalDateTime(config.maintenanceExpiresAt)
+      : '',
     maintenanceEnabled: config.maintenanceEnabled,
     maintenanceTone: config.maintenanceTone,
     messageEs: config.maintenanceMessageEs ?? '',
@@ -51,6 +64,20 @@ export function validateConfig(values: FormValues): Validation {
   if (messageEs.length > MESSAGE_MAX || messageEn.length > MESSAGE_MAX) {
     return { ok: false, error: es.config.messageTooLong(MESSAGE_MAX) };
   }
+  const expiration =
+    values.maintenanceEnabled && values.temporal
+      ? new Date(values.expiresLocal ?? '')
+      : null;
+  if (
+    expiration &&
+    (!Number.isFinite(expiration.getTime()) ||
+      expiration.getTime() <= Date.now())
+  ) {
+    return {
+      ok: false,
+      error: 'Elige una fecha y hora de vencimiento futuras.',
+    };
+  }
   const rawVersion = values.minAndroidVersionCode.trim();
   let minAndroidVersionCode: number | null = null;
   if (rawVersion) {
@@ -69,6 +96,9 @@ export function validateConfig(values: FormValues): Validation {
       maintenanceTone: values.maintenanceTone,
       maintenanceMessageEs: messageEs || null,
       maintenanceMessageEn: messageEn || null,
+      ...(values.temporal
+        ? { maintenanceExpiresAt: expiration?.toISOString() ?? null }
+        : {}),
       minAndroidVersionCode,
     },
   };
@@ -152,7 +182,11 @@ function ConfigForm({
     const result = validateConfig(
       section === 'notice'
         ? { ...values, minAndroidVersionCode: saved.minAndroidVersionCode }
-        : { ...saved, minAndroidVersionCode: values.minAndroidVersionCode },
+        : {
+            ...saved,
+            temporal: false,
+            minAndroidVersionCode: values.minAndroidVersionCode,
+          },
     );
     if (!result.ok) {
       setFormError(result.error);
@@ -214,6 +248,28 @@ function ConfigForm({
               ))}
             </div>
           </fieldset>
+          <label htmlFor="notice-duration">Duración del aviso</label>
+          <select
+            id="notice-duration"
+            value={values.temporal ? 'temporary' : 'manual'}
+            onChange={(event) =>
+              set('temporal', event.target.value === 'temporary')
+            }
+          >
+            <option value="manual">Hasta que lo retire</option>
+            <option value="temporary">Temporal</option>
+          </select>
+          {values.temporal ? (
+            <div>
+              <label htmlFor="notice-expiration">Vence el (hora local)</label>
+              <input
+                id="notice-expiration"
+                type="datetime-local"
+                value={values.expiresLocal ?? ''}
+                onChange={(event) => set('expiresLocal', event.target.value)}
+              />
+            </div>
+          ) : null}
           <MessageField
             id="config-message-es"
             label={es.config.messageEs}

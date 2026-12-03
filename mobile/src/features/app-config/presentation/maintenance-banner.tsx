@@ -5,6 +5,7 @@ import { Banner, StageSurfaceProvider } from '@/shared/presentation';
 import { useTheme } from '@/shared/theme';
 
 import { useAppConfigStore } from '../application/app-config.store';
+import { NoticePopup } from './notice-popup';
 import type { MaintenanceNotice } from '../domain/app-config';
 
 /** The shell notice never takes more than this share of the window's height. */
@@ -29,6 +30,8 @@ interface MaintenanceBannerProps {
 export function MaintenanceBanner({ placement }: MaintenanceBannerProps) {
   const maintenance = useAppConfigStore((state) => state.config.maintenance);
   if (!maintenance) return null;
+  if (maintenance.id)
+    return <NoticePopup key={maintenance.id} notice={maintenance} id={maintenance.id} />;
   return placement === 'inline' ? (
     <NoticeBanner notice={maintenance} />
   ) : (

@@ -1,5 +1,15 @@
-import { Controller, Get, Header } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Put,
+} from '@nestjs/common';
 
+import type { AuthenticatedUser } from '../auth/domain/auth.types';
+import { CurrentUser } from '../auth/presentation/decorators/current-user.decorator';
 import { Public } from '../auth/presentation/decorators/public.decorator';
 import { AppConfigService, type PublicAppConfig } from './app-config.service';
 
@@ -11,6 +21,21 @@ import { AppConfigService, type PublicAppConfig } from './app-config.service';
 @Controller('app-config')
 export class AppConfigController {
   constructor(private readonly config: AppConfigService) {}
+
+  @Get('notice-receipt')
+  @Header('Cache-Control', 'private, no-store')
+  receipt(@CurrentUser() user: AuthenticatedUser) {
+    return this.config.receipt(user.id);
+  }
+
+  @Put('notices/:id/receipt')
+  @HttpCode(204)
+  acknowledge(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.config.acknowledge(user.id, id);
+  }
 
   @Public()
   @Get()

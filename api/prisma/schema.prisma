@@ -168,6 +168,7 @@ enum SubscriptionWebhookStatus {
 // ─── Identity & Auth ─────────────────────────────────────────────────────────
 
 model User {
+  acknowledgedNoticeId String? @map("acknowledged_notice_id") @db.Uuid
   id              String     @id @default(uuid()) @db.Uuid
   email           String     @unique(map: "uq_users_email")
   username        String     @unique(map: "uq_users_username")
@@ -1329,6 +1330,8 @@ model AppConfig {
   maintenanceEnabled        Boolean   @default(false) @map("maintenance_enabled")
   maintenanceTone           String    @default("warning") @map("maintenance_tone") @db.VarChar(16) // info | warning
   maintenanceMessageEs      String?   @map("maintenance_message_es") @db.VarChar(300)
+  maintenanceNoticeId String? @map("maintenance_notice_id") @db.Uuid
+  maintenanceExpiresAt DateTime? @map("maintenance_expires_at") @db.Timestamptz(6)
   maintenanceMessageEn      String?   @map("maintenance_message_en") @db.VarChar(300)
   // Android versionCode below which the app shows "update required". NULL: no minimum.
   minAndroidVersionCode     Int?      @map("min_android_version_code")

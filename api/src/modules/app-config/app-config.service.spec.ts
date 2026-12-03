@@ -6,6 +6,8 @@ const row = (patch: Partial<AppConfig>): AppConfig => ({
   id: 'global',
   maintenanceEnabled: false,
   maintenanceTone: 'warning',
+  maintenanceNoticeId: null,
+  maintenanceExpiresAt: null,
   maintenanceMessageEs: null,
   maintenanceMessageEn: null,
   minAndroidVersionCode: null,
@@ -25,6 +27,20 @@ describe('public app config (ADR-P049 amendment 1)', () => {
       'maintenance',
       'minAndroidVersionCode',
     ]);
+  });
+
+  it('omits an expired notice', () => {
+    expect(
+      toPublic(
+        row({
+          maintenanceEnabled: true,
+          maintenanceNoticeId: 'notice',
+          maintenanceExpiresAt: new Date(0),
+          maintenanceMessageEs: 'Aviso',
+          maintenanceMessageEn: 'Notice',
+        }),
+      ).maintenance,
+    ).toBeNull();
   });
 
   it('shows no banner and no minimum by default', () => {
