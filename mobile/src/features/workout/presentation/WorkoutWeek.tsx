@@ -38,9 +38,8 @@ import {
   sessionComplete,
   usePlannedSessionStore,
 } from '../application/planned-session.store';
-import { demoMotionFor } from '../domain/exercise-demo';
 import { figureFor } from '../domain/exercise-figure';
-import { DEMO_CUE_KEYS } from './exercise-demo-copy';
+import { demoCueKeysFor } from './exercise-demo-copy';
 import { ExerciseFigure } from './ExerciseFigure';
 import { WEEKDAY_KEYS, WEEKDAY_SHORT_KEYS, WEEKDAYS } from './weekday-labels';
 
@@ -773,7 +772,7 @@ function SessionPanel({
 function ExerciseDemo({ exerciseKey, name }: { exerciseKey: string; name: string }) {
   const { colors, radius, spacing } = useTheme();
   const { language, t } = useLocalization();
-  const cues = DEMO_CUE_KEYS[demoMotionFor(exerciseKey)];
+  const cues = demoCueKeysFor(exerciseKey);
   const figure = figureFor(exerciseKey);
   return (
     <View

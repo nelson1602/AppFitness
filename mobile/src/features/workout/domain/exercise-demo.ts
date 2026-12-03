@@ -119,3 +119,11 @@ const MOTION_BY_EXERCISE: Readonly<Record<string, DemoMotion>> = {
 export function demoMotionFor(exerciseKey: string): DemoMotion {
   return MOTION_BY_EXERCISE[exerciseKey] ?? 'mobility';
 }
+
+/**
+ * Whether the exercise has a movement type of its own, not the mobility
+ * fallback. Every catalog exercise must (exercise-catalog@0.4.0 guard).
+ */
+export function hasDemoMotion(exerciseKey: string): boolean {
+  return exerciseKey in MOTION_BY_EXERCISE;
+}
