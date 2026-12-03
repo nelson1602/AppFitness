@@ -74,6 +74,7 @@ describe('ADR-P030 C-2 source safety boundaries', () => {
         'routine_exercises',
         'routines',
         'user_profiles',
+        'water_logs',
         'weekly_plans',
         'wellness_safety_profiles',
         'workout_logs',
@@ -82,7 +83,7 @@ describe('ADR-P030 C-2 source safety boundaries', () => {
     );
   });
 
-  it('keeps all 14 public resolution mutations from rewriting an already-reviewed tombstone', () => {
+  it('keeps all 15 public resolution mutations from rewriting an already-reviewed tombstone', () => {
     const guardedSites = productionTypeScriptFiles(SRC)
       .filter((path) => path.endsWith('repository.ts'))
       .flatMap((path) =>
@@ -93,7 +94,8 @@ describe('ADR-P030 C-2 source safety boundaries', () => {
         ),
       );
 
-    expect(guardedSites).toHaveLength(14);
+    // ADR-P048 amendment 3 added water_logs.
+    expect(guardedSites).toHaveLength(15);
     expect(
       isAlreadySatisfiedDelete({
         operation: SyncOperationType.DELETE,

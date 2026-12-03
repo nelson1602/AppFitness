@@ -23,6 +23,10 @@ export type GoalType =
   | 'MAINTENANCE';
 export type FitnessLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
 export type ActivityLevel = 'SEDENTARY' | 'LIGHT' | 'MODERATE' | 'ACTIVE' | 'VERY_ACTIVE';
+/** ADR-P048 amendment 3: the unit water is read and typed in; it is stored in ml. */
+export type WaterUnit = 'ML' | 'GLASS' | 'OZ';
+/** ADR-P048 amendment 3: a quick button or an amount the person typed. */
+export type WaterLogSource = 'QUICK' | 'MANUAL';
 export type RestrictionType = 'INJURY' | 'CONDITION' | 'DOCTOR_RESTRICTION';
 export type RestrictionSeverity = 'MILD' | 'MODERATE' | 'SEVERE';
 /** ADR-P014 dietary exclusion: excludes by catalog avoid-tag or by food key. */
@@ -103,6 +107,10 @@ export interface UserProfileRow extends SyncedRow {
   target_fat_g: number | null;
   /** v8.1 (migration 010): ISO 3166-1 alpha-2; 'DO' for every pre-existing row. */
   country: string;
+  /** ADR-P048 amendment 3 (migration 012): daily water goal in ml; null = suggested. */
+  water_goal_ml: number | null;
+  /** ADR-P048 amendment 3 (migration 012): the unit water is read and typed in. */
+  water_unit: WaterUnit;
 }
 
 export interface GoalRow extends SyncedRow {
@@ -287,6 +295,17 @@ export interface WeeklyPlanRow extends SyncedRow {
   rule_versions: string;
   plan: string;
   notes: string;
+}
+
+// ─── Water (ADR-P048 amendment 3, migration 012) ────────────────────────────
+
+export interface WaterLogRow extends SyncedRow {
+  /** User-local calendar date (YYYY-MM-DD). */
+  date: string;
+  ml: number;
+  source: WaterLogSource;
+  /** When the person logged it, ISO 8601. */
+  logged_at: string;
 }
 
 // ─── Progress ────────────────────────────────────────────────────────────────

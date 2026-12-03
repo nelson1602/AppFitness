@@ -50,6 +50,8 @@ const profile: Profile = {
   targetCarbsG: null,
   targetFatG: null,
   country: 'DO',
+  waterGoalMl: null,
+  waterUnit: 'GLASS',
   version: 1,
   syncStatus: 'pending',
   updatedAt: '2026-07-08T00:00:00.000Z',

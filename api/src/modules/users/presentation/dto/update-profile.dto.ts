@@ -12,10 +12,14 @@ import {
   Min,
 } from 'class-validator';
 
-import type {
-  ActivityLevel,
-  FitnessLevel,
-  Gender,
+import {
+  type ActivityLevel,
+  type FitnessLevel,
+  type Gender,
+  WATER_GOAL_MAX_ML,
+  WATER_GOAL_MIN_ML,
+  WATER_UNITS,
+  type WaterUnit,
 } from '../../domain/profile.types';
 
 export class UpdateProfileDto {
@@ -111,4 +115,16 @@ export class UpdateProfileDto {
     message: 'country must be two uppercase letters (ISO 3166-1 alpha-2)',
   })
   country?: string;
+
+  /** ADR-P048 amendment 3: daily water goal in ml; null = the suggested goal. */
+  @IsOptional()
+  @IsInt()
+  @Min(WATER_GOAL_MIN_ML)
+  @Max(WATER_GOAL_MAX_ML)
+  waterGoalMl?: number | null;
+
+  /** ADR-P048 amendment 3: the unit water is read and typed in. */
+  @IsOptional()
+  @IsIn(WATER_UNITS)
+  waterUnit?: WaterUnit;
 }

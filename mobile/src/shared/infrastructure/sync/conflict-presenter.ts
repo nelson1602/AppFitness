@@ -150,6 +150,9 @@ const PRESENTERS: Readonly<Record<string, EntityPresenter>> = {
       { field: 'target_fat_g', kind: 'number' },
       // v8.1: ISO 3166-1 alpha-2, shown by its localized name.
       { field: 'country', kind: 'enum' },
+      // ADR-P048 amendment 3: the water goal (ml, null = suggested) and unit.
+      { field: 'water_goal_ml', kind: 'number' },
+      { field: 'water_unit', kind: 'enum' },
     ],
     hidden: ['occupation'],
   },
@@ -213,6 +216,17 @@ const PRESENTERS: Readonly<Record<string, EntityPresenter>> = {
     ],
     hidden: [],
     dateBasis: 'week_start',
+  },
+  // ADR-P048 amendment 3: one drink, in ml.
+  water_logs: {
+    fields: [
+      { field: 'date', kind: 'date' },
+      { field: 'ml', kind: 'number' },
+      { field: 'source', kind: 'enum' },
+      { field: 'logged_at', kind: 'timestamp' },
+    ],
+    hidden: [],
+    dateBasis: 'date',
   },
   dietary_preferences: {
     fields: [

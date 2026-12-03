@@ -6,18 +6,14 @@ import {
   formatDate,
   formatKcal,
   formatNumber,
-  formatQuantity,
   interpolate,
   useLocalization,
 } from '@/shared/localization';
-import { AppButton, AppText, Chip, GlassCard, Icon, Ring } from '@/shared/presentation';
+import { AppButton, AppText, Chip, GlassCard, Icon } from '@/shared/presentation';
 import { useTheme } from '@/shared/theme';
 
 import { useHealthConnectStore } from '../application/health-connect.store';
 import { showsWatch, useWatchStatus } from '../application/use-watch-status';
-import { hydrationLine } from '../domain/watch-activity';
-
-const WATER_RING_SIZE = 64;
 
 /**
  * Inicio's watch card (ADR-P048), in place of the "Próximamente" placeholder.
@@ -26,8 +22,9 @@ const WATER_RING_SIZE = 64;
  *
  * The title keeps the watch identity; the subtitle says the data comes from
  * Health Connect (watch or phone), and the lines state what was logged, never
- * which device logged it. Neutral wording only: the water line states what was
- * logged and the person's own goal; it never recommends an amount.
+ * which device logged it. Water is not here (ADR-P048 amendment 3): the water
+ * card shows it, with Health Connect's hydration added to what was logged by
+ * hand, so the two never show different amounts.
  */
 export function WatchCard({ fallback }: { fallback: ReactNode }) {
   const status = useWatchStatus();
@@ -35,7 +32,6 @@ export function WatchCard({ fallback }: { fallback: ReactNode }) {
   const { language, t } = useLocalization();
   const totals = useHealthConnectStore((s) => s.totals);
   const granted = useHealthConnectStore((s) => s.granted);
-  const waterGoalMl = useHealthConnectStore((s) => s.waterGoalMl);
   const frozen = useHealthConnectStore((s) => s.frozen);
   const syncedAt = useHealthConnectStore((s) => s.syncedAt);
 
@@ -105,10 +101,9 @@ export function WatchCard({ fallback }: { fallback: ReactNode }) {
     </AppText>
   ) : null;
 
-  // Connected, but Health Connect has nothing for today yet (or shares nothing).
-  const hasData =
-    totals !== null &&
-    ((totals.steps ?? 0) > 0 || (totals.activeKcal ?? 0) > 0 || (totals.hydrationMl ?? 0) > 0);
+  // Connected, but Health Connect has no activity for today yet (or shares
+  // none). Water alone shows on the water card.
+  const hasData = totals !== null && ((totals.steps ?? 0) > 0 || (totals.activeKcal ?? 0) > 0);
   if (!hasData) {
     return (
       <GlassCard style={{ gap: spacing.md, padding: spacing.lg }} testID="home-watch">
@@ -122,10 +117,6 @@ export function WatchCard({ fallback }: { fallback: ReactNode }) {
     );
   }
 
-  const ml = (value: number) => formatQuantity(Math.round(value), 'ml', language);
-  const water = granted.includes('Hydration')
-    ? hydrationLine(totals.hydrationMl ?? 0, waterGoalMl)
-    : null;
   const activity = [
     granted.includes('Steps')
       ? interpolate(t('watch.steps'), { steps: formatNumber(totals.steps ?? 0, language) })
@@ -135,62 +126,9 @@ export function WatchCard({ fallback }: { fallback: ReactNode }) {
       : null,
   ].filter((part): part is string => part !== null);
 
-  const waterTitle = (
-    <View style={[styles.row, { gap: spacing.sm }]}>
-      <Icon color={colors.onStageVariant} name="drop" size={18} />
-      <AppText tone="onStage" variant="label">
-        {t('watch.waterTitle')}
-      </AppText>
-    </View>
-  );
-
   return (
     <GlassCard style={{ gap: spacing.md, padding: spacing.lg }} testID="home-watch">
       {header}
-      {water !== null && water.kind === 'goal' ? (
-        // With the person's own goal: a ring beside the line (ADR-P035 Ring,
-        // spoken as a progress bar with its own name).
-        <View style={[styles.row, { gap: spacing.md }]} testID="home-watch-water">
-          <Ring
-            accessibilityLabel={t('watch.waterProgress')}
-            size={WATER_RING_SIZE}
-            strokeWidth={7}
-            testID="home-watch-water-progress"
-            tone="cyan"
-            value={water.progress}
-          >
-            <AppText tone="onStage" variant="label">
-              {interpolate(t('watch.waterPercent'), {
-                pct: formatNumber(Math.round(water.progress * 100), language),
-              })}
-            </AppText>
-          </Ring>
-          <View style={[styles.grow, { gap: spacing.xs }]}>
-            {waterTitle}
-            <AppText tone="onStageVariant" testID="home-watch-water-line" variant="caption">
-              {interpolate(t('watch.waterGoal'), { ml: ml(water.ml), goal: ml(water.goalMl) })}
-            </AppText>
-          </View>
-        </View>
-      ) : (
-        <View style={{ gap: spacing.xs }} testID="home-watch-water">
-          {waterTitle}
-          {water === null ? (
-            <AppText tone="onStageVariant" variant="caption">
-              {t('watch.notShared')}
-            </AppText>
-          ) : (
-            <>
-              <AppText tone="onStageVariant" testID="home-watch-water-line" variant="caption">
-                {interpolate(t('watch.waterAmount'), { ml: ml(water.ml) })}
-              </AppText>
-              <AppText tone="onStageVariant" variant="caption">
-                {t('watch.waterSetGoal')}
-              </AppText>
-            </>
-          )}
-        </View>
-      )}
       <View style={{ gap: spacing.xs }} testID="home-watch-activity">
         <View style={[styles.row, { gap: spacing.sm }]}>
           <Icon color={colors.onStageVariant} name="flame" size={18} />
@@ -209,7 +147,6 @@ export function WatchCard({ fallback }: { fallback: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  grow: { flex: 1, minWidth: 0 },
   row: { alignItems: 'center', flexDirection: 'row' },
   spread: { justifyContent: 'space-between' },
   wrap: { flexWrap: 'wrap' },

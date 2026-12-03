@@ -4,6 +4,9 @@ import {
   Gender,
   ProfileAttributes,
   PROFILE_DEFAULTS,
+  WATER_GOAL_MAX_ML,
+  WATER_GOAL_MIN_ML,
+  WATER_UNITS,
 } from './profile.types';
 
 /**
@@ -202,6 +205,18 @@ export function parseProfilePayload(
     }
     out.country = value;
   }
+
+  // ADR-P048 amendment 3: whole ml in range, or null for the suggested goal.
+  const waterGoal = optionalNumber(
+    payload,
+    'water_goal_ml',
+    (n) =>
+      Number.isInteger(n) && n >= WATER_GOAL_MIN_ML && n <= WATER_GOAL_MAX_ML,
+  );
+  if (waterGoal !== undefined) out.waterGoalMl = waterGoal;
+
+  const waterUnit = optionalEnum(payload, 'water_unit', WATER_UNITS, false);
+  if (waterUnit !== undefined && waterUnit !== null) out.waterUnit = waterUnit;
 
   return out;
 }

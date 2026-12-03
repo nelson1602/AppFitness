@@ -1388,6 +1388,14 @@ meaning is shared, so the set is deduplicated.
 | `sync.conflicts.value.planTrigger.weekly` | Monday plan | Plan del lunes | **SHIPPED** (v8, ADR-P042) |
 | `sync.conflicts.value.planTrigger.change` | Confirmed change | Cambio confirmado | **SHIPPED** (v8, ADR-P042) |
 | `sync.conflicts.field.country` | Country | País | **SHIPPED** (v8.1, meal-rules@1.5.0) |
+| `sync.conflicts.record.water_logs` | Water entry | Registro de agua | **PROPOSED** (ADR-P048 amendment 3) |
+| `sync.conflicts.field.ml` | Amount (ml) | Cantidad (ml) | **PROPOSED** (ADR-P048 amendment 3) |
+| `sync.conflicts.field.source` | How it was logged | Cómo se registró | **PROPOSED** (ADR-P048 amendment 3) |
+| `sync.conflicts.field.logged_at` | Time logged | Hora del registro | **PROPOSED** (ADR-P048 amendment 3) |
+| `sync.conflicts.field.water_goal_ml` | Water goal (ml) | Meta de agua (ml) | **PROPOSED** (ADR-P048 amendment 3) |
+| `sync.conflicts.field.water_unit` | Water unit | Unidad del agua | **PROPOSED** (ADR-P048 amendment 3) |
+| `sync.conflicts.value.waterSource.quick` | Quick button | Botón rápido | **PROPOSED** (ADR-P048 amendment 3) |
+| `sync.conflicts.value.waterSource.manual` | Typed amount | Cantidad escrita | **PROPOSED** (ADR-P048 amendment 3) |
 | `sync.conflicts.field.weight_kg` | Weight | Peso | **SHIPPED** |
 | `sync.conflicts.field.workout_count` | Workouts | Entrenamientos | **SHIPPED** |
 | `sync.conflicts.field.years_training` | Years training | Años entrenando | **SHIPPED** |

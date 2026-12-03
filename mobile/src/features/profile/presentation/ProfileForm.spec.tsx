@@ -62,6 +62,8 @@ const existingProfile: Profile = {
   targetCarbsG: null,
   targetFatG: null,
   country: 'DO',
+  waterGoalMl: null,
+  waterUnit: 'GLASS',
   version: 2,
   syncStatus: 'synced',
   updatedAt: '2026-07-01T00:00:00.000Z',

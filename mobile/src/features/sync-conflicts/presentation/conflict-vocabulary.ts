@@ -163,6 +163,17 @@ const PLAN_TRIGGER: Readonly<Record<string, TranslationKey>> = {
   CHANGE: 'sync.conflicts.value.planTrigger.change',
 };
 
+/** ADR-P048 amendment 3: the unit water is read in, and how a drink was logged. */
+const WATER_UNIT: Readonly<Record<string, TranslationKey>> = {
+  GLASS: 'water.unit.glass',
+  ML: 'water.unit.ml',
+  OZ: 'water.unit.oz',
+};
+const WATER_SOURCE: Readonly<Record<string, TranslationKey>> = {
+  QUICK: 'sync.conflicts.value.waterSource.quick',
+  MANUAL: 'sync.conflicts.value.waterSource.manual',
+};
+
 const FIELD_VOCABULARY: Readonly<Record<string, FieldVocabulary>> = {
   gender: { kind: 'controlled', labels: GENDER },
   fitness_level: { kind: 'controlled', labels: FITNESS_LEVEL },
@@ -178,6 +189,8 @@ const FIELD_VOCABULARY: Readonly<Record<string, FieldVocabulary>> = {
   generation_trigger: { kind: 'controlled', labels: PLAN_TRIGGER },
   // v8.1: a curated-list country by name; any other code is withheld.
   country: { kind: 'controlled', labels: COUNTRY_LABEL_KEY },
+  water_unit: { kind: 'controlled', labels: WATER_UNIT },
+  source: { kind: 'controlled', labels: WATER_SOURCE },
 
   catalog_key: { kind: 'catalogue' },
   catalog_key_snapshot: { kind: 'catalogue' },

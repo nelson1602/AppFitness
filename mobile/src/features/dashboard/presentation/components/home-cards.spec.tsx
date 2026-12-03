@@ -323,14 +323,13 @@ describe('QuickActions', () => {
 });
 
 describe('ComingSoonCard', () => {
-  it('announces water and heart rate without inventing values', async () => {
+  it('announces heart rate without inventing values; water has its own card', async () => {
     mockLanguage = 'es';
     await render(<ComingSoonCard />);
 
     expect(screen.getByRole('header', { name: 'Próximamente' })).toBeOnTheScreen();
-    expect(screen.getByTestId('home-soon-drop')).toHaveTextContent(
-      'Aguavasos al día, desde tu reloj inteligente',
-    );
+    // ADR-P048 amendment 3: water left this card for the water card.
+    expect(screen.queryByTestId('home-soon-drop')).toBeNull();
     expect(screen.getByTestId('home-soon-heart')).toHaveTextContent(
       'Ritmo cardíacoen tiempo real, desde tu reloj inteligente',
     );

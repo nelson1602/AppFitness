@@ -10584,6 +10584,38 @@ Owner requirement: "País" on sign-up and Editar perfil (device region, else Rep
 
 ---
 
+## [FEATURE-030] Water logged and synced, in ml, glasses or oz, with or without a watch
+
+Status: In Review (branch `codex/water-glasses`, PR #306)
+Priority: P1
+Type: Feature
+Owner: Project owner (decisions, merges) · Engineering (delivery)
+Created: 2026-12-03
+Updated: 2026-12-03
+
+### Description
+
+Owner request: people without a watch log water; the internal unit stays ml. Then (same day, before merge): no local-only data, so water syncs to the API like meals and workouts, and the person picks ml, glasses or US fl oz. Recorded in ADR-P048 Amendment 3 (`water@1.1.0`, Prisma migration `20261203180000_water_logs`, SQLite migration 012). No Health Connect write permission, no native or plugin change. **Release order:** API merge and Railway deploy (both environments) before any OTA.
+
+### Acceptance Criteria
+
+* [x] Suggested goal (8 men / 7 women / 8 unknown, +2 on a training day); the person's goal (ml) wins; "Usar la sugerida" resets
+* [x] API: `water_logs` (user, date, ml, source, logged_at, version, soft delete) and `user_profiles.water_goal_ml` / `water_unit`; migration; sync handler; REST CRUD under `/users/me/water-logs`; auth; paid-write guard; read-only can read
+* [x] Mobile: log, edit, delete and the goal/unit go to the server through the guarded sync queue; local table is the offline cache; a pull restores everything on a new phone
+* [x] Real time: every change updates the Inicio card and goal at once; each finished sync reloads them
+* [x] Units ml / glasses / oz in Perfil → Agua; entry, editing and reading in the unit; quick button follows the unit (+1 vaso / +250 ml / +8 oz); edit or delete any of today's entries
+* [x] Today's total = logged + Health Connect hydration (added live, never stored: no double count)
+* [x] Conflict review covers water entries and the profile's goal and unit; es/en
+* [ ] API merged and deployed to Railway (1e78, 5cfa), healthy, before any OTA (owner gate)
+* [ ] Device check with and without Health Connect, and restore on a second phone (owner)
+
+### Related Documents
+
+* .ai/12_DECISIONS.md (ADR-P048 Amendment 3)
+* docs/design/README.md
+
+---
+
 ## [FEATURE-027] Routines that change week to week
 
 Status: Done (PR #302, merged 2026-12-03)

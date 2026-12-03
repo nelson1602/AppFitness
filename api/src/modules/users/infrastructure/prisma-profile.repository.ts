@@ -50,6 +50,9 @@ function toPrismaData(
   if (attributes.targetFatG !== undefined)
     data.targetFatG = attributes.targetFatG;
   if (attributes.country !== undefined) data.country = attributes.country;
+  if (attributes.waterGoalMl !== undefined)
+    data.waterGoalMl = attributes.waterGoalMl;
+  if (attributes.waterUnit !== undefined) data.waterUnit = attributes.waterUnit;
   return data;
 }
 
@@ -161,7 +164,8 @@ export class PrismaProfileRepository extends ProfileRepositoryPort {
         years_training, activity_level, occupation, sleep_hours_baseline,
         stress_level_baseline, equipment, training_days_per_week,
         session_duration_mins, target_calories, target_protein_g,
-        target_carbs_g, target_fat_g, country, updated_at
+        target_carbs_g, target_fat_g, country, water_goal_ml, water_unit,
+        updated_at
       )
       VALUES (
         ${id}::uuid,
@@ -183,6 +187,8 @@ export class PrismaProfileRepository extends ProfileRepositoryPort {
         ${attributes.targetCarbsG},
         ${attributes.targetFatG},
         ${attributes.country},
+        ${attributes.waterGoalMl},
+        ${attributes.waterUnit},
         ${new Date()}
       )
       ON CONFLICT (id) DO NOTHING

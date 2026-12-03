@@ -94,6 +94,18 @@ const ADDED_BY_V8 = [
 /** v8.1: the profile's country field, tabulated in the deck. */
 const ADDED_BY_V81 = ['sync.conflicts.field.country'];
 
+/** ADR-P048 amendment 3: the synced water entry and the profile's water fields. */
+const ADDED_BY_WATER = [
+  'sync.conflicts.record.water_logs',
+  'sync.conflicts.field.ml',
+  'sync.conflicts.field.source',
+  'sync.conflicts.field.logged_at',
+  'sync.conflicts.field.water_goal_ml',
+  'sync.conflicts.field.water_unit',
+  'sync.conflicts.value.waterSource.quick',
+  'sync.conflicts.value.waterSource.manual',
+];
+
 const REMOVED_BY_C6 = ['sync.conflicts.actionNeededTitle', 'sync.conflicts.actionNeededBody'];
 
 describe('the approved C-5 deck reaches both catalogues unchanged', () => {
@@ -102,15 +114,17 @@ describe('the approved C-5 deck reaches both catalogues unchanged', () => {
     (row) =>
       !ADDED_BY_C6.includes(row.key) &&
       !ADDED_BY_V8.includes(row.key) &&
-      !ADDED_BY_V81.includes(row.key),
+      !ADDED_BY_V81.includes(row.key) &&
+      !ADDED_BY_WATER.includes(row.key),
   );
 
-  it('tabulates 166 rows — 150 surviving C-5 rows, the 7 C-6 added, 8 for v8 and 1 for v8.1', () => {
-    expect(tabulated).toHaveLength(166);
+  it('tabulates 174 rows — 150 surviving C-5 rows, the 7 C-6 added, 8 for v8, 1 for v8.1 and 8 for water', () => {
+    expect(tabulated).toHaveLength(174);
     expect(rows).toHaveLength(150);
-    expect(new Set(tabulated.map((row) => row.key)).size).toBe(166);
+    expect(new Set(tabulated.map((row) => row.key)).size).toBe(174);
     expect(tabulated.map((row) => row.key)).toEqual(expect.arrayContaining(ADDED_BY_V8));
     expect(tabulated.map((row) => row.key)).toEqual(expect.arrayContaining(ADDED_BY_V81));
+    expect(tabulated.map((row) => row.key)).toEqual(expect.arrayContaining(ADDED_BY_WATER));
   });
 
   it('tabulates every key C-6 added, separately from the C-5 family', () => {
@@ -135,7 +149,7 @@ describe('the approved C-5 deck reaches both catalogues unchanged', () => {
     const approved = new Set(tabulated.map((row) => row.key));
     const shipped = Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'));
     expect(shipped.filter((key) => !approved.has(key))).toEqual([]);
-    expect(shipped).toHaveLength(166);
+    expect(shipped).toHaveLength(174);
   });
 
   it('ships neither action-needed key in either catalogue', () => {
@@ -255,10 +269,12 @@ describe('catalogue parity', () => {
   // exercise-catalog@0.4.0: specific how-to tips, 23 exercises × 3 (+69, 2227).
   // do-dishes@1.3.0: the names of 22 new Dominican dishes (+22, 2249).
   // do-dishes@1.4.0: the names of 32 new meriendas (+32, 2281).
-  it('reaches 2281 keys in each language — 1781 shipped plus a 500-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2281);
-    expect(Object.keys(es)).toHaveLength(2281);
-    expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(166);
+  // ADR-P048 amendment 3: water synced in ml / glasses / oz — 53 water keys
+  // replacing 14 (+39) and 8 conflict labels for it (+8), 2328.
+  it('reaches 2328 keys in each language — 1822 shipped plus a 506-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2328);
+    expect(Object.keys(es)).toHaveLength(2328);
+    expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(174);
   });
 
   it('translates every added key, bar the words that are the same in both', () => {

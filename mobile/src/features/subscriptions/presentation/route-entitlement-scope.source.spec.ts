@@ -48,6 +48,8 @@ const ROUTES: Record<string, Policy> = {
     kind: 'screen',
     file: 'features/nutrition/presentation/NutritionPlanScreen.tsx',
   },
+  // ADR-P048 amendment 3: today's water stays visible, locked, in read-only.
+  'water.tsx': { kind: 'screen', file: 'features/water/presentation/WaterTodayScreen.tsx' },
   '(tabs)/dashboard.tsx': {
     kind: 'screen',
     file: 'features/dashboard/presentation/DashboardScreen.tsx',

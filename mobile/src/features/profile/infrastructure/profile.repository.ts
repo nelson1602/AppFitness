@@ -9,7 +9,7 @@ import { generateUuid } from '../../../shared/infrastructure/ids';
 import { enqueue } from '../../../shared/infrastructure/sync';
 import { DEFAULT_COUNTRY, normalizeCountry } from '../domain/country';
 import type { Profile, ProfileInput } from '../domain/profile.types';
-import { rowToProfile } from '../domain/profile.types';
+import { normalizeWaterGoal, normalizeWaterUnit, rowToProfile } from '../domain/profile.types';
 
 /**
  * Local-first profile persistence (ADR-0006): every write lands in
@@ -77,8 +77,9 @@ async function createNew(
        birth_date, gender, height_cm, fitness_level, years_training,
        activity_level, occupation, sleep_hours_baseline, stress_level_baseline,
        equipment, training_days_per_week, session_duration_mins,
-       target_calories, target_protein_g, target_carbs_g, target_fat_g, country
-     ) VALUES (?, ?, ?, ?, 1, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       target_calories, target_protein_g, target_carbs_g, target_fat_g, country,
+       water_goal_ml, water_unit
+     ) VALUES (?, ?, ?, ?, 1, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       userId,
@@ -101,6 +102,8 @@ async function createNew(
       input.targetCarbsG ?? null,
       input.targetFatG ?? null,
       input.country ?? DEFAULT_COUNTRY,
+      input.waterGoalMl ?? null,
+      input.waterUnit ?? 'GLASS',
     ],
     tx,
   );
@@ -138,7 +141,7 @@ async function updateExisting(
        sleep_hours_baseline = ?, stress_level_baseline = ?, equipment = ?,
        training_days_per_week = ?, session_duration_mins = ?,
        target_calories = ?, target_protein_g = ?, target_carbs_g = ?, target_fat_g = ?,
-       country = ?
+       country = ?, water_goal_ml = ?, water_unit = ?
      WHERE id = ?`,
     [
       nowIso,
@@ -159,6 +162,8 @@ async function updateExisting(
       merged.target_carbs_g,
       merged.target_fat_g,
       merged.country,
+      merged.water_goal_ml,
+      merged.water_unit,
       existing.id,
     ],
     tx,
@@ -195,8 +200,9 @@ export async function applyServerProfile(
        birth_date, gender, height_cm, fitness_level, years_training,
        activity_level, occupation, sleep_hours_baseline, stress_level_baseline,
        equipment, training_days_per_week, session_duration_mins,
-       target_calories, target_protein_g, target_carbs_g, target_fat_g, country
-     ) VALUES (?, ?, ?, ?, ?, 'synced', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       target_calories, target_protein_g, target_carbs_g, target_fat_g, country,
+       water_goal_ml, water_unit
+     ) VALUES (?, ?, ?, ?, ?, 'synced', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       row.id,
       row.user_id,
@@ -223,6 +229,9 @@ export async function applyServerProfile(
       row.target_fat_g,
       // A server without the column (or a malformed value) reads as the default.
       normalizeCountry(row.country),
+      // ADR-P048 amendment 3: a server without the columns reads as suggested / glasses.
+      normalizeWaterGoal(row.water_goal_ml),
+      normalizeWaterUnit(row.water_unit),
     ],
     tx,
   );
@@ -272,6 +281,8 @@ function mergeRow(existing: UserProfileRow, input: ProfileInput, nowIso: string)
     target_carbs_g: input.targetCarbsG !== undefined ? input.targetCarbsG : existing.target_carbs_g,
     target_fat_g: input.targetFatG !== undefined ? input.targetFatG : existing.target_fat_g,
     country: input.country ?? existing.country,
+    water_goal_ml: input.waterGoalMl !== undefined ? input.waterGoalMl : existing.water_goal_ml,
+    water_unit: input.waterUnit ?? existing.water_unit,
   };
 }
 
@@ -303,5 +314,7 @@ function toWirePayload(row: UserProfileRow): Record<string, unknown> {
     target_carbs_g: row.target_carbs_g,
     target_fat_g: row.target_fat_g,
     country: row.country,
+    water_goal_ml: row.water_goal_ml,
+    water_unit: row.water_unit,
   };
 }

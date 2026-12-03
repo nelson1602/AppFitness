@@ -3,6 +3,7 @@ import type {
   FitnessLevel,
   Gender,
   UserProfileRow,
+  WaterUnit,
 } from '../../../shared/infrastructure/database/types';
 
 import { normalizeCountry } from './country';
@@ -27,6 +28,24 @@ export interface ProfileInput {
   targetFatG?: number | null;
   /** v8.1: ISO 3166-1 alpha-2 ('ZZ' = another country). Picks the meal-plan style. */
   country?: string;
+  /** ADR-P048 amendment 3: daily water goal in ml; null = the suggested goal. */
+  waterGoalMl?: number | null;
+  /** ADR-P048 amendment 3: the unit water is read and typed in. */
+  waterUnit?: WaterUnit;
+}
+
+const WATER_UNITS: readonly WaterUnit[] = ['ML', 'GLASS', 'OZ'];
+
+/** A server or row value outside the three units reads as glasses (the default). */
+export function normalizeWaterUnit(value: unknown): WaterUnit {
+  return WATER_UNITS.includes(value as WaterUnit) ? (value as WaterUnit) : 'GLASS';
+}
+
+/** A goal outside 250–6000 ml (or not a whole number) reads as the suggestion. */
+export function normalizeWaterGoal(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 250 && value <= 6000
+    ? value
+    : null;
 }
 
 /** Profile as read by the app (domain shape over the SQLite row). */
@@ -59,6 +78,8 @@ export function rowToProfile(row: UserProfileRow): Profile {
     targetCarbsG: row.target_carbs_g,
     targetFatG: row.target_fat_g,
     country: normalizeCountry(row.country),
+    waterGoalMl: normalizeWaterGoal(row.water_goal_ml),
+    waterUnit: normalizeWaterUnit(row.water_unit),
     version: row.version,
     syncStatus: row.sync_status,
     updatedAt: row.updated_at,

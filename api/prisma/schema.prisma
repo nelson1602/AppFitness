@@ -218,6 +218,7 @@ model User {
   dietaryPreferences        DietaryPreference[]
   bodyWeights               BodyWeight[]
   weeklyPlans               WeeklyPlan[]
+  waterLogs                 WaterLog[]
   bodyMeasurements          BodyMeasurement[]
   progressSnapshots         ProgressSnapshot[]
   wellnessSafetyProfiles    WellnessSafetyProfile[]
@@ -465,6 +466,10 @@ model UserProfile {
   targetFatG          Float?        @map("target_fat_g")
   /// v8.1: ISO 3166-1 alpha-2 ('ZZ' = another country). Picks the meal-plan style.
   country             String        @default("DO") @db.Char(2)
+  /// ADR-P048 amendment 3: the person's daily water goal in ml; null = suggested.
+  waterGoalMl         Int?          @map("water_goal_ml")
+  /// ADR-P048 amendment 3: the unit water is read and typed in: ML, GLASS, OZ.
+  waterUnit           String        @default("GLASS") @map("water_unit")
 
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -1182,6 +1187,33 @@ model WeeklyPlan {
   @@index([userId, weekStart], map: "idx_weekly_plans_user_week")
   @@index([userId, syncSeq], map: "idx_weekly_plans_user_syncseq")
   @@map("weekly_plans")
+}
+
+/// ADR-P048 amendment 3 — one drink the person logged, in ml. Synced,
+/// user-owned, soft-deleted, kept until account deletion (cascade). Water
+/// Health Connect recorded is never stored here (added live on the phone).
+model WaterLog {
+  id       String   @id @db.Uuid // client-generated
+  userId   String   @map("user_id") @db.Uuid
+  date     DateTime @db.Date
+  ml       Int
+  /// QUICK (a quick button) or MANUAL (a typed amount).
+  source   String
+  /// When the person logged it on their phone (survives offline queues).
+  loggedAt DateTime @map("logged_at") @db.Timestamptz(6)
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version   Int       @default(1)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedBy String?   @map("deleted_by") @db.Uuid
+  syncSeq   BigInt    @default(0) @map("sync_seq")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_water_logs_user")
+
+  @@index([userId, date], map: "idx_water_logs_user_date")
+  @@index([userId, syncSeq], map: "idx_water_logs_user_syncseq")
+  @@map("water_logs")
 }
 
 // ─── Staff backoffice (ADR-P049) ─────────────────────────────────────────────

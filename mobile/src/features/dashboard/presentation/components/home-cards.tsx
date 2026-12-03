@@ -569,14 +569,14 @@ export function QuickActions() {
 }
 
 const SOON = [
-  { icon: 'drop', title: 'home.soon.waterTitle', body: 'home.soon.waterBody' },
   { icon: 'heart', title: 'home.soon.heartTitle', body: 'home.soon.heartBody' },
 ] as const;
 
 /**
- * Water and heart rate need a smartwatch integration that does not exist yet
- * (docs/design/GAP_ANALYSIS.md), so they are announced as dashed placeholders,
- * never faked.
+ * Heart rate needs a smartwatch integration that does not exist yet
+ * (docs/design/GAP_ANALYSIS.md), so it is announced as a dashed placeholder,
+ * never faked. Water left this card: it has its own card, logged in glasses
+ * with or without a watch (ADR-P048 amendment 3).
  */
 export function ComingSoonCard() {
   const { colors, radius, spacing } = useTheme();

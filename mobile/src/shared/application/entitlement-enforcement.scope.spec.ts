@@ -48,17 +48,29 @@ const SQL_WRITE = /INSERT INTO|UPDATE [a-z_]+\s+SET|DELETE FROM/;
  * write to guard: reading a notification works in read-only mode. Saved foods
  * (v10 Block B) are catalogue rows the server already holds, never enqueued;
  * v11-B only fills in a missing brand there (display data, not a user record).
- * Saving the food itself is gated where the server import happens. The water
- * goal (ADR-P048) is a device preference in `app_metadata`, never synced, and
- * so is the picked Health Connect source (ADR-P048 amendment 1).
+ * Saving the food itself is gated where the server import happens. The picked
+ * Health Connect source (ADR-P048 amendment 1) is a device preference in
+ * `app_metadata`, never synced. The water goal repository (ADR-P048 amendment
+ * 3) now only reads and clears the device copy an older build kept; the goal
+ * itself is saved on the synced profile. Water logs are synced and tracked.
  */
 const UNTRACKED_REPOSITORIES = new Set([
   'features/authentication/infrastructure/local-user.repository.ts',
   'features/health-connect/infrastructure/data-source.repository.ts',
-  'features/health-connect/infrastructure/water-goal.repository.ts',
   'features/notifications/infrastructure/notification-read.repository.ts',
   'features/nutrition/infrastructure/saved-foods.repository.ts',
+  'features/water/infrastructure/water-goal.repository.ts',
 ]);
+
+describe('synced water logs (ADR-P048 amendment 3)', () => {
+  it('are tracked: every write goes through the guarded sync queue', () => {
+    const text = source('features/water/infrastructure/water-log.repository.ts');
+    expect(
+      UNTRACKED_REPOSITORIES.has('features/water/infrastructure/water-log.repository.ts'),
+    ).toBe(false);
+    expect(enqueueCalls(text)).toHaveLength(3);
+  });
+});
 
 describe('ADR-P034 paid-write enforcement scope', () => {
   const TRACKED = repositories().filter(

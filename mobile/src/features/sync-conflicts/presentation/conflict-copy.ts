@@ -24,7 +24,10 @@ import type { ConflictChoice } from '../application/sync-conflicts.store';
  * "can't be reviewed here" rather than a raw identifier.
  */
 
-/** The 14 registered entity types (ADR-P030 §Decision 12; weekly_plans per ADR-P042). Medical is absent. */
+/**
+ * The 15 registered entity types (ADR-P030 §Decision 12; weekly_plans per
+ * ADR-P042; water_logs per ADR-P048 amendment 3). Medical is absent.
+ */
 const RECORD_LABELS: Readonly<Record<string, TranslationKey>> = {
   user_profiles: 'sync.conflicts.record.user_profiles',
   goals: 'sync.conflicts.record.goals',
@@ -40,10 +43,11 @@ const RECORD_LABELS: Readonly<Record<string, TranslationKey>> = {
   workout_sets: 'sync.conflicts.record.workout_sets',
   wellness_safety_profiles: 'sync.conflicts.record.wellness_safety_profiles',
   weekly_plans: 'sync.conflicts.record.weekly_plans',
+  water_logs: 'sync.conflicts.record.water_logs',
 };
 
 /**
- * The 80 allow-listed field identifiers — 74 shown plus the 6 excluded ones,
+ * The 85 allow-listed field identifiers — 79 shown plus the 6 excluded ones,
  * because an excluded field still renders a row saying a value exists.
  */
 const FIELD_LABELS: Readonly<Record<string, TranslationKey>> = {
@@ -89,6 +93,8 @@ const FIELD_LABELS: Readonly<Record<string, TranslationKey>> = {
   kind: 'sync.conflicts.field.kind',
   left_arm_cm: 'sync.conflicts.field.left_arm_cm',
   load_step: 'sync.conflicts.field.load_step',
+  logged_at: 'sync.conflicts.field.logged_at',
+  ml: 'sync.conflicts.field.ml',
   movements_to_avoid: 'sync.conflicts.field.movements_to_avoid',
   muscle_group: 'sync.conflicts.field.muscle_group',
   muscle_mass_kg: 'sync.conflicts.field.muscle_mass_kg',
@@ -110,6 +116,7 @@ const FIELD_LABELS: Readonly<Record<string, TranslationKey>> = {
   session_duration_mins: 'sync.conflicts.field.session_duration_mins',
   set_number: 'sync.conflicts.field.set_number',
   sleep_hours_baseline: 'sync.conflicts.field.sleep_hours_baseline',
+  source: 'sync.conflicts.field.source',
   started_at: 'sync.conflicts.field.started_at',
   stress_level_baseline: 'sync.conflicts.field.stress_level_baseline',
   target_calories: 'sync.conflicts.field.target_calories',
@@ -123,6 +130,8 @@ const FIELD_LABELS: Readonly<Record<string, TranslationKey>> = {
   total_volume_kg: 'sync.conflicts.field.total_volume_kg',
   training_days_per_week: 'sync.conflicts.field.training_days_per_week',
   waist_cm: 'sync.conflicts.field.waist_cm',
+  water_goal_ml: 'sync.conflicts.field.water_goal_ml',
+  water_unit: 'sync.conflicts.field.water_unit',
   week_start: 'sync.conflicts.field.week_start',
   weight_kg: 'sync.conflicts.field.weight_kg',
   workout_count: 'sync.conflicts.field.workout_count',

@@ -4,7 +4,6 @@ import { isHealthConnectEnabled } from '@/shared/infrastructure/config/feature-f
 import * as client from '../infrastructure/health-connect.client';
 import { readPickedSource, writePickedSource } from '../infrastructure/data-source.repository';
 import { readLastSync, writeLastSync } from '../infrastructure/last-sync.repository';
-import { readWaterGoal, writeWaterGoal } from '../infrastructure/water-goal.repository';
 import { useHealthConnectStore } from './health-connect.store';
 
 jest.mock('@/shared/infrastructure/config/feature-flags', () => ({
@@ -20,10 +19,6 @@ jest.mock('@/features/workout/infrastructure/workout.repository', () => ({
       { startedAt: '2026-11-16T18:00:00.000Z', finishedAt: '2026-11-16T19:00:00.000Z' },
     ]),
   ),
-}));
-jest.mock('../infrastructure/water-goal.repository', () => ({
-  readWaterGoal: jest.fn(() => Promise.resolve(2000)),
-  writeWaterGoal: jest.fn(() => Promise.resolve()),
 }));
 jest.mock('../infrastructure/health-connect.client', () => ({
   availability: jest.fn(() => Promise.resolve('available')),
@@ -134,7 +129,6 @@ describe('Health Connect in read-only', () => {
       totals: SNAPSHOT.totals,
       granted: ['ActiveCaloriesBurned', 'Hydration', 'Steps'],
       sessions: [],
-      waterGoalMl: 2000,
     });
   });
 
@@ -212,7 +206,6 @@ describe('Health Connect store (ADR-P048)', () => {
       userId: 'u1',
       granted: ['Hydration', 'Steps'],
       totals: { steps: 4200, activeKcal: null, hydrationMl: 900 },
-      waterGoalMl: 2000,
       appWorkouts: [
         { startedAt: '2026-11-16T18:00:00.000Z', finishedAt: '2026-11-16T19:00:00.000Z' },
       ],
@@ -238,15 +231,8 @@ describe('Health Connect store (ADR-P048)', () => {
     expect(useHealthConnectStore.getState().status).toBe('unavailable');
   });
 
-  it('the water goal is saved locally for the account, or cleared', async () => {
-    await useHealthConnectStore.getState().refresh(TODAY);
-    await useHealthConnectStore.getState().setWaterGoal(2500);
-    expect(writeWaterGoal).toHaveBeenLastCalledWith('u1', 2500);
-    expect(useHealthConnectStore.getState().waterGoalMl).toBe(2500);
-    await useHealthConnectStore.getState().setWaterGoal(null);
-    expect(writeWaterGoal).toHaveBeenLastCalledWith('u1', null);
-    expect(readWaterGoal).toHaveBeenCalledWith('u1');
-  });
+  // ADR-P048 amendment 3: the water goal moved to the water store
+  // (features/water/application/water.store.spec.ts).
 });
 
 describe('Health Connect data source (ADR-P048 amendment)', () => {

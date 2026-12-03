@@ -128,7 +128,9 @@ describe('PrismaProfileRepository (ADR-P030 C-2)', () => {
       expect(values[12]).toBe(3); // training_days_per_week default
       expect(values[13]).toBe(60); // session_duration_mins default
       expect(values[18]).toBe('DO'); // country default (v8.1)
-      expect(values[19]).toBeInstanceOf(Date); // updated_at
+      expect(values[19]).toBeNull(); // water_goal_ml: suggested (amendment 3)
+      expect(values[20]).toBe('GLASS'); // water_unit default (amendment 3)
+      expect(values[21]).toBeInstanceOf(Date); // updated_at
     });
 
     it('returns 0 on a primary-key collision without raising', async () => {
@@ -278,6 +280,8 @@ describe('PrismaProfileRepository (ADR-P030 C-2)', () => {
       targetCarbsG: null,
       targetFatG: null,
       country: 'DO',
+      waterGoalMl: null,
+      waterUnit: 'GLASS',
       version: 1,
       syncSeq: BigInt(1),
       createdAt: new Date(),

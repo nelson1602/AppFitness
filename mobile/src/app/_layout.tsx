@@ -13,6 +13,7 @@ import { EvaluationGateRedirect } from '@/features/evaluation/presentation/evalu
 import { registerNutritionSyncAppliers } from '@/features/nutrition';
 import { registerProgressSyncAppliers } from '@/features/progress';
 import { initializeSubscriptionAccessEnforcement } from '@/features/subscriptions';
+import { registerWaterSyncAppliers } from '@/features/water/infrastructure/sync-appliers';
 import { registerWeeklyPlanSyncAppliers } from '@/features/weekly-plan/infrastructure/sync-appliers';
 import { registerWellnessSyncAppliers } from '@/features/wellness';
 import { registerProfileSyncAppliers } from '@/features/profile';
@@ -42,6 +43,7 @@ registerWorkoutSyncAppliers();
 registerProgressSyncAppliers();
 registerWellnessSyncAppliers();
 registerWeeklyPlanSyncAppliers();
+registerWaterSyncAppliers();
 // The welcome screen is owed once after each sign-in (ADR-P039 D5).
 initializeWelcomeGate();
 // BUG-045: "today" follows the local day while the app stays open.
