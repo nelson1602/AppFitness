@@ -169,7 +169,7 @@ const GOLDEN = [
     id: '56198e57-c455-5a5f-9732-b75a8e6be358',
   },
 ];
-const EXPECTED_CATALOG_HASH = '799429e97cd9d27d1b57be5ac5995446040dba60';
+const EXPECTED_CATALOG_HASH = '034c9ce61ae070ae001a81537a3d9b37b6eb4585';
 
 describe('catalog identity (uuidv5)', () => {
   it('matches the RFC 4122 v5 reference vector', () => {
@@ -196,8 +196,8 @@ describe('catalog identity (uuidv5)', () => {
 });
 
 describe('canonical catalog seed artifact', () => {
-  it('contains 314 foods', () => {
-    expect(CATALOG).toHaveLength(314);
+  it('contains 317 foods', () => {
+    expect(CATALOG).toHaveLength(317);
   });
 
   it('every id equals uuidv5(catalog_key:food_revision) — server derivation', () => {
@@ -258,7 +258,7 @@ describe('serving snapshot derivation (server)', () => {
       foodNameSnapshot: 'Chicken breast, cooked',
       catalogKeySnapshot: 'food.chicken_breast',
       foodRevisionSnapshot: 1,
-      catalogVersionSnapshot: 'food-catalog@1.16.0',
+      catalogVersionSnapshot: 'food-catalog@1.17.0',
       servingAmountSnapshot: 100,
       servingUnitSnapshot: 'g',
       gramsPerServingSnapshot: 100,

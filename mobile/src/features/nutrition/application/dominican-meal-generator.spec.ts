@@ -63,11 +63,11 @@ function dominican(over: Partial<MealPlanInput> = {}): MealPlan {
   return plan;
 }
 
-describe('country branch (v8.1, meal-rules@1.8.0)', () => {
+describe('country branch (v8.1, meal-rules@1.9.0)', () => {
   it('builds Dominican dishes for DO', () => {
     const plan = dominican();
     expect(plan.ruleVersion).toBe(MEAL_RULE_VERSION);
-    expect(MEAL_RULE_VERSION).toBe('meal-rules@1.8.0');
+    expect(MEAL_RULE_VERSION).toBe('meal-rules@1.9.0');
     expect(plan.days).toHaveLength(15);
     for (const day of plan.days) {
       for (const meal of day.meals) {
@@ -357,7 +357,15 @@ describe('allergies and "prefer to avoid" (adaptDish)', () => {
         expect(food.foodId).not.toBe('food.casabe');
       }
     }
-    const casabe = meals.find((m) => m.dishId === 'casabe_aguacate');
+    // meal-rules@1.9.0: 47 meriendas rotate evenly, so look across weeks.
+    const casabe = Array.from({ length: 8 }, (_, weekIndex) => weekIndex)
+      .flatMap(
+        (weekIndex) =>
+          dominican({ weekIndex, excludeAvoidTags: ['lactose_sensitive', 'high_sodium_sensitive'] })
+            .days,
+      )
+      .flatMap((d) => d.meals)
+      .find((m) => m.dishId === 'casabe_aguacate');
     expect(casabe?.adjustments).toEqual([{ from: 'food.casabe', to: 'food.cassava_cooked' }]);
   });
 
@@ -458,27 +466,32 @@ describe('the plan moves on week to week', () => {
   );
 
   it.each(PROFILES.map((profile) => [profile.seed, profile.nutritionPlan.calories, profile]))(
-    'spaces the merienda as far as three-everyday-in-four allows: no repeat within 4 days (%s, %i kcal)',
+    'never serves a merienda twice in any 7 days, across week boundaries (%s, %i kcal)',
     (_seed, _kcal, profile) => {
-      // Only 3 everyday meriendas: served 3 days in 4, each comes back every
-      // 4th day; the other meriendas never come back within the week.
+      // meal-rules@1.9.0: every merienda is everyday, so the slot rotates
+      // evenly with no 3-of-4 split.
+      expect(dishesForSlot('SNACK').every((dish) => dish.everyday)).toBe(true);
       const days = joinedWeeks(profile as MealPlanInput);
-      for (let start = 0; start + 4 <= days.length; start += 1) {
-        const window = days.slice(start, start + 4).map((day) => dishOf(day, 'SNACK'));
-        expect(new Set(window).size).toBe(4);
-      }
-      const everyday = new Set(
-        dishesForSlot('SNACK')
-          .filter((dish) => dish.everyday)
-          .map((dish) => dish.id),
-      );
       for (let start = 0; start + 7 <= days.length; start += 1) {
-        const others = days
-          .slice(start, start + 7)
-          .map((day) => dishOf(day, 'SNACK'))
-          .filter((id) => !everyday.has(id as string));
-        expect(new Set(others).size).toBe(others.length);
+        const window = days.slice(start, start + 7).map((day) => dishOf(day, 'SNACK'));
+        expect(new Set(window).size).toBe(7);
       }
+    },
+  );
+
+  it.each(PROFILES.map((profile) => [profile.seed, profile.nutritionPlan.calories, profile]))(
+    'serves every merienda once before any comes back (%s, %i kcal)',
+    (_seed, _kcal, profile) => {
+      const meriendas = dishesForSlot('SNACK').map((dish) => dish.id);
+      expect(meriendas.length).toBeGreaterThanOrEqual(47);
+      // Enough whole weeks to cover one full turn of the rotation.
+      const weeks = Math.ceil(meriendas.length / 7);
+      const days = Array.from({ length: weeks }, (_, offset) => 100 + offset).flatMap((weekIndex) =>
+        generateMealPlan(input({ ...(profile as MealPlanInput), weekIndex })).days.slice(0, 7),
+      );
+      const turn = days.slice(0, meriendas.length).map((day) => dishOf(day, 'SNACK'));
+      expect(new Set(turn).size).toBe(meriendas.length);
+      expect([...new Set(turn)].sort()).toEqual([...meriendas].sort());
     },
   );
 

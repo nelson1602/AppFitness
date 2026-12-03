@@ -25,7 +25,8 @@ import type { MealAdjustment, MealSlot } from './meal-plan';
  * la bandera, sancocho, locrio, guineítos, yuca, casabe, queso blanco, avena
  * con canela, habichuelas guisadas (owner fix list, v8.1 round 2). The plan serves them on
  * three days out of four; the rest of the slot fills the fourth day for
- * variety. Display names are i18n keys `nutrition.dish.<id>` (ES/EN); food
+ * variety. Every merienda is everyday (owner decision 2026-12-03), so that slot
+ * simply rotates evenly through all of them. Display names are i18n keys `nutrition.dish.<id>` (ES/EN); food
  * names come from the catalog's own localization. PURE data and functions.
  */
 
@@ -36,8 +37,13 @@ import type { MealAdjustment, MealSlot } from './meal-plan';
  * everyday dishes: pollo guisado con arroz y habichuelas negras (lunch),
  * revoltillo de vegetales con yuca and pescado con guineítos (dinner), casabe
  * con queso blanco (snack).
+ * `1.4.0` (owner request 2026-12-03): 32 more meriendas (fruit + protein,
+ * yogurt and requesón with fruit, nuts, casabe / yuca / batata / maduro /
+ * maíz / pan, batidas), 47 in all, on food-catalog@1.17.0 (guanábana,
+ * níspero, plátano maduro al horno); every merienda is everyday, so the slot
+ * rotates evenly with no 3-of-4 split.
  */
-export const DISH_CATALOG_VERSION = 'do-dishes@1.3.0';
+export const DISH_CATALOG_VERSION = 'do-dishes@1.4.0';
 
 /** The country whose plan is built from these dishes. */
 export const DISH_PLAN_COUNTRY = 'DO';
@@ -781,9 +787,12 @@ export const DOMINICAN_DISHES: readonly Dish[] = [
   },
 
   // ── Merienda ────────────────────────────────────────────────────────────
+  // do-dishes@1.4.0 (owner decision 2026-12-03): every merienda is everyday,
+  // so the slot rotates evenly through all of them with no 3-of-4 split.
   {
     id: 'pina_chia',
     slot: 'SNACK',
+    everyday: true,
     lines: [
       line('pineapple', 1, 'fruit'),
       line('chia_seeds', 0.5, 'fat'),
@@ -794,6 +803,7 @@ export const DOMINICAN_DISHES: readonly Dish[] = [
     // Prototype honey left out (added sugar is never planned).
     id: 'batida_lechosa_leche',
     slot: 'SNACK',
+    everyday: true,
     lines: [
       line('papaya', 1, 'fruit'),
       line('milk_skim', 0.75, 'dairy', { alternatives: MILK_ALTERNATIVES }),
@@ -803,6 +813,7 @@ export const DOMINICAN_DISHES: readonly Dish[] = [
   {
     id: 'guineo_mantequilla_mani',
     slot: 'SNACK',
+    everyday: true,
     lines: [
       line('banana', 1, 'fruit'),
       line('peanut_butter', 0.5, 'fat', { alternatives: NUT_BUTTER_ALTERNATIVES }),
@@ -831,6 +842,7 @@ export const DOMINICAN_DISHES: readonly Dish[] = [
   {
     id: 'nueces_pasas',
     slot: 'SNACK',
+    everyday: true,
     lines: [
       line('walnuts', 0.75, 'fat', { alternatives: NUT_ALTERNATIVES }),
       line('raisins', 0.5, 'fruit'),
@@ -839,6 +851,7 @@ export const DOMINICAN_DISHES: readonly Dish[] = [
   {
     id: 'yogur_mango',
     slot: 'SNACK',
+    everyday: true,
     lines: [
       line('greek_yogurt_nonfat', 1, 'dairy', { alternatives: YOGURT_ALTERNATIVES }),
       line('mango', 0.5, 'fruit'),
@@ -847,6 +860,7 @@ export const DOMINICAN_DISHES: readonly Dish[] = [
   {
     id: 'manzana_mantequilla_mani',
     slot: 'SNACK',
+    everyday: true,
     lines: [
       line('apple', 1, 'fruit'),
       line('peanut_butter', 0.5, 'fat', { alternatives: NUT_BUTTER_ALTERNATIVES }),
@@ -855,6 +869,7 @@ export const DOMINICAN_DISHES: readonly Dish[] = [
   {
     id: 'naranja_mani',
     slot: 'SNACK',
+    everyday: true,
     lines: [
       line('orange', 1, 'fruit'),
       line('peanuts', 0.5, 'fat', { alternatives: NUT_ALTERNATIVES }),
@@ -863,6 +878,7 @@ export const DOMINICAN_DISHES: readonly Dish[] = [
   {
     id: 'batida_guineo_avena',
     slot: 'SNACK',
+    everyday: true,
     lines: [
       line('banana', 1, 'fruit'),
       line('milk_skim', 0.75, 'dairy', { alternatives: MILK_ALTERNATIVES }),
@@ -873,6 +889,7 @@ export const DOMINICAN_DISHES: readonly Dish[] = [
   {
     id: 'yogur_fresas',
     slot: 'SNACK',
+    everyday: true,
     lines: [
       line('greek_yogurt_nonfat', 1, 'dairy', { alternatives: YOGURT_ALTERNATIVES }),
       line('strawberries', 0.75, 'fruit'),
@@ -892,6 +909,7 @@ export const DOMINICAN_DISHES: readonly Dish[] = [
   {
     id: 'guineo_almendras',
     slot: 'SNACK',
+    everyday: true,
     lines: [
       line('banana', 1, 'fruit'),
       line('almonds', 0.5, 'fat', { alternatives: NUT_ALTERNATIVES }),
@@ -901,6 +919,7 @@ export const DOMINICAN_DISHES: readonly Dish[] = [
     // Prototype-style batida: no added sugar.
     id: 'batida_pina',
     slot: 'SNACK',
+    everyday: true,
     lines: [
       line('pineapple', 1, 'fruit'),
       line('milk_skim', 0.75, 'dairy', { alternatives: MILK_ALTERNATIVES }),
@@ -909,9 +928,300 @@ export const DOMINICAN_DISHES: readonly Dish[] = [
   {
     id: 'mango_mani',
     slot: 'SNACK',
+    everyday: true,
     lines: [
       line('mango', 0.5, 'fruit'),
       line('peanuts', 0.5, 'fat', { alternatives: NUT_ALTERNATIVES }),
+    ],
+  },
+  // do-dishes@1.4.0 — 32 meriendas (owner-approved list, 2026-12-03). Queso
+  // blanco is mostly fat, so it takes the fat role; requesón (cottage cheese)
+  // and yogur carry the protein as dairy. No added sugar anywhere.
+  // Fruit + protein
+  {
+    id: 'lechosa_queso_blanco',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('papaya', 1, 'fruit'),
+      line('queso_blanco', 0.2, 'fat', { alternatives: QUESO_ALTERNATIVES }),
+    ],
+  },
+  {
+    id: 'pina_requeson',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('pineapple', 0.75, 'fruit'),
+      line('cottage_cheese_lowfat', 0.5, 'dairy', { alternatives: YOGURT_ALTERNATIVES }),
+    ],
+  },
+  {
+    id: 'huevo_duro_casabe',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('egg_whole', 1, 'protein'),
+      line('casabe', 0.25, 'carb', { alternatives: CASABE_ALTERNATIVES }),
+    ],
+  },
+  {
+    id: 'manzana_queso_blanco',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('apple', 1, 'fruit'),
+      line('queso_blanco', 0.2, 'fat', { alternatives: QUESO_ALTERNATIVES }),
+    ],
+  },
+  {
+    id: 'guayaba_queso_blanco',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('guava', 1, 'fruit'),
+      line('queso_blanco', 0.2, 'fat', { alternatives: QUESO_ALTERNATIVES }),
+    ],
+  },
+  {
+    id: 'fresas_requeson',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('strawberries', 1, 'fruit'),
+      line('cottage_cheese_lowfat', 0.5, 'dairy', { alternatives: YOGURT_ALTERNATIVES }),
+    ],
+  },
+  // Yogurt / dairy + fruit
+  {
+    id: 'yogur_lechosa',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('greek_yogurt_nonfat', 0.75, 'dairy', { alternatives: YOGURT_ALTERNATIVES }),
+      line('papaya', 0.75, 'fruit'),
+    ],
+  },
+  {
+    id: 'yogur_guineo_canela',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('greek_yogurt_nonfat', 0.75, 'dairy', { alternatives: YOGURT_ALTERNATIVES }),
+      line('banana', 0.5, 'fruit'),
+      seasoning('cinnamon_ground', 1),
+    ],
+  },
+  {
+    // Two chinolas' pulp.
+    id: 'yogur_chinola',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('greek_yogurt_nonfat', 0.75, 'dairy', { alternatives: YOGURT_ALTERNATIVES }),
+      line('passion_fruit', 2, 'fruit'),
+    ],
+  },
+  {
+    id: 'yogur_pina_coco',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('greek_yogurt_nonfat', 0.75, 'dairy', { alternatives: YOGURT_ALTERNATIVES }),
+      line('pineapple', 0.5, 'fruit'),
+      line('coconut_flakes', 0.25, 'fat'),
+    ],
+  },
+  {
+    id: 'requeson_mango',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('cottage_cheese_lowfat', 0.5, 'dairy', { alternatives: YOGURT_ALTERNATIVES }),
+      line('mango', 0.5, 'fruit'),
+    ],
+  },
+  {
+    id: 'yogur_guanabana',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('greek_yogurt_nonfat', 0.75, 'dairy', { alternatives: YOGURT_ALTERNATIVES }),
+      line('soursop', 1, 'fruit'),
+    ],
+  },
+  {
+    id: 'nispero_almendras',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('sapodilla', 1, 'fruit'),
+      line('almonds', 0.25, 'fat', { alternatives: NUT_ALTERNATIVES }),
+    ],
+  },
+  // Nuts
+  {
+    id: 'mani_pasas',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('peanuts', 0.5, 'fat', { alternatives: NUT_ALTERNATIVES }),
+      line('raisins', 0.25, 'fruit'),
+    ],
+  },
+  {
+    id: 'mani_tostado',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [line('peanuts', 0.75, 'fat', { alternatives: NUT_ALTERNATIVES })],
+  },
+  {
+    // Merey (cajuil) is the cashew nut.
+    id: 'merey_naranja',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('cashews', 0.5, 'fat', { alternatives: NUT_ALTERNATIVES }),
+      line('orange', 1, 'fruit'),
+    ],
+  },
+  {
+    id: 'almendras_manzana',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('almonds', 0.5, 'fat', { alternatives: NUT_ALTERNATIVES }),
+      line('apple', 1, 'fruit'),
+    ],
+  },
+  {
+    id: 'nueces_mixtas_coco',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('mixed_nuts', 0.5, 'fat', { alternatives: NUT_ALTERNATIVES }),
+      line('coconut_flakes', 0.25, 'fat'),
+    ],
+  },
+  // Casabe / yuca / batata / plátano / maíz / pan
+  {
+    id: 'casabe_mantequilla_mani',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('casabe', 0.25, 'carb', { alternatives: CASABE_ALTERNATIVES }),
+      line('peanut_butter', 0.5, 'fat', { alternatives: NUT_BUTTER_ALTERNATIVES }),
+    ],
+  },
+  {
+    id: 'batata_asada_queso_blanco',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('sweet_potato', 0.75, 'carb'),
+      line('queso_blanco', 0.2, 'fat', { alternatives: QUESO_ALTERNATIVES }),
+    ],
+  },
+  {
+    id: 'batata_asada_canela',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [line('sweet_potato', 1, 'carb'), seasoning('cinnamon_ground', 1)],
+  },
+  {
+    id: 'yuca_queso_blanco',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('cassava_cooked', 0.75, 'carb'),
+      line('queso_blanco', 0.2, 'fat', { alternatives: QUESO_ALTERNATIVES }),
+    ],
+  },
+  {
+    // Maduro al horno: the pinned archive's ripe plantain is baked (food-catalog@1.17.0).
+    id: 'platano_maduro_queso_blanco',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('plantain_ripe_baked', 0.75, 'carb'),
+      line('queso_blanco', 0.2, 'fat', { alternatives: QUESO_ALTERNATIVES }),
+    ],
+  },
+  {
+    id: 'mazorca_maiz',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [line('corn', 1, 'carb')],
+  },
+  {
+    // Air-popped, no butter.
+    id: 'palomitas_maiz',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [line('popcorn_air', 1, 'carb')],
+  },
+  {
+    id: 'pan_integral_queso_blanco',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('whole_wheat_bread', 1, 'carb', { alternatives: BREAD_ALTERNATIVES }),
+      line('queso_blanco', 0.25, 'fat', { alternatives: QUESO_ALTERNATIVES }),
+    ],
+  },
+  {
+    id: 'pina_coco',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [line('pineapple', 1, 'fruit'), line('coconut_flakes', 0.25, 'fat')],
+  },
+  // Batidas (no added sugar)
+  {
+    // Three chinolas' pulp.
+    id: 'batida_chinola',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('passion_fruit', 3, 'fruit'),
+      line('milk_skim', 0.75, 'dairy', { alternatives: MILK_ALTERNATIVES }),
+    ],
+  },
+  {
+    id: 'batida_mango',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('mango', 0.75, 'fruit'),
+      line('milk_skim', 0.75, 'dairy', { alternatives: MILK_ALTERNATIVES }),
+    ],
+  },
+  {
+    id: 'batida_fresa_yogur',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('strawberries', 0.75, 'fruit'),
+      line('greek_yogurt_nonfat', 0.5, 'dairy', { alternatives: YOGURT_ALTERNATIVES }),
+      line('milk_skim', 0.5, 'dairy', { alternatives: MILK_ALTERNATIVES }),
+    ],
+  },
+  {
+    id: 'batida_guineo_mani',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('banana', 1, 'fruit'),
+      line('milk_skim', 0.75, 'dairy', { alternatives: MILK_ALTERNATIVES }),
+      line('peanut_butter', 0.25, 'fat', { alternatives: NUT_BUTTER_ALTERNATIVES }),
+    ],
+  },
+  {
+    id: 'batida_guanabana',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('soursop', 1, 'fruit'),
+      line('milk_skim', 0.75, 'dairy', { alternatives: MILK_ALTERNATIVES }),
     ],
   },
 ];

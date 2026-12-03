@@ -251,8 +251,15 @@ export interface FoodItem {
  * catalog's first non-USDA source (neither pinned USDA archive has a green
  * banana). Fibre left out; calories by Atwater (122) where INCAP lists 110.
  * New food at revision 1; no existing revision changes.
+ *
+ * 1.17.0 (owner request 2026-12-03, Dominican meriendas): guanábana (SR
+ * 167761 "Soursop, raw"), níspero (SR 167759 "Sapodilla, raw") and plátano
+ * maduro al horno (SR 169131 "Plantains, yellow, baked"; the archive has no
+ * boiled ripe plantain), per 100 g from the same sha256-pinned SR Legacy
+ * archive; calories by Atwater (75 / 91 / 174, where the records list
+ * 66 / 83 / 155). New foods at revision 1; no existing revision changes.
  */
-export const CATALOG_VERSION = 'food-catalog@1.16.0';
+export const CATALOG_VERSION = 'food-catalog@1.17.0';
 
 /** Closed vocabularies — the integrity test asserts data stays within these. */
 export const FOOD_CATEGORIES: readonly FoodCategory[] = [
