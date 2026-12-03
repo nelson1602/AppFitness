@@ -5,7 +5,10 @@ import { ENGINE_RULE_VERSION } from '@/features/icoach/domain/rule-versions';
 import { INJURY_MAP_VERSION } from '@/features/icoach/domain/injury-movement-map';
 import { absoluteCalorieFloor } from '@/features/icoach/domain/nutrition';
 import type { GeneratedWorkoutRoutine } from '@/features/icoach/domain/workout-routine';
-import { WORKOUT_ROUTINE_RULE_VERSION } from '@/features/icoach/domain/workout-routine-generator';
+import {
+  WORKOUT_ROUTINE_RULE_VERSION,
+  weekIndexOf,
+} from '@/features/icoach/domain/workout-routine-generator';
 import { normalizeTrainingEquipment } from '@/features/icoach/domain/workout-routine';
 import { listAll } from '@/features/nutrition/application/food-catalog.service';
 import { generateMealPlan } from '@/features/nutrition/application/meal-generator';
@@ -100,12 +103,14 @@ export async function gatherPlanContext(
   const assessment = data.assessment;
   if (!assessment || !profile) return { status: 'gap' };
 
+  // The plan's week: the routine (icoach-workout-rules@1.4.0) and the meals
+  // (meal-rules@1.8.0) both move on with it, from the same `weekIndexOf`.
+  const weekStart = options.weekStart ?? weekStartOf(localDateOf(now.toISOString()));
   const selection = selectWorkoutRoutine(assessment, {
     equipment: profile.equipment,
     sessionDurationMins: profile.sessionDurationMins,
     excludedMovements: assessment.assessment.training.excludedMovements,
-    // `icoach-workout-rules@1.4.0`: the routine rotates with the plan's week.
-    weekStart: options.weekStart ?? weekStartOf(localDateOf(now.toISOString())),
+    weekStart,
   });
   if (selection.status !== 'ready') {
     return selection.status === 'gap' ? { status: 'gap' } : { status: 'error', reason: 'routine' };
@@ -130,6 +135,9 @@ export async function gatherPlanContext(
     seed,
     days: MEAL_PLAN_DAYS,
     country,
+    // Never part of the seed, so the restricted and unrestricted plans still
+    // line up day by day.
+    weekIndex: weekIndexOf(weekStart),
   };
   const mealPlan = generateMealPlan({
     ...common,

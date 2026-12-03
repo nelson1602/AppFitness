@@ -385,7 +385,8 @@ describe('training-days progression (ADR-P040 D11)', () => {
 
     await ensureCurrentWeekPlan(NOW);
 
-    // The plan's own week rotates the routine (`icoach-workout-rules@1.4.0`).
+    // The plan's own week rotates the routine (`icoach-workout-rules@1.4.0`)
+    // and moves the meal rotation on (meal-rules@1.8.0).
     expect(gatherPlanContext).toHaveBeenCalledWith(NOW, {
       unlockedTrainingDays: 3,
       weekStart: '2026-10-26',

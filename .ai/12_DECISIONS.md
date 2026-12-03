@@ -15577,7 +15577,7 @@ Status: proposed with the BUG-060 PR; the owner accepts it with that PR (decisio
 
 ### Addendum — Weekly rotation and upper/lower split (proposed 2026-12-03, owner request)
 
-Status: proposed with its PR; the owner accepts it by merging. Rules `icoach-workout-rules@1.4.0`, catalogue `exercise-catalog@0.4.0` (65 exercises; the API seed mirrors the same UUIDv5 ids). JavaScript only, no schema or native change. Code: `icoach/domain/workout-routine-generator.ts`; tests: `workout-routine-generator.spec.ts`.
+Status: accepted (PR #302, merged 2026-12-03). Rules `icoach-workout-rules@1.4.0`, catalogue `exercise-catalog@0.4.0` (65 exercises; the API seed mirrors the same UUIDv5 ids). JavaScript only, no schema or native change. Code: `icoach/domain/workout-routine-generator.ts`; tests: `workout-routine-generator.spec.ts`.
 
 **Problem.** The generator was week-blind (`(session + slot) mod n`), and the bodyweight catalogue had one or two exercises per slot, so the same routine came back every week.
 
@@ -15587,6 +15587,25 @@ Status: proposed with its PR; the owner accepts it by merging. Rules `icoach-wor
 - **R4 Prescriptions.** The wall sit is a timed hold, like a core hold. A jumping move that is only conditioning (jumping jacks, jump rope) is timed cardio; a jump with a strength role (box jump) stays 6–8 reps (v10).
 - **R6 "Ver cómo se hace" for every exercise.** Each new exercise has a figure and three tips. Where the movement matches, the figures reuse existing poses: the prototype's dead bug and bird dog, push-up, lunge, bridge, row and press. Sixteen poses are drawn in the same style, with three new props (wall, table, door): side plank, mountain climber, hollow hold, bicycle crunch, Pallof press, superman, table row, towel row, reverse fly, single-leg RDL, kettlebell swing, step-up, wall sit, pike, jumping jacks and jump rope. Twenty-three exercises have tips of their own where their movement type's tips don't describe them (dead bug, side plank, kettlebell swing, wall sit and others); the rest use their type's tips. A test fails if any catalogue exercise has no figure or would fall back to the generic mobility tips.
 - **R5 Unchanged.** The user's exclusions and the ADR-P040 D5 injury substitutes work the same way. A larger catalogue means a substitute such as the glute bridge is free more often, so slots are substituted more often and left out less often.
+
+### Addendum — The meal plan moves on week to week (proposed 2026-12-03, owner request)
+
+Status: proposed with its PR; the owner accepts it by merging. Rules `meal-rules@1.8.0`, dishes `do-dishes@1.3.0`. JavaScript only, no schema change. Code: `dominican-meal-generator.ts`, `meal-generator.ts`, `plan-context.ts`; tests: `dominican-meal-generator.spec.ts`.
+
+**Problem.** Every week's plan took days 1–7 of a plan that did not know its week, so all weeks were the same.
+
+- **W1 Week index.** `weekIndex` is the number of whole weeks from 2024-01-01 (a Monday) to the plan's `weekStart`, from the same `weekIndexOf` the routine uses (R1); `plan-context` computes the week once for both. Day d of a plan is absolute day `weekIndex × 7 + (d − 1)`, in both the Dominican and the food-based generators.
+  - Each week continues where the last one stopped, and days 8–15 of a plan are next week's days 1–7, so the Nutrition preview shows what next week will bring.
+  - The week is never part of the seed, so the plan with exclusions and the plan without them still line up day by day (ADR-P040 D3, food-plan substitutions).
+  - A food-plan pool of exactly 7 foods moves one more step a week; otherwise it would land on the same food every week.
+- **W2 No repeats.** A Dominican slot cycles its everyday and its other dishes in catalogue order, three everyday days then one other (the 3-of-4 rule is unchanged).
+  - With 6+ everyday and 2+ other dishes, no dish appears twice in any 7 days, across week boundaries too. Breakfast (6 everyday), lunch (8) and dinner (6) qualify.
+  - The merienda has 3 everyday dishes. Its everyday dishes come back every 4th day, the widest spacing the 3-of-4 rule allows, and its other dishes never repeat within 7 days. Owner decision 2026-12-03: keep 3-of-4 for the merienda.
+  - A dish the person's exclusions make unusable gives way to the next usable dish of its own group, which keeps the spacing.
+- **W3 Dishes.** 22 new dishes, built from catalogue foods only, under the same line, role and portion rules:
+  - 6 breakfasts, 6 lunches, 5 dinners and 5 meriendas;
+  - new everyday dishes: pollo guisado con arroz y habichuelas negras, revoltillo de vegetales con yuca, pescado con guineítos, and casabe con queso blanco;
+  - queso blanco takes the fat role wherever an egg or nothing else carries the protein, so the protein top-up never grows the cheese.
 
 ### Consequences
 

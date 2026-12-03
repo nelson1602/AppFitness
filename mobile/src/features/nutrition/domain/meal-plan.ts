@@ -47,8 +47,19 @@ import type { AvoidTag, FoodId, FoodItem, ServingUnit } from './food-catalog';
  * everyday rotation (do-dishes@1.2.0: guineítos con huevo y cebolla at
  * breakfast, guineítos con bacalao guisado at dinner), on the INCAP green
  * banana of food-catalog@1.16.0.
+ *
+ * `1.8.0` (owner report: the meal plan repeats every week): plans follow the
+ * week. Day d of a plan is absolute day `weekIndex × 7 + (d − 1)`, so each
+ * week continues the rotation where the last one stopped; the seed carries
+ * no week, so the restricted and unrestricted plans still line up day by
+ * day. A Dominican slot never serves the same dish twice in any 7 days when
+ * it has enough dishes for its three-everyday-then-one-other pattern (6
+ * everyday, 2 others); otherwise the dishes are as far apart as that
+ * pattern allows. A dish the person's exclusions make unusable gives way to
+ * the next usable dish of its own group (everyday or other), keeping the
+ * spacing. do-dishes@1.3.0 adds 22 dishes.
  */
-export const MEAL_RULE_VERSION = 'meal-rules@1.7.0';
+export const MEAL_RULE_VERSION = 'meal-rules@1.8.0';
 
 export type MealSlot = 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK';
 
@@ -149,6 +160,12 @@ export interface MealPlanInput {
   seed: string;
   /** Plan length in days (default 15). */
   days?: number;
+  /**
+   * meal-rules@1.8.0: whole weeks from a fixed Monday to the plan's week start
+   * (`weekIndexOf`). Day 1 of the plan is absolute day `weekIndex × 7`, so the
+   * plan moves on week to week. Never part of the seed. Default 0.
+   */
+  weekIndex?: number;
   /**
    * Explicit avoidFor exclusions (dietary-preference/allergy source — ADR-P014
    * Slice 3 — or tests). Unioned with any tags derived from

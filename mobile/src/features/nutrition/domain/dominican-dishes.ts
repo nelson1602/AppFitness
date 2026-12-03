@@ -29,8 +29,15 @@ import type { MealAdjustment, MealSlot } from './meal-plan';
  * names come from the catalog's own localization. PURE data and functions.
  */
 
-/** Bump on ANY change to a dish, a line, a portion, a pool or the order. */
-export const DISH_CATALOG_VERSION = 'do-dishes@1.2.0';
+/**
+ * Bump on ANY change to a dish, a line, a portion, a pool or the order.
+ * `1.3.0`: 22 more dishes (6 breakfasts, 6 lunches, 5 dinners, 5 snacks) so
+ * the weekly rotation (meal-rules@1.8.0) has no dish twice in a week; new
+ * everyday dishes: pollo guisado con arroz y habichuelas negras (lunch),
+ * revoltillo de vegetales con yuca and pescado con guineítos (dinner), casabe
+ * con queso blanco (snack).
+ */
+export const DISH_CATALOG_VERSION = 'do-dishes@1.3.0';
 
 /** The country whose plan is built from these dishes. */
 export const DISH_PLAN_COUNTRY = 'DO';
@@ -280,6 +287,73 @@ export const DOMINICAN_DISHES: readonly Dish[] = [
       line('chia_seeds', 0.25, 'fat'),
     ],
   },
+  // do-dishes@1.3.0
+  {
+    id: 'revoltillo_tomate_casabe',
+    slot: 'BREAKFAST',
+    lines: [
+      line('egg_whole', 2, 'protein'),
+      line('casabe', 0.5, 'carb', { alternatives: CASABE_ALTERNATIVES }),
+      line('tomato', 0.5, 'vegetable'),
+      line('onion', 0.25, 'vegetable'),
+      line('olive_oil', 0.25, 'fat'),
+    ],
+  },
+  {
+    id: 'avena_mango_chia',
+    slot: 'BREAKFAST',
+    lines: [
+      line('oats_rolled', 1.25, 'carb', { alternatives: ['food.quinoa'] }),
+      line('milk_skim', 0.5, 'dairy', { alternatives: MILK_ALTERNATIVES }),
+      line('mango', 0.5, 'fruit'),
+      line('chia_seeds', 0.5, 'fat'),
+    ],
+  },
+  {
+    // Cheese in the fat role, as in mangu_huevo_queso_blanco: the egg carries the protein.
+    id: 'batata_queso_blanco_huevo',
+    slot: 'BREAKFAST',
+    lines: [
+      line('sweet_potato', 1, 'carb'),
+      line('egg_whole', 2, 'protein'),
+      // 20 g: a richer cheese line pushed high-target days past the day's ceiling.
+      line('queso_blanco', 0.2, 'fat', { alternatives: QUESO_ALTERNATIVES }),
+      line('tomato', 0.5, 'vegetable'),
+    ],
+  },
+  {
+    // Toast with peanut butter and banana; a glass of milk carries the protein.
+    id: 'tostada_mani_guineo',
+    slot: 'BREAKFAST',
+    lines: [
+      line('whole_wheat_bread', 2, 'carb', { alternatives: BREAD_ALTERNATIVES }),
+      line('peanut_butter', 0.5, 'fat', { alternatives: NUT_BUTTER_ALTERNATIVES }),
+      line('banana', 1, 'fruit'),
+      line('milk_skim', 0.75, 'dairy', { alternatives: MILK_ALTERNATIVES }),
+    ],
+  },
+  {
+    id: 'yogur_pina_chia',
+    slot: 'BREAKFAST',
+    lines: [
+      line('greek_yogurt_nonfat', 1, 'dairy', { alternatives: YOGURT_ALTERNATIVES }),
+      line('pineapple', 1, 'fruit'),
+      line('oats_rolled', 0.5, 'carb', { alternatives: ['food.quinoa'] }),
+      line('chia_seeds', 0.25, 'fat'),
+    ],
+  },
+  {
+    // Cheese in the fat role, as above.
+    id: 'yuca_queso_blanco_huevo',
+    slot: 'BREAKFAST',
+    lines: [
+      line('cassava_cooked', 1.25, 'carb'),
+      line('egg_whole', 2, 'protein'),
+      // 20 g, as above.
+      line('queso_blanco', 0.2, 'fat', { alternatives: QUESO_ALTERNATIVES }),
+      line('tomato', 0.5, 'vegetable'),
+    ],
+  },
 
   // ── Almuerzo ────────────────────────────────────────────────────────────
   {
@@ -420,6 +494,75 @@ export const DOMINICAN_DISHES: readonly Dish[] = [
       line('black_beans', 0.5, 'carb', { alternatives: BEAN_ALTERNATIVES }),
       line('olive_oil', 0.25, 'fat'),
       line('lettuce_romaine', 1, 'vegetable'),
+    ],
+  },
+  // do-dishes@1.3.0
+  {
+    // Asopao: a soupy rice with chicken, auyama and peppers (the broth is not counted).
+    id: 'asopao_pollo',
+    slot: 'LUNCH',
+    lines: [
+      line('white_rice', 0.75, 'carb'),
+      line('chicken_breast', 1.5, 'protein'),
+      line('pumpkin', 0.5, 'vegetable'),
+      line('bell_pepper_green', 0.33, 'vegetable'),
+      line('olive_oil', 0.25, 'fat'),
+    ],
+  },
+  {
+    // Pollo guisado with rice and black beans: an everyday Dominican lunch.
+    id: 'pollo_guisado_arroz_habichuelas_negras',
+    slot: 'LUNCH',
+    everyday: true,
+    lines: [
+      line('white_rice', 1, 'carb'),
+      line('black_beans', 0.5, 'carb', { alternatives: BEAN_ALTERNATIVES }),
+      line('chicken_breast', 1.5, 'protein'),
+      line('canola_oil', 0.5, 'fat'),
+      line('tomato', 0.5, 'vegetable'),
+    ],
+  },
+  {
+    id: 'pescado_guisado_arroz_integral',
+    slot: 'LUNCH',
+    lines: [
+      line('tilapia', 1.75, 'protein'),
+      line('brown_rice', 1, 'carb'),
+      line('tomato', 0.5, 'vegetable'),
+      line('bell_pepper_red', 0.33, 'vegetable'),
+      line('olive_oil', 0.5, 'fat'),
+    ],
+  },
+  {
+    id: 'res_guisada_arroz_habichuelas',
+    slot: 'LUNCH',
+    lines: [
+      line('beef_sirloin', 1.25, 'protein'),
+      line('white_rice', 1, 'carb'),
+      line('kidney_beans', 0.5, 'carb', { alternatives: BEAN_ALTERNATIVES }),
+      line('carrots', 0.5, 'vegetable'),
+      line('canola_oil', 0.25, 'fat'),
+    ],
+  },
+  {
+    id: 'pavo_batata_brocoli',
+    slot: 'LUNCH',
+    lines: [
+      line('turkey_breast', 1.5, 'protein'),
+      line('sweet_potato', 1, 'carb'),
+      line('broccoli', 1, 'vegetable'),
+      line('olive_oil', 0.5, 'fat'),
+    ],
+  },
+  {
+    id: 'moro_negro_pechuga_aguacate',
+    slot: 'LUNCH',
+    lines: [
+      line('white_rice', 0.75, 'carb'),
+      line('black_beans', 0.5, 'carb', { alternatives: BEAN_ALTERNATIVES }),
+      line('chicken_breast', 1.5, 'protein'),
+      line('avocado_half', 0.5, 'fat'),
+      line('tomato', 0.5, 'vegetable'),
     ],
   },
 
@@ -578,6 +721,64 @@ export const DOMINICAN_DISHES: readonly Dish[] = [
       line('olive_oil', 0.5, 'fat'),
     ],
   },
+  // do-dishes@1.3.0
+  {
+    id: 'tilapia_pure_auyama',
+    slot: 'DINNER',
+    lines: [
+      line('tilapia', 1.5, 'protein'),
+      line('pumpkin', 1.5, 'vegetable'),
+      line('lettuce_romaine', 0.5, 'vegetable'),
+      line('olive_oil', 0.5, 'fat'),
+    ],
+  },
+  {
+    id: 'ensalada_pollo_aguacate',
+    slot: 'DINNER',
+    lines: [
+      line('chicken_breast', 1.25, 'protein'),
+      line('avocado_half', 0.75, 'fat'),
+      line('lettuce_romaine', 1, 'vegetable'),
+      line('tomato', 0.5, 'vegetable'),
+      line('corn', 0.5, 'vegetable'),
+    ],
+  },
+  {
+    // Revoltillo with vegetables and boiled yuca: an everyday Dominican dinner.
+    id: 'revoltillo_vegetales_yuca',
+    slot: 'DINNER',
+    everyday: true,
+    lines: [
+      line('egg_whole', 2, 'protein'),
+      line('cassava_cooked', 1, 'carb'),
+      line('bell_pepper_red', 0.5, 'vegetable'),
+      line('onion', 0.25, 'vegetable'),
+      line('olive_oil', 0.25, 'fat'),
+    ],
+  },
+  {
+    id: 'yautia_huevo_tomate',
+    slot: 'DINNER',
+    lines: [
+      line('yautia_raw', 2, 'carb'),
+      line('egg_whole', 2, 'protein'),
+      line('tomato', 0.5, 'vegetable'),
+      line('olive_oil', 0.25, 'fat'),
+    ],
+  },
+  {
+    // Fish with guineítos and a salad: guineítos are everyday (owner decision, do-dishes@1.2.0).
+    id: 'pescado_guineitos_ensalada',
+    slot: 'DINNER',
+    everyday: true,
+    lines: [
+      line('green_banana_raw', 1.5, 'carb', { alternatives: GUINEO_ALTERNATIVES }),
+      line('tilapia', 1.5, 'protein'),
+      line('lettuce_romaine', 1, 'vegetable'),
+      line('tomato', 0.5, 'vegetable'),
+      line('olive_oil', 0.5, 'fat'),
+    ],
+  },
 
   // ── Merienda ────────────────────────────────────────────────────────────
   {
@@ -666,6 +867,51 @@ export const DOMINICAN_DISHES: readonly Dish[] = [
       line('banana', 1, 'fruit'),
       line('milk_skim', 0.75, 'dairy', { alternatives: MILK_ALTERNATIVES }),
       line('oats_rolled', 0.25, 'carb', { alternatives: ['food.quinoa'] }),
+    ],
+  },
+  // do-dishes@1.3.0
+  {
+    id: 'yogur_fresas',
+    slot: 'SNACK',
+    lines: [
+      line('greek_yogurt_nonfat', 1, 'dairy', { alternatives: YOGURT_ALTERNATIVES }),
+      line('strawberries', 0.75, 'fruit'),
+    ],
+  },
+  {
+    // Casabe con queso blanco: an everyday Dominican merienda. The cheese is
+    // mostly fat, so it takes the fat role and the protein top-up never grows it.
+    id: 'casabe_queso_blanco',
+    slot: 'SNACK',
+    everyday: true,
+    lines: [
+      line('casabe', 0.5, 'carb', { alternatives: CASABE_ALTERNATIVES }),
+      line('queso_blanco', 0.25, 'fat', { alternatives: QUESO_ALTERNATIVES }),
+    ],
+  },
+  {
+    id: 'guineo_almendras',
+    slot: 'SNACK',
+    lines: [
+      line('banana', 1, 'fruit'),
+      line('almonds', 0.5, 'fat', { alternatives: NUT_ALTERNATIVES }),
+    ],
+  },
+  {
+    // Prototype-style batida: no added sugar.
+    id: 'batida_pina',
+    slot: 'SNACK',
+    lines: [
+      line('pineapple', 1, 'fruit'),
+      line('milk_skim', 0.75, 'dairy', { alternatives: MILK_ALTERNATIVES }),
+    ],
+  },
+  {
+    id: 'mango_mani',
+    slot: 'SNACK',
+    lines: [
+      line('mango', 0.5, 'fruit'),
+      line('peanuts', 0.5, 'fat', { alternatives: NUT_ALTERNATIVES }),
     ],
   },
 ];

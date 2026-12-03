@@ -63,11 +63,11 @@ function dominican(over: Partial<MealPlanInput> = {}): MealPlan {
   return plan;
 }
 
-describe('country branch (v8.1, meal-rules@1.7.0)', () => {
+describe('country branch (v8.1, meal-rules@1.8.0)', () => {
   it('builds Dominican dishes for DO', () => {
     const plan = dominican();
     expect(plan.ruleVersion).toBe(MEAL_RULE_VERSION);
-    expect(MEAL_RULE_VERSION).toBe('meal-rules@1.7.0');
+    expect(MEAL_RULE_VERSION).toBe('meal-rules@1.8.0');
     expect(plan.days).toHaveLength(15);
     for (const day of plan.days) {
       for (const meal of day.meals) {
@@ -375,8 +375,10 @@ describe('allergies and "prefer to avoid" (adaptDish)', () => {
   });
 
   it('records "sin" when an excluded ingredient has no substitute', () => {
-    const plan = dominican({ excludeCatalogKeys: ['food.garlic'] });
-    const garlicDish = plan.days
+    // meal-rules@1.8.0: plans move week to week, so look for the garlic dish
+    // across the first weeks rather than in one fixed plan.
+    const garlicDish = Array.from({ length: 12 }, (_, weekIndex) => weekIndex)
+      .flatMap((weekIndex) => dominican({ excludeCatalogKeys: ['food.garlic'], weekIndex }).days)
       .flatMap((d) => d.meals)
       .find((m) => m.dishId === 'camarones_ajillo_arroz_integral');
     expect(garlicDish?.adjustments).toEqual([{ from: 'food.garlic', to: null }]);
@@ -391,5 +393,189 @@ describe('allergies and "prefer to avoid" (adaptDish)', () => {
         for (const meal of day.meals) seen.add(meal.dishId as string);
     }
     expect(seen.size).toBe(DOMINICAN_DISHES.length);
+  });
+});
+
+// meal-rules@1.8.0 (owner report: the meal plan repeats every week).
+describe('the plan moves on week to week', () => {
+  const WEEKS = [100, 101, 102, 103];
+  const SLOTS = ['BREAKFAST', 'LUNCH', 'SNACK', 'DINNER'] as const;
+  /** Each week's 7 frozen days, joined in order, as one long sequence. */
+  const joinedWeeks = (over: Partial<MealPlanInput>) =>
+    WEEKS.flatMap((weekIndex) => generateMealPlan(input({ ...over, weekIndex })).days.slice(0, 7));
+  const dishOf = (day: MealPlan['days'][number], slot: string) =>
+    day.meals.find((meal) => meal.slot === slot)?.dishId;
+
+  it('gives 4 consecutive weeks different Dominican meals', () => {
+    const weeks = WEEKS.map((weekIndex) =>
+      JSON.stringify(
+        dominican({ weekIndex })
+          .days.slice(0, 7)
+          .map((day) => day.meals.map((meal) => meal.dishId)),
+      ),
+    );
+    expect(new Set(weeks).size).toBe(WEEKS.length);
+  });
+
+  it('gives 4 consecutive weeks different food-based meals too', () => {
+    const weeks = WEEKS.map((weekIndex) =>
+      JSON.stringify(
+        generateFoodMealPlan(input({ country: 'US', weekIndex }))
+          .days.slice(0, 7)
+          .map((day) => day.meals.map((meal) => meal.foods.map((food) => food.foodId))),
+      ),
+    );
+    expect(new Set(weeks).size).toBe(WEEKS.length);
+  });
+
+  it("continues next week where this week's preview ends (day 8 = next week's day 1)", () => {
+    for (const country of ['DO', 'US']) {
+      const thisWeek = generateMealPlan(input({ country, weekIndex: 101 }));
+      const nextWeek = generateMealPlan(input({ country, weekIndex: 102 }));
+      const meals = (day: MealPlan['days'][number]) =>
+        day.meals.map((meal) => [meal.slot, meal.dishId, meal.foods]);
+      for (let index = 0; index < 7; index += 1) {
+        expect(meals(nextWeek.days[index])).toEqual(meals(thisWeek.days[index + 7]));
+      }
+    }
+  });
+
+  it.each(PROFILES.map((profile) => [profile.seed, profile.nutritionPlan.calories, profile]))(
+    'never serves a main-meal dish twice in any 7 days, across week boundaries (%s, %i kcal)',
+    (_seed, _kcal, profile) => {
+      const days = joinedWeeks(profile as MealPlanInput);
+      for (const slot of ['BREAKFAST', 'LUNCH', 'DINNER'] as const) {
+        // These slots have 6+ everyday and 2+ other dishes: room for no repeat.
+        expect(dishesForSlot(slot).filter((dish) => dish.everyday).length).toBeGreaterThanOrEqual(
+          6,
+        );
+        for (let start = 0; start + 7 <= days.length; start += 1) {
+          const window = days.slice(start, start + 7).map((day) => dishOf(day, slot));
+          expect(new Set(window).size).toBe(7);
+        }
+      }
+    },
+  );
+
+  it.each(PROFILES.map((profile) => [profile.seed, profile.nutritionPlan.calories, profile]))(
+    'spaces the merienda as far as three-everyday-in-four allows: no repeat within 4 days (%s, %i kcal)',
+    (_seed, _kcal, profile) => {
+      // Only 3 everyday meriendas: served 3 days in 4, each comes back every
+      // 4th day; the other meriendas never come back within the week.
+      const days = joinedWeeks(profile as MealPlanInput);
+      for (let start = 0; start + 4 <= days.length; start += 1) {
+        const window = days.slice(start, start + 4).map((day) => dishOf(day, 'SNACK'));
+        expect(new Set(window).size).toBe(4);
+      }
+      const everyday = new Set(
+        dishesForSlot('SNACK')
+          .filter((dish) => dish.everyday)
+          .map((dish) => dish.id),
+      );
+      for (let start = 0; start + 7 <= days.length; start += 1) {
+        const others = days
+          .slice(start, start + 7)
+          .map((day) => dishOf(day, 'SNACK'))
+          .filter((id) => !everyday.has(id as string));
+        expect(new Set(others).size).toBe(others.length);
+      }
+    },
+  );
+
+  it.each(PROFILES.map((profile) => [profile.seed, profile.nutritionPlan.calories, profile]))(
+    'keeps everyday dishes on at least 5 of every 7 days of each main meal (%s, %i kcal)',
+    (_seed, _kcal, profile) => {
+      const everyday = new Set(DOMINICAN_DISHES.filter((d) => d.everyday).map((d) => d.id));
+      const days = joinedWeeks(profile as MealPlanInput);
+      for (const slot of ['BREAKFAST', 'LUNCH', 'DINNER'] as const) {
+        for (let start = 0; start + 7 <= days.length; start += 1) {
+          const served = days
+            .slice(start, start + 7)
+            .filter((day) => everyday.has(dishOf(day, slot) as string)).length;
+          expect(served).toBeGreaterThanOrEqual(5);
+        }
+      }
+    },
+  );
+
+  it.each(PROFILES.map((profile) => [profile.seed, profile.nutritionPlan.calories, profile]))(
+    'keeps every day at or just above target, with its protein, in every week (%s, %i kcal)',
+    (_seed, _kcal, profile) => {
+      const p = profile as MealPlanInput;
+      const target = p.nutritionPlan.calories;
+      for (const day of joinedWeeks(p)) {
+        expect(day.totals.calories).toBeGreaterThanOrEqual(target);
+        expect(day.totals.calories).toBeLessThanOrEqual(Math.ceil(target * DAY_KCAL_CEILING));
+        expect(day.totals.proteinG / p.nutritionPlan.proteinG).toBeGreaterThanOrEqual(0.6);
+        for (const meal of day.meals) {
+          if (meal.slot === 'SNACK')
+            expect(meal.totals.calories).toBeGreaterThanOrEqual(SNACK_MIN_KCAL);
+        }
+      }
+    },
+  );
+
+  it('never changes which dish is served in any week — only the ingredient', () => {
+    for (const weekIndex of WEEKS) {
+      const free = dominican({ weekIndex });
+      const restricted = dominican({
+        weekIndex,
+        excludeAvoidTags: ['shellfish_allergy', 'lactose_sensitive'],
+      });
+      const dishes = (plan: MealPlan) => plan.days.map((d) => d.meals.map((m) => m.dishId));
+      expect(dishes(restricted)).toEqual(dishes(free));
+      for (const food of restricted.days.flatMap((d) => d.meals).flatMap((m) => m.foods)) {
+        expect(food.foodId).not.toBe('food.queso_blanco');
+        expect(food.foodId).not.toBe('food.shrimp');
+      }
+    }
+  });
+
+  it('keeps the restricted and unrestricted food plans aligned day by day in any week', () => {
+    for (const weekIndex of WEEKS) {
+      const free = generateFoodMealPlan(input({ country: 'US', weekIndex }));
+      const restricted = generateFoodMealPlan(
+        input({ country: 'US', weekIndex, excludeAvoidTags: ['lactose_sensitive'] }),
+      );
+      expect(restricted.days.map((day) => day.day)).toEqual(free.days.map((day) => day.day));
+      expect(restricted.days).toHaveLength(15);
+    }
+  });
+
+  it('builds every week under heavy exclusions without serving them or repeating day to day', () => {
+    const excluded = {
+      excludeAvoidTags: [
+        'lactose_sensitive',
+        'nut_allergy',
+        'shellfish_allergy',
+        'gluten_sensitive',
+      ] as const,
+      excludeCatalogKeys: ['food.egg_whole', 'food.banana', 'food.casabe'],
+    };
+    const days = joinedWeeks({
+      excludeAvoidTags: [...excluded.excludeAvoidTags],
+      excludeCatalogKeys: excluded.excludeCatalogKeys,
+    });
+    expect(days).toHaveLength(WEEKS.length * 7);
+    for (const slot of SLOTS) {
+      for (let index = 1; index < days.length; index += 1) {
+        expect(dishOf(days[index], slot)).not.toBe(dishOf(days[index - 1], slot));
+      }
+    }
+    for (const food of days.flatMap((day) => day.meals).flatMap((meal) => meal.foods)) {
+      expect(excluded.excludeCatalogKeys).not.toContain(food.foodId);
+      expect(byId.get(food.foodId)?.avoidFor ?? []).toEqual(
+        expect.not.arrayContaining([...excluded.excludeAvoidTags]),
+      );
+    }
+  });
+
+  it('covers every dish, new ones included, over a few months of weeks', () => {
+    const seen = new Set<string>();
+    for (let weekIndex = 0; weekIndex < 26; weekIndex += 1) {
+      for (const day of dominican({ weekIndex }).days.slice(0, 7))
+        for (const meal of day.meals) seen.add(meal.dishId as string);
+    }
+    expect([...DOMINICAN_DISHES.map((dish) => dish.id)].filter((id) => !seen.has(id))).toEqual([]);
   });
 });

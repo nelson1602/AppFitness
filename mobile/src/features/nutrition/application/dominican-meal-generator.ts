@@ -100,20 +100,46 @@ export function slotRotation<T extends { dish: { everyday?: true } }>(options: r
   return rotation;
 }
 
-function pickDish(
-  slot: MealSlot,
-  dayIndex: number,
-  hash: number,
-  rotation: readonly AdaptedDish[],
-): AdaptedDish | null {
-  const count = rotation.length;
-  const start = (hash + SLOT_SEED[slot] + (dayIndex - 1)) % count;
-  // The rotation's dish, or the next one that is still viable.
-  for (let step = 0; step < count; step += 1) {
-    const adapted = rotation[(start + step) % count];
+/** The first viable dish of a group, from its cycle position on. */
+function firstViable(group: readonly AdaptedDish[], from: number): AdaptedDish | null {
+  for (let step = 0; step < group.length; step += 1) {
+    const adapted = group[(from + step) % group.length];
     if (isViable(adapted)) return adapted;
   }
   return null;
+}
+
+/**
+ * The slot's dish on an absolute day (meal-rules@1.8.0): the same position as
+ * `slotRotation(dishes)[(hash + slot seed + day) mod length]`, computed
+ * directly so any week can be built without the weeks before it. Everyday and
+ * other dishes each cycle in catalogue order, so within 7 days nothing repeats
+ * when the slot has 6+ everyday and 2+ other dishes. A dish the exclusions
+ * made unusable gives way to the next usable one of ITS group, which keeps
+ * that spacing; only with none left in the group does the other group step in.
+ */
+function pickDish(
+  slot: MealSlot,
+  absoluteDay: number,
+  hash: number,
+  dishes: readonly AdaptedDish[],
+): AdaptedDish | null {
+  const everyday = dishes.filter((option) => option.dish.everyday);
+  const other = dishes.filter((option) => !option.dish.everyday);
+  const position = hash + SLOT_SEED[slot] + absoluteDay;
+  const mod = (value: number, n: number) => ((value % n) + n) % n;
+  if (everyday.length === 0 || other.length === 0) {
+    return firstViable(dishes, mod(position, dishes.length));
+  }
+  const blockLength = EVERYDAY_RUN + 1;
+  const p = mod(position, blockLength * everyday.length * other.length);
+  const block = Math.floor(p / blockLength);
+  const run = p % blockLength;
+  const everydayIndex = (block * EVERYDAY_RUN + Math.min(run, EVERYDAY_RUN - 1)) % everyday.length;
+  const otherIndex = block % other.length;
+  return run < EVERYDAY_RUN
+    ? (firstViable(everyday, everydayIndex) ?? firstViable(other, otherIndex))
+    : (firstViable(other, otherIndex) ?? firstViable(everyday, everydayIndex));
 }
 
 function buildDay(
@@ -213,12 +239,14 @@ export function generateDominicanMealPlan(input: MealPlanInput): MealPlan | null
   };
 
   // Each dish is adapted once: the exclusions are the same every day.
-  const rotationBySlot = new Map<MealSlot, AdaptedDish[]>(
+  const dishesBySlot = new Map<MealSlot, AdaptedDish[]>(
     MEAL_SLOTS.map((slot) => [
       slot,
-      slotRotation(dishesForSlot(slot).map((dish) => adaptDish(dish, isBlocked, lookup))),
+      dishesForSlot(slot).map((dish) => adaptDish(dish, isBlocked, lookup)),
     ]),
   );
+  // meal-rules@1.8.0: day 1 is the first day of the plan's week.
+  const firstDay = (input.weekIndex ?? 0) * 7;
 
   const hash = seedHash(input.seed);
   const daily: MealMacros = {
@@ -232,9 +260,9 @@ export function generateDominicanMealPlan(input: MealPlanInput): MealPlan | null
   for (let d = 1; d <= days; d += 1) {
     const dishes: PlannedDish[] = [];
     for (const slot of MEAL_SLOTS) {
-      const rotation = rotationBySlot.get(slot) ?? [];
-      if (rotation.length === 0) return null;
-      const adapted = pickDish(slot, d, hash, rotation);
+      const options = dishesBySlot.get(slot) ?? [];
+      if (options.length === 0) return null;
+      const adapted = pickDish(slot, firstDay + d - 1, hash, options);
       if (!adapted) return null;
       dishes.push({ slot, adapted });
     }

@@ -108,10 +108,23 @@ function sortPool(items: FoodItem[], preferred: readonly FoodTag[]): FoodItem[] 
   );
 }
 
-/** Deterministic rotation over the top window of a pool. */
-function pick(pool: FoodItem[], hash: number, roleSeed: number, dayIndex: number): FoodItem {
+/**
+ * Deterministic rotation over the top window of a pool. meal-rules@1.8.0: day
+ * `dayIndex` of the plan is absolute day `weekIndex × 7 + dayIndex − 1`, so
+ * each week moves on; a window of exactly 7 would land on the same food every
+ * week, so it moves one more step per week.
+ */
+function pick(
+  pool: FoodItem[],
+  hash: number,
+  roleSeed: number,
+  dayIndex: number,
+  weekIndex: number,
+): FoodItem {
   const window = Math.min(pool.length, SELECTION_WINDOW);
-  return pool[(hash + roleSeed + (dayIndex - 1)) % window];
+  const weekShift = window > 1 && 7 % window === 0 ? weekIndex : 0;
+  const position = hash + roleSeed + weekIndex * 7 + (dayIndex - 1) + weekShift;
+  return pool[((position % window) + window) % window];
 }
 
 /**
@@ -237,20 +250,27 @@ interface Pick {
   food: FoodItem;
 }
 
-function buildDay(dayIndex: number, pools: Pools, daily: MealMacros, hash: number): MealPlanDay {
+function buildDay(
+  dayIndex: number,
+  pools: Pools,
+  daily: MealMacros,
+  hash: number,
+  weekIndex: number,
+): MealPlanDay {
+  const at = (pool: FoodItem[], role: number) => pick(pool, hash, role, dayIndex, weekIndex);
   const picks: Pick[] = [
-    { slot: 'BREAKFAST', food: pick(pools.breakfastProtein, hash, ROLE.BF_PROTEIN, dayIndex) },
-    { slot: 'BREAKFAST', food: pick(pools.grain, hash, ROLE.BF_GRAIN, dayIndex) },
-    { slot: 'BREAKFAST', food: pick(pools.fruit, hash, ROLE.BF_FRUIT, dayIndex) },
-    { slot: 'LUNCH', food: pick(pools.proteinMain, hash, ROLE.LU_PROTEIN, dayIndex) },
-    { slot: 'LUNCH', food: pick(pools.carbSide, hash, ROLE.LU_CARB, dayIndex) },
-    { slot: 'LUNCH', food: pick(pools.veg, hash, ROLE.LU_VEG, dayIndex) },
-    { slot: 'LUNCH', food: pick(pools.healthyFat, hash, ROLE.LU_FAT, dayIndex) },
-    { slot: 'DINNER', food: pick(pools.proteinMain, hash, ROLE.DI_PROTEIN, dayIndex) },
-    { slot: 'DINNER', food: pick(pools.carbSide, hash, ROLE.DI_CARB, dayIndex) },
-    { slot: 'DINNER', food: pick(pools.veg, hash, ROLE.DI_VEG, dayIndex) },
-    { slot: 'DINNER', food: pick(pools.healthyFat, hash, ROLE.DI_FAT, dayIndex) },
-    { slot: 'SNACK', food: pick(pools.snack, hash, ROLE.SNACK, dayIndex) },
+    { slot: 'BREAKFAST', food: at(pools.breakfastProtein, ROLE.BF_PROTEIN) },
+    { slot: 'BREAKFAST', food: at(pools.grain, ROLE.BF_GRAIN) },
+    { slot: 'BREAKFAST', food: at(pools.fruit, ROLE.BF_FRUIT) },
+    { slot: 'LUNCH', food: at(pools.proteinMain, ROLE.LU_PROTEIN) },
+    { slot: 'LUNCH', food: at(pools.carbSide, ROLE.LU_CARB) },
+    { slot: 'LUNCH', food: at(pools.veg, ROLE.LU_VEG) },
+    { slot: 'LUNCH', food: at(pools.healthyFat, ROLE.LU_FAT) },
+    { slot: 'DINNER', food: at(pools.proteinMain, ROLE.DI_PROTEIN) },
+    { slot: 'DINNER', food: at(pools.carbSide, ROLE.DI_CARB) },
+    { slot: 'DINNER', food: at(pools.veg, ROLE.DI_VEG) },
+    { slot: 'DINNER', food: at(pools.healthyFat, ROLE.DI_FAT) },
+    { slot: 'SNACK', food: at(pools.snack, ROLE.SNACK) },
   ];
 
   const scales = solveDayScales(
@@ -351,7 +371,7 @@ export function generateFoodMealPlan(input: MealPlanInput): MealPlan {
   const safetyFloorApplied = input.nutritionPlan.safetyFloorApplied;
   const planDays: MealPlanDay[] = [];
   for (let d = 1; d <= days; d += 1) {
-    const day = buildDay(d, pools, daily, hash);
+    const day = buildDay(d, pools, daily, hash, input.weekIndex ?? 0);
     if (safetyFloorApplied) {
       day.rationale.safetyFloorApplied = true;
       day.rationale.notes = [
