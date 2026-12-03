@@ -253,9 +253,10 @@ describe('catalogue parity', () => {
   // "Detalles técnicos" with its line (+4, 2156).
   // icoach-workout-rules@1.4.0: the upper / lower session names (+2, 2158).
   // exercise-catalog@0.4.0: specific how-to tips, 23 exercises × 3 (+69, 2227).
-  it('reaches 2227 keys in each language — 1781 shipped plus a 446-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2227);
-    expect(Object.keys(es)).toHaveLength(2227);
+  // do-dishes@1.3.0: the names of 22 new Dominican dishes (+22, 2249).
+  it('reaches 2249 keys in each language — 1781 shipped plus a 468-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2249);
+    expect(Object.keys(es)).toHaveLength(2249);
     expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(166);
   });
 

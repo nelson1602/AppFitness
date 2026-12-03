@@ -67,6 +67,11 @@ export function selectMealPlan(
   preferences: readonly DietaryPreference[] = [],
   /** v8.1: the person's country; 'DO' builds the Dominican dish plan. */
   country?: string,
+  /**
+   * meal-rules@1.8.0: the week the plan starts (`weekIndexOf` of the saved
+   * week, or this week), so the preview days are the next week's meals.
+   */
+  weekIndex = 0,
 ): MealPlanSelection {
   // No assessment (incomplete profile/weight) or no session → data-gap.
   if (!assessment || !userId) return { status: 'gap' };
@@ -90,6 +95,7 @@ export function selectMealPlan(
       excludeAvoidTags: avoidTags,
       excludeCatalogKeys: catalogKeys,
       ...(country !== undefined ? { country } : {}),
+      weekIndex,
     });
     return { status: 'ready', plan };
   } catch (error) {

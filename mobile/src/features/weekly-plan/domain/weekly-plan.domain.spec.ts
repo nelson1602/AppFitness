@@ -1,4 +1,5 @@
 import type { WorkoutExercisePrescription } from '@/features/icoach/domain/workout-routine';
+import { weekIndexOf } from '@/features/icoach/domain/workout-routine-generator';
 
 import {
   adherenceTone,
@@ -98,6 +99,14 @@ describe('week helpers', () => {
     ]);
     expect(dayIndexInWeek('2026-11-01')).toBe(6);
     expect(addDays(WEEK, -1)).toBe('2026-10-25');
+  });
+
+  // meal-rules@1.8.0 and icoach-workout-rules@1.4.0 share one week count.
+  it('counts whole weeks from a fixed Monday', () => {
+    expect(weekIndexOf('2024-01-01')).toBe(0);
+    expect(weekIndexOf('2024-01-08')).toBe(1);
+    expect(weekIndexOf('2023-12-25')).toBe(-1);
+    expect(weekIndexOf(addDays(WEEK, 7)) - weekIndexOf(WEEK)).toBe(1);
   });
 });
 

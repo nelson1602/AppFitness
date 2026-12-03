@@ -10586,7 +10586,7 @@ Owner requirement: "País" on sign-up and Editar perfil (device region, else Rep
 
 ## [FEATURE-027] Routines that change week to week
 
-Status: In Review (branch `codex/weekly-routine-rotation`)
+Status: Done (PR #302, merged 2026-12-03)
 Priority: P1
 Type: Feature
 Owner: Project owner (decisions, merges) · Engineering (delivery)
@@ -10605,6 +10605,34 @@ Owner report: the routines repeat every week. Recorded in ADR-P040, Addendum "We
 * [x] 28 new exercises (Spanish names, existing figures, UUIDv5 ids mirrored in the API seed)
 * [x] Tests: bodyweight 3 days over 4 weeks varies every slot; plank, glute bridge and snow angel in ≤ 50 % of sessions; split alternates; exclusions and injury substitutes still apply
 * [ ] Device check of a 3-day and a 5-day plan across a week change (owner, next tester build or OTA)
+
+### Related Documents
+
+* .ai/12_DECISIONS.md (ADR-P040)
+
+---
+
+## [FEATURE-028] Meal plans that change week to week
+
+Status: In Review (branch `codex/weekly-meal-rotation`)
+Priority: P1
+Type: Feature
+Owner: Project owner (decisions, merges) · Engineering (delivery)
+Created: 2026-12-03
+Updated: 2026-12-03
+
+### Description
+
+Owner report: the meal plan repeats every week. Recorded in ADR-P040, Addendum "The meal plan moves on week to week" (`meal-rules@1.8.0`, `do-dishes@1.3.0`). JavaScript only, OTA-able.
+
+### Acceptance Criteria
+
+* [x] Plans follow the week (`weekIndex` from the plan's `weekStart`, never in the seed), in the Dominican and food-based generators; the Nutrition preview is next week's plan
+* [x] No main-meal dish twice in any 7 days (across week boundaries); the merienda spaced as far as the 3-of-4 rule allows
+* [x] 22 new Dominican dishes with es/en names; day totals within the existing ceiling over 13,200 checked days
+* [x] Exclusions never change which dish is served; the food plans stay aligned
+* [x] Owner choice (2026-12-03): the merienda keeps 3-of-4 (its everyday dishes come back every 4th day)
+* [ ] Device check across a week change (owner)
 
 ### Related Documents
 

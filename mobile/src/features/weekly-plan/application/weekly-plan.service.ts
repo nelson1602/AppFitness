@@ -259,7 +259,7 @@ export async function regenerateCurrentWeek(
   const accepted = changes.includes('moreDays') && proposal !== null;
   const gathered = await gatherPlanContext(now, {
     unlockedTrainingDays: accepted ? proposal : daysInForce,
-    // The revision keeps the week's rotation, whatever day it is made.
+    // The revision keeps the week's routine and meal rotation, whatever day it is made.
     weekStart: current.weekStart,
   });
   if (gathered.status !== 'ready') return null;

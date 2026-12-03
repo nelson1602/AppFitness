@@ -3,11 +3,12 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { getSession } from '@/features/authentication';
 import { useDashboardStore } from '@/features/dashboard/application/dashboard.store';
+import { weekIndexOf } from '@/features/icoach/domain/workout-routine-generator';
 import { useProfileStore } from '@/features/profile/application/profile.store';
 import type { DataRequirement } from '@/features/dashboard/domain/dashboard.types';
 import { useWeeklyPlanStore } from '@/features/weekly-plan/application/weekly-plan.store';
 import { effectivePlanDay } from '@/features/weekly-plan/domain/adherence';
-import { weekDates } from '@/features/weekly-plan/domain/week';
+import { weekDates, weekStartOf } from '@/features/weekly-plan/domain/week';
 import { useEntitlementAccess } from '@/shared/application/use-entitlement-access';
 import { useViewDay } from '@/shared/application/view-clock';
 
@@ -77,6 +78,9 @@ export function useNutritionPlanView() {
   const profileCountry = useProfileStore((s) => s.profile?.country);
   // The saved week's country, else the person's (a week saved before v8.1).
   const previewCountry = currentPlan?.plan.inputs.country ?? profileCountry;
+  // meal-rules@1.8.0: the live plan starts at the saved week (else this week),
+  // so its days 8–15 preview next week's meals.
+  const weekIndex = weekIndexOf(currentPlan?.weekStart ?? weekStartOf(today));
   const selection = useMemo(
     () =>
       // Preferences are additive: only feed them in once the store is ready.
@@ -87,9 +91,18 @@ export function useNutritionPlanView() {
             prefStatus === 'ready' ? preferences : [],
             // v8.1: the preview days follow the saved week's country.
             previewCountry,
+            weekIndex,
           )
         : ({ status: 'gap' } as const),
-    [data?.assessment, generationAllowed, userId, prefStatus, preferences, previewCountry],
+    [
+      data?.assessment,
+      generationAllowed,
+      userId,
+      prefStatus,
+      preferences,
+      previewCountry,
+      weekIndex,
+    ],
   );
 
   const days = useMemo<ViewDay[]>(() => {

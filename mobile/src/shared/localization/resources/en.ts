@@ -1579,6 +1579,30 @@ export const en = {
   'nutrition.dish.manzana_mantequilla_mani': 'Apple with peanut butter',
   'nutrition.dish.naranja_mani': 'Orange with peanuts',
   'nutrition.dish.batida_guineo_avena': 'Banana and oat milkshake (batida)',
+  // do-dishes@1.3.0
+  'nutrition.dish.revoltillo_tomate_casabe': 'Scrambled eggs with tomato and cassava bread',
+  'nutrition.dish.avena_mango_chia': 'Oats with milk, mango and chia',
+  'nutrition.dish.batata_queso_blanco_huevo': 'Sweet potato with white cheese and egg',
+  'nutrition.dish.tostada_mani_guineo': 'Toast with peanut butter, banana and milk',
+  'nutrition.dish.yogur_pina_chia': 'Greek yogurt with pineapple, oats and chia',
+  'nutrition.dish.yuca_queso_blanco_huevo': 'Cassava with white cheese, egg and tomato',
+  'nutrition.dish.asopao_pollo': 'Chicken asopao (soupy rice)',
+  'nutrition.dish.pollo_guisado_arroz_habichuelas_negras':
+    'Stewed chicken with rice and black beans',
+  'nutrition.dish.pescado_guisado_arroz_integral': 'Stewed fish with brown rice',
+  'nutrition.dish.res_guisada_arroz_habichuelas': 'Stewed beef with rice and beans',
+  'nutrition.dish.pavo_batata_brocoli': 'Turkey with sweet potato and broccoli',
+  'nutrition.dish.moro_negro_pechuga_aguacate': 'Black-bean rice (moro) with chicken and avocado',
+  'nutrition.dish.tilapia_pure_auyama': 'Tilapia with pumpkin purée',
+  'nutrition.dish.ensalada_pollo_aguacate': 'Chicken and avocado salad',
+  'nutrition.dish.revoltillo_vegetales_yuca': 'Vegetable scramble with boiled cassava',
+  'nutrition.dish.yautia_huevo_tomate': 'Tannier (yautía) with egg and tomato',
+  'nutrition.dish.pescado_guineitos_ensalada': 'Fish with boiled green bananas and salad',
+  'nutrition.dish.yogur_fresas': 'Greek yogurt with strawberries',
+  'nutrition.dish.casabe_queso_blanco': 'Cassava bread with white cheese',
+  'nutrition.dish.guineo_almendras': 'Banana with almonds',
+  'nutrition.dish.batida_pina': 'Pineapple milkshake (batida)',
+  'nutrition.dish.mango_mani': 'Mango with peanuts',
   // v8.1 round 2 (meal-rules@1.6.0): everyday dishes with casabe, queso blanco
   // and cinnamon. The four dishes they replace keep their names above so a plan
   // saved before the update still shows them.
