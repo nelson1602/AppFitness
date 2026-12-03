@@ -16273,6 +16273,18 @@ Replaces the Perfil line's "any other app shows its package name". Display only:
 - **"Detalles técnicos" / "Technical details"**, collapsed by default under the picker, lists each listed origin as "<name>: <package>". This is the only place a package name appears.
 - **Not done (owner decision, Option A):** reading the app's own name from Android's PackageManager. It needs a local native module and a manifest `<queries>` entry, so it waits for its own ADR (backlog task).
 
+### Amendment 3 (2026-12-03) — water in glasses, with or without a watch (owner request)
+
+Replaces D6's water rules ("no goal by default", "no recommended amount") and moves water out of the watch card. Proposed with its PR; the owner accepts it by merging. JavaScript only: no new Health Connect permission (still read-only), no native or plugin change. Rule `water@1.0.0` (`features/water/domain/water.ts`).
+
+- **W1 Unit.** Water is stored and summed in ml. A glass is 250 ml; counts are shown in glasses, rounded to the nearest half.
+- **W2 Suggested goal.** 8 glasses for men, 7 for women, and 8 when sex is unknown or not disclosed, plus 2 on a day today's weekly plan has a workout. The basis is general hydration guidance: EFSA's adequate intake of total water (2.5 L/day for men, 2.0 L/day for women), roughly 80 % of it from drinks. The copy says so: "Sugerida según recomendaciones generales de hidratación (EFSA). Puedes ajustarla." It is wellness guidance only, never a medical claim.
+- **W3 The person's goal wins.** It is set in Perfil → Agua with a stepper of 4–20 glasses and stored in ml under the same `app_metadata` key as before, so a goal set before this amendment still holds. It replaces the suggestion entirely (no training add-on). "Usar la sugerida" clears it.
+- **W4 Logging.** Each "+1 vaso" adds a row to the local SQLite table `water_log` (migration 012: `id, user_id, local_date, ml, created_at`). "−1" deletes that day's latest row, so a day never goes below zero. Rows are erased with the account. The table is **local only** in this version: no sync and no API (backlog follow-up). Because it cannot use the guarded sync queue, the repository checks paid access itself before every write; the enforcement-scope test pins this.
+- **W5 Today's total** is the water logged by hand plus Health Connect's hydration when that type is shared. Nothing is written to Health Connect, and glasses logged in the app are never copied there.
+- **W6 Inicio.** The water card always shows, with or without a watch: a ring, "3 de 8 vasos", "(750 ml)", "+1 vaso" / "−1" with spoken labels, and a line with the Health Connect amount when there is one. It replaces the water tile of "Próximamente", which keeps heart rate. The watch card no longer shows water, so the two cards never show different amounts. In read-only (ADR-P034 Amendment A) the total for the frozen day shows and the buttons are hidden.
+- **W7 Perfil.** The "Agua" panel always shows, after the prototype's Meta → Seguridad → Próximamente/Reloj run (ADR-P036, kept intact): "Meta: 8 vasos (2000 ml) — sugerida" (or the person's own goal), the EFSA line, the stepper, "Guardar meta" and "Usar la sugerida". The typed ml field in "Reloj y Health Connect" is gone.
+
 ### Consequences
 
 - **Positive:** watch activity reduces cardio the person already did; water from the watch is visible; nothing leaves the phone.

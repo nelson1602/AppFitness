@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 
 import { WatchCard } from '@/features/health-connect/presentation/WatchCard';
+import { WaterCard } from '@/features/water/presentation/WaterCard';
 import { TabScreen } from '@/features/shell/presentation/tab-screen';
 // Direct import: the barrel would also load the subscription store composition.
 import { SubscriptionAccessNotice } from '@/features/subscriptions/presentation/SubscriptionAccessNotice';
@@ -103,6 +104,9 @@ export function DashboardScreen() {
       <TodayTiles summary={summary} />
       <EvaluationCard evaluation={evaluation} />
       <QuickActions />
+      {/* ADR-P048 amendment 3: water in glasses, always shown, with or
+          without a watch (Health Connect's hydration is added in). */}
+      <WaterCard />
       {/* ADR-P048: the watch card; "Próximamente" when the flag is off or the
           phone has no usable Health Connect. */}
       <WatchCard fallback={<ComingSoonCard />} />

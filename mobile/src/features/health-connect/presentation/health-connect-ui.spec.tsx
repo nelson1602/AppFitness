@@ -10,7 +10,6 @@ let mockLanguage: 'en' | 'es' = 'es';
 let mockStatus: string | null = 'connected';
 let mockSession = 'authenticated';
 const mockConnect = jest.fn();
-const mockSetWaterGoal = jest.fn();
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
@@ -54,11 +53,9 @@ beforeEach(() => {
     status: 'connected',
     granted: ['ActiveCaloriesBurned', 'ExerciseSession', 'Hydration', 'Steps'],
     totals: { steps: 6450, activeKcal: 312.4, hydrationMl: 1250 },
-    waterGoalMl: null,
     frozen: false,
     syncedAt: null,
     connect: mockConnect,
-    setWaterGoal: mockSetWaterGoal,
   });
 });
 
@@ -133,52 +130,25 @@ describe('Inicio watch card (ADR-P048)', () => {
     );
   });
 
-  it('without a water goal: only what was logged, neutral, no device claim', async () => {
+  it('shows the activity, no device claim, and leaves water to the water card', async () => {
+    // ADR-P048 amendment 3: Health Connect's water is added on the water card,
+    // so the two never show different amounts.
     await render(<WatchCard fallback={fallback} />);
     expect(JSON.stringify(screen.toJSON())).not.toMatch(/registró/);
-    expect(screen.getByTestId('home-watch-water-line')).toHaveTextContent(
-      'Registrado hoy: 1250 ml',
-    );
-    expect(screen.getByTestId('home-watch-water-line')).not.toHaveTextContent(
-      'Tu reloj registró 1250 ml hoy',
-    );
-    expect(screen.queryByTestId('home-watch-water-progress')).toBeNull();
+    expect(screen.queryByTestId('home-watch-water')).toBeNull();
     expect(screen.getByTestId('home-watch-activity-line')).toHaveTextContent(
       '6450 pasos · 312 kcal activas',
     );
   });
 
-  it('with the person’s goal: "Registrado hoy: X ml de Y ml" and a water ring', async () => {
-    useHealthConnectStore.setState({ waterGoalMl: 2500 });
-    await render(<WatchCard fallback={fallback} />);
-    expect(screen.getByTestId('home-watch-water-line')).toHaveTextContent(
-      'Registrado hoy: 1250 ml de 2500 ml',
-    );
-    expect(screen.getByTestId('home-watch-water-progress')).toHaveProp(
-      'accessibilityLabel',
-      'Agua de hoy hacia tu meta',
-    );
-    expect(screen.getByTestId('home-watch-water-line')).not.toHaveTextContent(
-      'Tu reloj registró 1250 ml; tu meta es 2500 ml',
-    );
-    expect(screen.getByRole('progressbar')).toHaveProp('accessibilityValue', {
-      min: 0,
-      max: 100,
-      now: 50,
-    });
-  });
-
   it('English: same structure and wording', async () => {
     mockLanguage = 'en';
-    useHealthConnectStore.setState({ waterGoalMl: 2500 });
     await render(<WatchCard fallback={fallback} />);
     expect(screen.getByText('Your watch')).toBeOnTheScreen();
     expect(screen.getByTestId('home-watch-subtitle')).toHaveTextContent(
       'Watch and phone via Health Connect',
     );
-    expect(screen.getByTestId('home-watch-water-line')).toHaveTextContent(
-      'Logged today: 1,250 ml of 2,500 ml',
-    );
+    expect(screen.getByTestId('home-watch-activity-line')).toHaveTextContent(/steps/);
     expect(screen.getByTestId('home-watch-footer')).toHaveTextContent(
       'Train with your watch and the iCoach subtracts those sessions from the extra cardio.',
     );
@@ -197,6 +167,8 @@ describe('Inicio watch card (ADR-P048)', () => {
   it.each([
     ['no totals read yet', null],
     ['all zero today', { steps: 0, activeKcal: 0, hydrationMl: 0 }],
+    // Water alone shows on the water card (ADR-P048 amendment 3).
+    ['only water today', { steps: 0, activeKcal: 0, hydrationMl: 1250 }],
   ])('connected with %s: the empty state, no zero lines', async (_label, totals) => {
     useHealthConnectStore.setState({ totals });
     await render(<WatchCard fallback={fallback} />);
@@ -208,11 +180,13 @@ describe('Inicio watch card (ADR-P048)', () => {
   });
 
   it('a type not shared in Health Connect says so instead of showing 0', async () => {
+    useHealthConnectStore.setState({ granted: ['Hydration'] });
+    await render(<WatchCard fallback={fallback} />);
+    expect(screen.getByTestId('home-watch-activity-line')).toHaveTextContent(
+      'No compartido en Health Connect',
+    );
     useHealthConnectStore.setState({ granted: ['Steps'] });
     await render(<WatchCard fallback={fallback} />);
-    expect(screen.getByTestId('home-watch-water')).toHaveTextContent(
-      /No compartido en Health Connect/,
-    );
     expect(screen.getByTestId('home-watch-activity-line')).toHaveTextContent('6450 pasos');
   });
 
@@ -224,7 +198,6 @@ describe('Inicio watch card (ADR-P048)', () => {
   });
 
   it('uses no medical or prescriptive wording', async () => {
-    useHealthConnectStore.setState({ waterGoalMl: 2500 });
     await render(<WatchCard fallback={fallback} />);
     const text = JSON.stringify(screen.toJSON());
     expect(text).not.toMatch(/deberías|debes|recomend|médic|deshidrat|should|must|recommend/i);
@@ -269,20 +242,7 @@ describe('Health Connect rationale screen (ADR-P048)', () => {
   });
 });
 
-describe('Perfil water goal (ADR-P048)', () => {
-  it('saves a goal the person types; rejects one out of range', async () => {
-    await render(<HealthConnectSettings status="connected" />);
-    await fireEvent.changeText(screen.getByTestId('profile-water-goal-input'), '9000');
-    await fireEvent.press(screen.getByTestId('profile-water-goal-save'));
-    expect(mockSetWaterGoal).not.toHaveBeenCalled();
-    expect(screen.getByTestId('profile-water-goal-message')).toHaveTextContent(
-      'Escribe un número entero entre 250 y 6000.',
-    );
-    await fireEvent.changeText(screen.getByTestId('profile-water-goal-input'), '2.500');
-    await fireEvent.press(screen.getByTestId('profile-water-goal-save'));
-    expect(mockSetWaterGoal).toHaveBeenCalledWith(2500);
-  });
-
+describe('Perfil → Reloj y Health Connect (ADR-P048)', () => {
   it('shows the same "via Health Connect" subtitle as Inicio', async () => {
     await render(<HealthConnectSettings status="not-connected" />);
     expect(screen.getByTestId('profile-watch-subtitle')).toHaveTextContent(
@@ -290,10 +250,8 @@ describe('Perfil water goal (ADR-P048)', () => {
     );
   });
 
-  it('has no default goal and no goal field until connected', async () => {
+  it('no longer holds the water goal: it has its own Perfil panel (amendment 3)', async () => {
     await render(<HealthConnectSettings status="connected" />);
-    expect(screen.getByTestId('profile-water-goal-input')).toHaveProp('value', '');
-    await render(<HealthConnectSettings status="not-connected" />);
     expect(screen.queryByTestId('profile-water-goal')).toBeNull();
   });
 });

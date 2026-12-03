@@ -115,25 +115,5 @@ export function watchExercise(
     .sort((a, b) => a.start.localeCompare(b.start))
     .map(({ date, kcal }) => ({ date, kcal }));
 }
-
-/** The water line: with a goal, progress toward it; without one, the amount only. */
-export type HydrationLine =
-  { kind: 'amount'; ml: number } | { kind: 'goal'; ml: number; goalMl: number; progress: number };
-
-export function hydrationLine(ml: number, goalMl: number | null): HydrationLine {
-  const amount = Math.max(0, Math.round(ml));
-  if (goalMl === null || goalMl <= 0) return { kind: 'amount', ml: amount };
-  return { kind: 'goal', ml: amount, goalMl, progress: Math.min(1, amount / goalMl) };
-}
-
-/** The water goal the person may set in Perfil, in ml. */
-export const WATER_GOAL_MIN_ML = 250;
-export const WATER_GOAL_MAX_ML = 6000;
-
-/** A typed goal as ml, or null when it is not a whole number in range. */
-export function parseWaterGoal(text: string): number | null {
-  const digits = text.replace(/[\s.,]/g, '');
-  if (!/^\d+$/.test(digits)) return null;
-  const ml = Number(digits);
-  return ml >= WATER_GOAL_MIN_ML && ml <= WATER_GOAL_MAX_ML ? ml : null;
-}
+// Water (the line, the goal and its range) moved to `features/water`
+// (ADR-P048 amendment 3): the water card shows it with or without a watch.

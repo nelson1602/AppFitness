@@ -23,7 +23,6 @@ import {
   type HealthReadType,
 } from '../infrastructure/health-connect.client';
 import { readLastSync, writeLastSync } from '../infrastructure/last-sync.repository';
-import { readWaterGoal, writeWaterGoal } from '../infrastructure/water-goal.repository';
 
 /**
  * What the watch recorded, read from Health Connect while the app is open
@@ -51,7 +50,6 @@ interface HealthConnectState {
   totals: DayTotals | null;
   sessions: WatchSession[];
   appWorkouts: AppWorkoutWindow[];
-  waterGoalMl: number | null;
   /** Apps that wrote steps, active calories or water today, by package name. */
   sources: HealthOrigin[];
   /** The app the totals and sessions are read from; null = unfiltered. */
@@ -68,7 +66,6 @@ interface HealthConnectState {
   refresh: (today: string) => Promise<void>;
   connect: (today: string) => Promise<void>;
   openSettings: () => void;
-  setWaterGoal: (ml: number | null) => Promise<void>;
   setSource: (source: string | null) => Promise<void>;
 }
 
@@ -80,7 +77,6 @@ const INITIAL = {
   totals: null,
   sessions: [],
   appWorkouts: [],
-  waterGoalMl: null,
   sources: [],
   source: null,
   pickedSource: null,
@@ -146,9 +142,11 @@ export const useHealthConnectStore = create<HealthConnectState>((set, get) => ({
   refresh: (today) => {
     if (inFlight) return inFlight;
     inFlight = (async () => {
+      // Always yield first: a path that returns without awaiting would run
+      // `finally` before `inFlight` is assigned and leave it set for good.
+      await Promise.resolve();
       try {
         const owner = requireSessionSnapshot();
-        const waterGoalMl = await readWaterGoal(owner.userId);
         if (!isHealthConnectEnabled()) {
           if (isSessionCurrent(owner)) set({ ...INITIAL, userId: owner.userId, status: 'off' });
           return;
@@ -166,7 +164,6 @@ export const useHealthConnectStore = create<HealthConnectState>((set, get) => ({
             today,
             totals: last?.totals ?? null,
             granted: last ? [...last.granted].sort() : [],
-            waterGoalMl,
             frozen: true,
             syncedAt: last?.syncedAt ?? null,
           });
@@ -176,14 +173,14 @@ export const useHealthConnectStore = create<HealthConnectState>((set, get) => ({
         const available = await availability();
         if (available !== 'available') {
           if (isSessionCurrent(owner)) {
-            set({ ...INITIAL, userId: owner.userId, status: available, waterGoalMl, today });
+            set({ ...INITIAL, userId: owner.userId, status: available, today });
           }
           return;
         }
         const granted = await grantedReadTypes();
         if (granted.size === 0) {
           if (isSessionCurrent(owner)) {
-            set({ ...INITIAL, userId: owner.userId, status: 'not-connected', waterGoalMl, today });
+            set({ ...INITIAL, userId: owner.userId, status: 'not-connected', today });
           }
           return;
         }
@@ -221,7 +218,6 @@ export const useHealthConnectStore = create<HealthConnectState>((set, get) => ({
             startedAt: log.startedAt,
             finishedAt: log.finishedAt,
           })),
-          waterGoalMl,
           sources,
           source,
           pickedSource,
@@ -249,15 +245,6 @@ export const useHealthConnectStore = create<HealthConnectState>((set, get) => ({
       openSettings();
     } catch (error) {
       logError('healthConnect.openSettings', error);
-    }
-  },
-  setWaterGoal: async (ml) => {
-    try {
-      const owner = requireSessionSnapshot();
-      if (get().userId === owner.userId) set({ waterGoalMl: ml });
-      await writeWaterGoal(owner.userId, ml);
-    } catch (error) {
-      logError('healthConnect.waterGoal', error);
     }
   },
   setSource: async (source) => {

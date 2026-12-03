@@ -1,7 +1,5 @@
 import {
-  hydrationLine,
   overlapsAppWorkout,
-  parseWaterGoal,
   watchExercise,
   watchSessionKcal,
   type WatchSession,
@@ -88,28 +86,5 @@ describe('no double counting with workouts logged in the app', () => {
     ]);
   });
 });
-
-describe('the water line', () => {
-  it('without a goal: the amount only', () => {
-    expect(hydrationLine(1249.6, null)).toEqual({ kind: 'amount', ml: 1250 });
-  });
-
-  it('with a goal: progress toward it, never above full', () => {
-    expect(hydrationLine(1250, 2500)).toEqual({
-      kind: 'goal',
-      ml: 1250,
-      goalMl: 2500,
-      progress: 0.5,
-    });
-    expect(hydrationLine(3000, 2500)).toMatchObject({ progress: 1 });
-  });
-
-  it('a typed goal: whole ml in range, Spanish thousands separators accepted', () => {
-    expect(parseWaterGoal('2.000')).toBe(2000);
-    expect(parseWaterGoal('2500')).toBe(2500);
-    expect(parseWaterGoal('100')).toBeNull();
-    expect(parseWaterGoal('9000')).toBeNull();
-    expect(parseWaterGoal('dos')).toBeNull();
-    expect(parseWaterGoal('')).toBeNull();
-  });
-});
+// The water line and the typed goal moved to features/water (ADR-P048
+// amendment 3): progress and the goal in glasses are tested in water.spec.ts.

@@ -255,9 +255,10 @@ describe('catalogue parity', () => {
   // exercise-catalog@0.4.0: specific how-to tips, 23 exercises × 3 (+69, 2227).
   // do-dishes@1.3.0: the names of 22 new Dominican dishes (+22, 2249).
   // do-dishes@1.4.0: the names of 32 new meriendas (+32, 2281).
-  it('reaches 2281 keys in each language — 1781 shipped plus a 500-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2281);
-    expect(Object.keys(es)).toHaveLength(2281);
+  // ADR-P048 amendment 3: water in glasses, 20 keys replacing 14 (+6, 2287).
+  it('reaches 2287 keys in each language — 1781 shipped plus a 506-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2287);
+    expect(Object.keys(es)).toHaveLength(2287);
     expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(166);
   });
 

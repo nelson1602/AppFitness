@@ -10584,6 +10584,36 @@ Owner requirement: "País" on sign-up and Editar perfil (device region, else Rep
 
 ---
 
+## [FEATURE-030] Water in glasses, with or without a watch
+
+Status: In Review (branch `codex/water-glasses`)
+Priority: P1
+Type: Feature
+Owner: Project owner (decisions, merges) · Engineering (delivery)
+Created: 2026-12-03
+Updated: 2026-12-03
+
+### Description
+
+Owner request: people without a watch log water in glasses; the internal unit stays ml. Recorded in ADR-P048 Amendment 3 (`water@1.0.0`, migration 012). JavaScript only (OTA): no Health Connect write permission, no native or plugin change.
+
+### Acceptance Criteria
+
+* [x] Suggested goal (8 men / 7 women / 8 unknown, +2 on a training day); the person's goal (ml) wins; "Usar la sugerida" resets
+* [x] Local `water_log` (migration 012): +1 adds a 250 ml row, −1 deletes the day's latest, never below 0, per day and per account
+* [x] Today's total = logged + Health Connect hydration (when shared)
+* [x] Inicio water card always shown (replaces the "Próximamente" water tile); read-only hides the buttons
+* [x] Perfil → Agua: goal in glasses and ml, EFSA line, 4–20 stepper; es/en
+* [ ] **Follow-up: sync `water_log` with the API** (server table, sync entity with soft delete and version, guarded enqueue), so glasses survive a reinstall or a new phone
+* [ ] Device check with and without Health Connect (owner)
+
+### Related Documents
+
+* .ai/12_DECISIONS.md (ADR-P048 Amendment 3)
+* docs/design/README.md
+
+---
+
 ## [FEATURE-027] Routines that change week to week
 
 Status: Done (PR #302, merged 2026-12-03)

@@ -18,6 +18,7 @@ import { HealthConnectSettings } from '@/features/health-connect/presentation/He
 import { PrivacyPolicyLink } from '@/features/legal/presentation/privacy-policy-link';
 import { useDietaryPreferenceStore } from '@/features/nutrition/application/dietary-preference.store';
 import { TabScreen } from '@/features/shell/presentation/tab-screen';
+import { WaterGoalSettings } from '@/features/water/presentation/WaterGoalSettings';
 import { useWellnessSafetyProfileStore } from '@/features/wellness/application/wellness-safety-profile.store';
 import {
   formatDate,
@@ -336,6 +337,11 @@ export function ProfileTab() {
           </AppText>
         </Panel>
       )}
+      {/* ADR-P048 amendment 3: the water goal, with or without a watch. After
+          the prototype's Meta → Seguridad → Próximamente run, which stays intact. */}
+      <Panel icon="drop" testID="profile-water" title={t('water.title')}>
+        <WaterGoalSettings />
+      </Panel>
       {/* ADR-P050: local reminders exist on the phone only, never on Web. After
           the prototype's Meta → Seguridad → Próximamente run, which stays intact. */}
       {Platform.OS === 'web' ? null : (

@@ -50,15 +50,33 @@ const SQL_WRITE = /INSERT INTO|UPDATE [a-z_]+\s+SET|DELETE FROM/;
  * v11-B only fills in a missing brand there (display data, not a user record).
  * Saving the food itself is gated where the server import happens. The water
  * goal (ADR-P048) is a device preference in `app_metadata`, never synced, and
- * so is the picked Health Connect source (ADR-P048 amendment 1).
+ * so is the picked Health Connect source (ADR-P048 amendment 1). The water log
+ * (ADR-P048 amendment 3) is local-only until its API sync lands, so it cannot
+ * use the sync queue; it calls `assertPaidMutationAccess` itself before every
+ * write (checked below).
  */
 const UNTRACKED_REPOSITORIES = new Set([
   'features/authentication/infrastructure/local-user.repository.ts',
   'features/health-connect/infrastructure/data-source.repository.ts',
-  'features/health-connect/infrastructure/water-goal.repository.ts',
   'features/notifications/infrastructure/notification-read.repository.ts',
   'features/nutrition/infrastructure/saved-foods.repository.ts',
+  'features/water/infrastructure/water-goal.repository.ts',
+  'features/water/infrastructure/water-log.repository.ts',
 ]);
+
+describe('local-only water log (ADR-P048 amendment 3)', () => {
+  it('checks paid access before each of its writes', () => {
+    const text = source('features/water/infrastructure/water-log.repository.ts');
+    const writes = text.split(/export async function /).filter((part) => SQL_WRITE.test(part));
+    expect(writes.length).toBe(2);
+    for (const write of writes) {
+      const assertion = write.indexOf('assertPaidMutationAccess(userId)');
+      const statement = write.search(SQL_WRITE);
+      expect(assertion).toBeGreaterThanOrEqual(0);
+      expect(assertion).toBeLessThan(statement);
+    }
+  });
+});
 
 describe('ADR-P034 paid-write enforcement scope', () => {
   const TRACKED = repositories().filter(

@@ -77,6 +77,11 @@ jest.mock('@/features/health-connect/presentation/HealthConnectSettings', () => 
     ),
   };
 });
+// ADR-P048 amendment 3: the water goal panel has its own spec (water-ui.spec.tsx).
+jest.mock('@/features/water/presentation/WaterGoalSettings', () => {
+  const RN = jest.requireActual<typeof import('react-native')>('react-native');
+  return { WaterGoalSettings: () => <RN.Text testID="water-goal-settings">water</RN.Text> };
+});
 // "Cuenta y ajustes" has its own spec (AccountSettingsSection.spec.tsx).
 jest.mock('@/features/dashboard/presentation/AccountSettingsSection', () => {
   const RN = jest.requireActual<typeof import('react-native')>('react-native');
@@ -153,6 +158,17 @@ describe('ProfileTab watch panel (ADR-P048)', () => {
       expect(screen.getByRole('header', { name: 'Reloj y Health Connect' })).toBeOnTheScreen();
       expect(screen.getByTestId('health-connect-settings')).toHaveTextContent(status);
       expect(screen.queryByTestId('profile-soon')).toBeNull();
+    },
+  );
+
+  it.each([['off'], ['connected'], [null]])(
+    'shows the Agua panel with or without a watch (amendment 3), status %s',
+    async (status) => {
+      mockWatchStatus = status;
+      mockLanguage = 'es';
+      await render(<ProfileTab />);
+      expect(screen.getByRole('header', { name: 'Agua' })).toBeOnTheScreen();
+      expect(screen.getByTestId('water-goal-settings')).toBeOnTheScreen();
     },
   );
 });
