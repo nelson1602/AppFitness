@@ -53,5 +53,6 @@ export {
   generateWorkoutRoutine,
   WORKOUT_ROUTINE_RULE_VERSION,
   WorkoutRoutineGenerationError,
+  weekIndexOf,
 } from './domain/workout-routine-generator';
 export type { WorkoutRoutineGenerationErrorCode } from './domain/workout-routine-generator';

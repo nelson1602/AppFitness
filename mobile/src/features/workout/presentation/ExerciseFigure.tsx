@@ -200,6 +200,28 @@ export function ExerciseFigure({
           {...propStroke}
         />
       ) : null}
+      {/* exercise-catalog@0.4.0: wall sit, inverted table row, door towel row. */}
+      {prop === 'wall' ? (
+        <Path d="M37 20V95" fill="none" strokeLinecap="round" strokeWidth={3} {...propStroke} />
+      ) : null}
+      {prop === 'table' ? (
+        <Path
+          d="M62 55h52M110 55v40"
+          fill="none"
+          strokeLinecap="round"
+          strokeWidth={3}
+          {...propStroke}
+        />
+      ) : null}
+      {prop === 'door' ? (
+        <Path
+          d="M104 8V95M104 46h-6"
+          fill="none"
+          strokeLinecap="round"
+          strokeWidth={3}
+          {...propStroke}
+        />
+      ) : null}
       {LIMBS.map(({ joints, front: isFront }) => (
         <Limb
           gradient={`url(#${isFront ? front : back})`}

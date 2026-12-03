@@ -38,10 +38,10 @@ describe('exercise figure (prototype ExerciseDemo)', () => {
     expect(figurePropFor('squat')).toBeUndefined();
   });
 
-  it('shows a figure for every library exercise (v10 Block C, item 11: 21 → 37 of 37)', () => {
+  it('shows a figure for every library exercise (v10 Block C item 11; exercise-catalog@0.4.0: 65 of 65)', () => {
     const missing = BUILT_IN_EXERCISES.map((e) => e.key).filter((key) => figureFor(key) === null);
     expect(missing).toEqual([]);
-    expect(BUILT_IN_EXERCISES).toHaveLength(37);
+    expect(BUILT_IN_EXERCISES).toHaveLength(65);
   });
 
   it('still shows no figure for an exercise it does not know', () => {

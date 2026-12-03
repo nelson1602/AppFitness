@@ -135,6 +135,7 @@ export function useHomeData(at?: Date): HomeData {
             equipment: profile.equipment,
             sessionDurationMins: profile.sessionDurationMins,
             excludedMovements: assessment?.assessment.training.excludedMovements ?? [],
+            weekStart,
           })
         : null;
     // ADR-P042: the saved week is what the person is measured against; the
@@ -145,7 +146,7 @@ export function useHomeData(at?: Date): HomeData {
       : selection?.status === 'ready'
         ? selection.routine
         : null;
-  }, [assessment, mayGenerate, planRevisions, profile]);
+  }, [assessment, mayGenerate, planRevisions, profile, weekStart]);
   // ADR-P040 Addendum v10-A: progress with extras, the activity bonus and the
   // latest change, recomputed from the stores after every local write.
   const realtime = useRealtimeWeek(routine, now);

@@ -205,6 +205,8 @@ describe('useHomeData', () => {
       equipment: ['NONE'],
       sessionDurationMins: 30,
       excludedMovements: EXCLUDED,
+      // This week's Monday rotates the routine (`icoach-workout-rules@1.4.0`).
+      weekStart: '2026-10-19',
     });
   });
 

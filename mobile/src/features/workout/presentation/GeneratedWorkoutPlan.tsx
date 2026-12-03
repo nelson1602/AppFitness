@@ -10,6 +10,7 @@ import type {
 } from '@/features/icoach';
 // Direct import: the barrel would also load the subscription store composition.
 import { SubscriptionAccessNotice } from '@/features/subscriptions/presentation/SubscriptionAccessNotice';
+import { sessionFocusKey } from '@/features/weekly-plan/presentation/week-copy';
 import {
   formatNumber,
   interpolate,
@@ -127,7 +128,7 @@ export function GeneratedWorkoutPlanView({
   // list always read the same session the same way.
   const sessionName = (sessionKey: string) => {
     const index = routine.sessions.findIndex((session) => session.key === sessionKey);
-    return `${t('workout.plan.session')} ${formatNumber(index + 1, language)} · ${t('workout.plan.fullBody')}`;
+    return `${t('workout.plan.session')} ${formatNumber(index + 1, language)} · ${t(sessionFocusKey(sessionKey))}`;
   };
   const selectedDay = routine.schedule.find((day) => day.weekday === selected);
 

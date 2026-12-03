@@ -12,7 +12,7 @@ import {
 } from '@/features/weekly-plan/domain/carry-over-cardio';
 import { applyMoves, type SessionMove } from '@/features/weekly-plan/domain/realtime-recalc';
 import type { PlanNote } from '@/features/weekly-plan/domain/weekly-plan';
-import { noteText } from '@/features/weekly-plan/presentation/week-copy';
+import { noteText, sessionFocusKey } from '@/features/weekly-plan/presentation/week-copy';
 import {
   formatDate,
   formatNumber,
@@ -38,9 +38,8 @@ import {
   sessionComplete,
   usePlannedSessionStore,
 } from '../application/planned-session.store';
-import { demoMotionFor } from '../domain/exercise-demo';
 import { figureFor } from '../domain/exercise-figure';
-import { DEMO_CUE_KEYS } from './exercise-demo-copy';
+import { demoCueKeysFor } from './exercise-demo-copy';
 import { ExerciseFigure } from './ExerciseFigure';
 import { WEEKDAY_KEYS, WEEKDAY_SHORT_KEYS, WEEKDAYS } from './weekday-labels';
 
@@ -154,7 +153,7 @@ export function WorkoutWeek({
 
   const sessionName = (sessionKey: string) => {
     const index = routine.sessions.findIndex((session) => session.key === sessionKey);
-    return `${t('workout.plan.session')} ${formatNumber(index + 1, language)} · ${t('workout.plan.fullBody')}`;
+    return `${t('workout.plan.session')} ${formatNumber(index + 1, language)} · ${t(sessionFocusKey(sessionKey))}`;
   };
 
   return (
@@ -773,7 +772,7 @@ function SessionPanel({
 function ExerciseDemo({ exerciseKey, name }: { exerciseKey: string; name: string }) {
   const { colors, radius, spacing } = useTheme();
   const { language, t } = useLocalization();
-  const cues = DEMO_CUE_KEYS[demoMotionFor(exerciseKey)];
+  const cues = demoCueKeysFor(exerciseKey);
   const figure = figureFor(exerciseKey);
   return (
     <View

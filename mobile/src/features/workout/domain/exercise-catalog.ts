@@ -22,7 +22,9 @@ import type {
  * catalog and are treated as neutral (never auto-excluded) by the matcher.
  */
 
-export const EXERCISE_CATALOG_VERSION = 'exercise-catalog@0.3.0';
+// `@0.4.0`: 28 more exercises (core, bodyweight pulls, unilateral legs, push
+// variations, simple conditioning) so the weekly rotation has real variety.
+export const EXERCISE_CATALOG_VERSION = 'exercise-catalog@0.4.0';
 
 /**
  * Deterministic built-in exercise identity (ADR-P015 Phase 16 exercise

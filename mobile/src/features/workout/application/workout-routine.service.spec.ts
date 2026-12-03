@@ -44,6 +44,8 @@ const preferences = {
   equipment: ['dumbbells'],
   sessionDurationMins: 45,
   excludedMovements: [],
+  // The epoch Monday itself: week 0, the rotation every existing case pinned.
+  weekStart: '2024-01-01',
 };
 
 describe('selectWorkoutRoutine', () => {
@@ -140,10 +142,13 @@ describe('selectWorkoutRoutine', () => {
   });
 
   it('leaves out a slot the exclusions empty instead of failing (ADR-P040 D5)', () => {
+    // `bridging` too: with the larger catalogue the glute bridge is no longer
+    // the only bodyweight hinge, so it would be free to substitute the squat.
     const result = selectWorkoutRoutine(assessment(), {
       equipment: [],
       sessionDurationMins: 45,
-      excludedMovements: ['deep_squat', 'lunge', 'jumping'],
+      excludedMovements: ['bridging', 'deep_squat', 'lunge', 'jumping'],
+      weekStart: '2024-01-01',
     });
     expect(result.status).toBe('ready');
     if (result.status !== 'ready') return;
@@ -361,6 +366,6 @@ describe('selectWorkoutRoutine', () => {
     }
 
     // And the routine identity moved with the rule that now filters it.
-    expect(result.routine.ruleVersion).toBe('icoach-workout-rules@1.3.0');
+    expect(result.routine.ruleVersion).toBe('icoach-workout-rules@1.4.0');
   });
 });

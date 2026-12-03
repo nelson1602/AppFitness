@@ -31,8 +31,25 @@ import {
 // and with no valid substitute the slot is left out and recorded — the
 // exclusion itself is never dropped to make a plan buildable. `@1.3.0` (v10):
 // plyometric moves (any jumping movement, such as the box jump) are prescribed
-// in repetitions, never as a timed conditioning block.
-export const WORKOUT_ROUTINE_RULE_VERSION = 'icoach-workout-rules@1.3.0';
+// in repetitions, never as a timed conditioning block. `@1.4.0`: the routine
+// rotates week to week (`weekIndex`), no exercise repeats in two sessions in a
+// row when the slot has another option, 4+ days alternate upper / lower
+// sessions, a wall sit is a timed hold, and a jumping move that is only
+// conditioning (jumping jacks, jump rope) is timed like the other cardio.
+export const WORKOUT_ROUTINE_RULE_VERSION = 'icoach-workout-rules@1.4.0';
+
+/** A Monday: week 0 of `weekIndexOf`. Any fixed Monday works; never changes. */
+const WEEK_EPOCH_MS = Date.UTC(2024, 0, 1);
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Whole weeks from the fixed epoch Monday to a plan's week start
+ * (`YYYY-MM-DD`, a Monday). Pure: the caller passes the plan's own week.
+ */
+export function weekIndexOf(weekStart: string): number {
+  const [year, month, day] = weekStart.split('-').map(Number);
+  return Math.floor((Date.UTC(year, month - 1, day) - WEEK_EPOCH_MS) / WEEK_MS);
+}
 
 export type WorkoutRoutineGenerationErrorCode = 'INVALID_REQUEST' | 'INSUFFICIENT_CATALOG_COVERAGE';
 
@@ -50,7 +67,16 @@ export class WorkoutRoutineGenerationError extends Error {
 interface ExerciseSlot {
   key: string;
   patterns: readonly WorkoutTrainingPattern[];
+  /**
+   * An extra slot of a split session: filled when an unused exercise fits,
+   * otherwise left out silently (never a coverage error or an adjustment).
+   */
+  optional?: boolean;
+  /** Prefer exercises with this movement when any is eligible (lunge, step-up). */
+  preferMovement?: string;
 }
+
+type SessionFocus = 'full_body' | 'upper' | 'lower';
 
 interface RepetitionProfile {
   min: number;
@@ -92,6 +118,62 @@ const CONDITIONING_SLOT: ExerciseSlot = {
   key: 'conditioning',
   patterns: ['CONDITIONING'],
 };
+
+const slotByKey = (key: string): ExerciseSlot => {
+  const slot = REQUIRED_SLOTS.find((candidate) => candidate.key === key);
+  if (!slot) throw new Error(`Unknown slot ${key}`);
+  return slot;
+};
+
+/** 4+ days a week alternate these two (`@1.4.0`); 1–3 days stay full body. */
+const SPLIT_FROM_DAYS = 4;
+
+const UPPER_SLOTS: readonly ExerciseSlot[] = [
+  slotByKey('push'),
+  slotByKey('back'),
+  slotByKey('core'),
+  {
+    key: 'upper_accessory',
+    patterns: [
+      'HORIZONTAL_PUSH',
+      'VERTICAL_PUSH',
+      'HORIZONTAL_PULL',
+      'VERTICAL_PULL',
+      'UPPER_BACK',
+    ],
+    optional: true,
+  },
+];
+
+const LOWER_SLOTS: readonly ExerciseSlot[] = [
+  slotByKey('squat'),
+  slotByKey('hinge'),
+  slotByKey('core'),
+  { key: 'lower_accessory', patterns: ['SQUAT', 'HINGE'], optional: true, preferMovement: 'lunge' },
+];
+
+/** Held positions prescribed in seconds like the core holds. */
+const ISOMETRIC_HOLDS: readonly string[] = ['exercise.wall_sit'];
+
+const LOWER_BODY_PATTERNS: readonly WorkoutTrainingPattern[] = ['SQUAT', 'HINGE'];
+const UPPER_BODY_PATTERNS: readonly WorkoutTrainingPattern[] = [
+  'HORIZONTAL_PUSH',
+  'VERTICAL_PUSH',
+  'HORIZONTAL_PULL',
+  'VERTICAL_PULL',
+  'UPPER_BACK',
+];
+
+/**
+ * A split session stays on its half: an exercise with a role of the other
+ * half (the bent-over barbell row is a pull and a hinge) is left for the
+ * other session. Full-body sessions take everything.
+ */
+function fitsFocus(exercise: WorkoutRoutineExerciseCandidate, focus: SessionFocus): boolean {
+  const other =
+    focus === 'upper' ? LOWER_BODY_PATTERNS : focus === 'lower' ? UPPER_BODY_PATTERNS : [];
+  return !exercise.trainingPatterns.some((pattern) => other.includes(pattern));
+}
 
 const REPETITION_PROFILES: Readonly<
   Record<Exclude<GoalType, 'REHABILITATION'>, RepetitionProfile>
@@ -194,16 +276,37 @@ export function generateWorkoutRoutine(
     );
   }
 
-  const sessions = trainingIndexes.map((_dayIndex, sessionIndex) =>
-    buildSession(
+  const split = request.daysPerWeek >= SPLIT_FROM_DAYS;
+  const focusCounts: Record<SessionFocus, number> = { full_body: 0, upper: 0, lower: 0 };
+  let previousKeys: ReadonlySet<string> = new Set();
+  const sessions = trainingIndexes.map((_dayIndex, sessionIndex) => {
+    const focus: SessionFocus = !split ? 'full_body' : sessionIndex % 2 === 0 ? 'upper' : 'lower';
+    focusCounts[focus] += 1;
+    const sessionSlots =
+      focus === 'upper'
+        ? UPPER_SLOTS
+        : focus === 'lower'
+          ? duration >= 60
+            ? [...LOWER_SLOTS, CONDITIONING_SLOT]
+            : LOWER_SLOTS
+          : slots;
+    const session = buildSession(
       publicRequest,
       eligible,
       catalog.exercises,
-      slots,
+      sessionSlots,
       availableEquipment,
-      sessionIndex,
-    ),
-  );
+      {
+        sessionIndex,
+        sessionsPerWeek: trainingIndexes.length,
+        weekIndex: request.weekIndex,
+        previousKeys,
+      },
+      { focus, number: focusCounts[focus] },
+    );
+    previousKeys = new Set(session.exercises.map((exercise) => exercise.exerciseKey));
+    return session;
+  });
   const schedule = buildSchedule(trainingIndexes, sessions);
   const progression = buildProgression(publicRequest.goal, sessions, eligible, availableEquipment);
 
@@ -248,6 +351,9 @@ function validateRequest(request: WorkoutRoutineRequest, catalog: WorkoutRoutine
       'sessionDurationMins must be null or an integer between 1 and 600',
     );
   }
+  if (!Number.isInteger(request.weekIndex)) {
+    throw new WorkoutRoutineGenerationError('INVALID_REQUEST', 'weekIndex must be an integer');
+  }
   if (!catalog.version || catalog.exercises.length === 0) {
     throw new WorkoutRoutineGenerationError(
       'INVALID_REQUEST',
@@ -262,31 +368,47 @@ function buildSession(
   allExercises: readonly WorkoutRoutineExerciseCandidate[],
   slots: readonly ExerciseSlot[],
   availableEquipment: ReadonlySet<TrainingEquipment>,
-  sessionIndex: number,
+  rotation: {
+    sessionIndex: number;
+    sessionsPerWeek: number;
+    weekIndex: number;
+    /** The exercises of the session before this one in the same week. */
+    previousKeys: ReadonlySet<string>;
+  },
+  name: { focus: SessionFocus; number: number },
 ): WorkoutSessionPrescription {
   const selectedKeys = new Set<string>();
   const bySlot = new Map<number, WorkoutExercisePrescription>();
   const adjustments: WorkoutSessionAdjustment[] = [];
 
-  // Pass 1 — slots with their own eligible exercises, in slot order, exactly
-  // as before (rotation by session and slot index).
+  // Pass 1 — slots with their own eligible exercises, in slot order, rotated
+  // by week, session and slot index (`@1.4.0`).
   const emptied: number[] = [];
   slots.forEach((slot, slotIndex) => {
     if (!hasMatchingExercise(eligible, slot.patterns)) {
-      emptied.push(slotIndex);
+      // An optional slot is an extra: nothing to substitute or record.
+      if (!slot.optional) emptied.push(slotIndex);
       return;
     }
-    const matches = matchingExercises(eligible, slot.patterns).filter(
+    const forSlot = matchingExercises(eligible, slot.patterns);
+    const onFocus = forSlot.filter((candidate) => fitsFocus(candidate, name.focus));
+    // Never empties a slot: with nothing on this half, any eligible exercise.
+    const unused = (onFocus.length > 0 ? onFocus : forSlot).filter(
       (candidate) => !selectedKeys.has(candidate.key),
     );
+    const preferred = slot.preferMovement
+      ? unused.filter((candidate) => candidate.movementPatterns.includes(slot.preferMovement ?? ''))
+      : [];
+    const matches = preferred.length > 0 ? preferred : unused;
     if (matches.length === 0) {
+      if (slot.optional) return;
       throw new WorkoutRoutineGenerationError(
         'INSUFFICIENT_CATALOG_COVERAGE',
         `No unique eligible exercise for: ${slot.patterns[0]}`,
         [slot.patterns[0]],
       );
     }
-    const selected = matches[(sessionIndex + slotIndex) % matches.length];
+    const selected = rotatedPick(matches, rotation, slotIndex);
     selectedKeys.add(selected.key);
     bySlot.set(slotIndex, prescribeExercise(request, selected, eligible, slot, availableEquipment));
   });
@@ -337,11 +459,41 @@ function buildSession(
   }
 
   return {
-    key: `session.full_body_${sessionIndex + 1}`,
-    focusKey: 'workout.focus.full_body',
+    key: `session.${name.focus}_${name.number}`,
+    focusKey: `workout.focus.${name.focus}`,
     exercises,
     ...(adjustments.length > 0 ? { adjustments } : {}),
   };
+}
+
+/**
+ * `@1.4.0` weekly rotation: start at (week × sessions + session + slot) mod n,
+ * so the same slot moves on each week. When n divides the sessions per week
+ * that start would land on the same exercise every week, so the week index is
+ * added once more. Then the first candidate (from the start, in order) that
+ * the previous session of the week did not use; if all were used, the start.
+ * Deterministic: no randomness, no clock.
+ */
+function rotatedPick(
+  matches: readonly WorkoutRoutineExerciseCandidate[],
+  rotation: {
+    sessionIndex: number;
+    sessionsPerWeek: number;
+    weekIndex: number;
+    previousKeys: ReadonlySet<string>;
+  },
+  slotIndex: number,
+): WorkoutRoutineExerciseCandidate {
+  const n = matches.length;
+  const { weekIndex, sessionsPerWeek, sessionIndex, previousKeys } = rotation;
+  const weekShift = sessionsPerWeek % n === 0 ? weekIndex : 0;
+  const raw = weekIndex * sessionsPerWeek + sessionIndex + slotIndex + weekShift;
+  const start = ((raw % n) + n) % n;
+  for (let offset = 0; offset < n; offset += 1) {
+    const candidate = matches[(start + offset) % n];
+    if (!previousKeys.has(candidate.key)) return candidate;
+  }
+  return matches[start];
 }
 
 /** True when the slot has equipment-compatible exercises that are all excluded. */
@@ -401,11 +553,18 @@ function prescribeExercise(
     LEVEL_RPE[request.fitnessLevel],
     INTENSITY_RPE[request.intensity],
   );
-  const isPlyometric = exercise.movementPatterns.some((movement) =>
-    PLYOMETRIC_MOVEMENTS.includes(movement),
+  // `@1.4.0`: a jumping move that is only conditioning (jumping jacks, jump
+  // rope) is cardio, timed like the rest; a jump with a strength role (box
+  // jump) stays plyometric reps.
+  const isConditioningOnly = exercise.trainingPatterns.every(
+    (pattern) => pattern === 'CONDITIONING',
   );
+  const isPlyometric =
+    !isConditioningOnly &&
+    exercise.movementPatterns.some((movement) => PLYOMETRIC_MOVEMENTS.includes(movement));
   const isConditioning = !isPlyometric && exercise.trainingPatterns.includes('CONDITIONING');
-  const isCore = exercise.trainingPatterns.includes('CORE');
+  const isCore =
+    exercise.trainingPatterns.includes('CORE') || ISOMETRIC_HOLDS.includes(exercise.key);
   const profile = REPETITION_PROFILES[request.goal];
   const alternatives = matchingExercises(eligible, slot.patterns)
     .filter((candidate) => candidate.key !== exercise.key)
