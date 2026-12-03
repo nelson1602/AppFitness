@@ -680,10 +680,15 @@ describe('Staff backoffice (e2e)', () => {
       })
       .expect(200);
 
+    const config = await prisma.appConfig.findUniqueOrThrow({
+      where: { id: 'global' },
+      select: { maintenanceNoticeId: true },
+    });
+    expect(config.maintenanceNoticeId).toBeTruthy();
     const published = await request(http).get('/app-config').expect(200);
     expect(published.body).toEqual({
       maintenance: {
-        id: expect.any(String),
+        id: config.maintenanceNoticeId,
         expiresAt: null,
         tone: 'info',
         message: {
