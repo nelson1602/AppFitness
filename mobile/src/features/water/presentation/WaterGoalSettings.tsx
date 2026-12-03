@@ -1,40 +1,69 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Stepper } from '@/features/evaluation/presentation/evaluation-controls';
-import { formatNumber, formatQuantity, interpolate, useLocalization } from '@/shared/localization';
+import { Choice, Stepper } from '@/features/evaluation/presentation/evaluation-controls';
+import { formatQuantity, interpolate, useLocalization } from '@/shared/localization';
 import { AppButton, AppText } from '@/shared/presentation';
 import { useTheme } from '@/shared/theme';
 
 import { useWaterToday } from '../application/use-water-today';
 import { useWaterStore } from '../application/water.store';
 import {
-  GLASS_ML,
-  WATER_GOAL_MAX_GLASSES,
-  WATER_GOAL_MIN_GLASSES,
-  goalGlasses,
+  GOAL_STEPPER,
+  goalInUnit,
+  goalToMl,
+  mlToUnit,
+  WATER_UNITS,
   type WaterGoal,
+  type WaterUnit,
 } from '../domain/water';
+import { formatWaterAmount, UNIT_KEY } from './water-format';
 
 /**
- * Perfil → Agua (ADR-P048 amendment 3), with or without a watch: the goal in
+ * Perfil → Agua (ADR-P048 amendment 3), with or without a watch: the unit
+ * water is read and typed in (glasses of 250 ml, ml or US fl oz), the goal in
  * effect ("Meta: 8 vasos (2000 ml) — sugerida"), where the suggestion comes
- * from, a 4–20 glass stepper to set one's own, and "Usar la sugerida" to go
- * back to the suggestion.
+ * from, a stepper in that unit to set one's own, and "Usar la sugerida".
+ * Goal and unit live on the synced profile, so a new phone keeps them.
  */
 export function WaterGoalSettings() {
   const water = useWaterToday();
-  // Re-seeded when the goal in effect changes (loaded, saved or reset).
+  const { spacing } = useTheme();
+  const { t } = useLocalization();
   // The message lives here so it survives the form's re-seed after a save.
   const [message, setMessage] = useState<string | null>(null);
   return (
-    <WaterGoalForm
-      goal={water.goal}
-      isTrainingDay={water.isTrainingDay}
-      key={water.goal.ml}
-      message={message}
-      setMessage={setMessage}
-    />
+    <View style={{ gap: spacing.md }}>
+      <View accessibilityRole="radiogroup" style={{ gap: spacing.sm }} testID="profile-water-unit">
+        <AppText tone="onStageVariant" variant="label">
+          {t('water.unitTitle')}
+        </AppText>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          {WATER_UNITS.map((unit) => (
+            <Choice
+              key={unit}
+              label={t(UNIT_KEY[unit])}
+              onPress={() => {
+                setMessage(null);
+                if (unit !== water.unit) void useWaterStore.getState().setUnit(unit);
+              }}
+              role="radio"
+              selected={water.unit === unit}
+              testID={`profile-water-unit-${unit}`}
+            />
+          ))}
+        </View>
+      </View>
+      <WaterGoalForm
+        goal={water.goal}
+        isTrainingDay={water.isTrainingDay}
+        // Re-seeded when the goal in effect or the unit changes.
+        key={`${water.goal.ml}:${water.unit}`}
+        message={message}
+        setMessage={setMessage}
+        unit={water.unit}
+      />
+    </View>
   );
 }
 
@@ -43,24 +72,31 @@ function WaterGoalForm({
   isTrainingDay,
   message,
   setMessage,
+  unit,
 }: {
   goal: WaterGoal;
   isTrainingDay: boolean;
   message: string | null;
   setMessage: (message: string | null) => void;
+  unit: WaterUnit;
 }) {
   const { spacing } = useTheme();
   const { language, t } = useLocalization();
-  const [glasses, setGlasses] = useState(goalGlasses(goal.ml));
-  const count = (value: number) => formatNumber(value, language);
+  const [value, setValue] = useState(goalInUnit(goal.ml, unit));
+  const amount = (ml: number) => formatWaterAmount(mlToUnit(ml, unit), unit, language, t);
+  const amountText = amount(goal.ml);
   const line = interpolate(t('water.goalLine'), {
-    glasses: count(goal.ml / GLASS_ML),
-    ml: formatQuantity(goal.ml, 'ml', language),
+    amount:
+      unit === 'ML'
+        ? amountText
+        : `${amountText} ${interpolate(t('water.ml'), { ml: formatQuantity(goal.ml, 'ml', language) })}`,
   });
+  const stepper = GOAL_STEPPER[unit];
 
   const save = async () => {
-    await useWaterStore.getState().setGoal(glasses * GLASS_ML);
-    setMessage(interpolate(t('water.goalSaved'), { glasses: count(glasses) }));
+    const ml = goalToMl(value, unit);
+    await useWaterStore.getState().setGoal(ml);
+    setMessage(interpolate(t('water.goalSaved'), { amount: amount(ml) }));
   };
   const resetToSuggested = async () => {
     await useWaterStore.getState().setGoal(null);
@@ -81,19 +117,19 @@ function WaterGoalForm({
         </AppText>
       ) : null}
       <Stepper
-        display={count(glasses)}
+        display={formatWaterAmount(value, unit, language, t)}
         label={t('water.stepperLabel')}
         lessLabel={t('water.stepperLess')}
-        max={WATER_GOAL_MAX_GLASSES}
-        min={WATER_GOAL_MIN_GLASSES}
+        max={stepper.max}
+        min={stepper.min}
         moreLabel={t('water.stepperMore')}
-        onChange={(value) => {
-          setGlasses(value);
+        onChange={(next) => {
+          setValue(next);
           setMessage(null);
         }}
-        step={1}
+        step={stepper.step}
         testID="profile-water-goal-stepper"
-        value={glasses}
+        value={value}
       />
       {message ? (
         <AppText

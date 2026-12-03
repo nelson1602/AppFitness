@@ -10584,9 +10584,9 @@ Owner requirement: "País" on sign-up and Editar perfil (device region, else Rep
 
 ---
 
-## [FEATURE-030] Water in glasses, with or without a watch
+## [FEATURE-030] Water logged and synced, in ml, glasses or oz, with or without a watch
 
-Status: In Review (branch `codex/water-glasses`)
+Status: In Review (branch `codex/water-glasses`, PR #306)
 Priority: P1
 Type: Feature
 Owner: Project owner (decisions, merges) · Engineering (delivery)
@@ -10595,17 +10595,19 @@ Updated: 2026-12-03
 
 ### Description
 
-Owner request: people without a watch log water in glasses; the internal unit stays ml. Recorded in ADR-P048 Amendment 3 (`water@1.0.0`, migration 012). JavaScript only (OTA): no Health Connect write permission, no native or plugin change.
+Owner request: people without a watch log water; the internal unit stays ml. Then (same day, before merge): no local-only data, so water syncs to the API like meals and workouts, and the person picks ml, glasses or US fl oz. Recorded in ADR-P048 Amendment 3 (`water@1.1.0`, Prisma migration `20261203180000_water_logs`, SQLite migration 012). No Health Connect write permission, no native or plugin change. **Release order:** API merge and Railway deploy (both environments) before any OTA.
 
 ### Acceptance Criteria
 
 * [x] Suggested goal (8 men / 7 women / 8 unknown, +2 on a training day); the person's goal (ml) wins; "Usar la sugerida" resets
-* [x] Local `water_log` (migration 012): +1 adds a 250 ml row, −1 deletes the day's latest, never below 0, per day and per account
-* [x] Today's total = logged + Health Connect hydration (when shared)
-* [x] Inicio water card always shown (replaces the "Próximamente" water tile); read-only hides the buttons
-* [x] Perfil → Agua: goal in glasses and ml, EFSA line, 4–20 stepper; es/en
-* [ ] **Follow-up: sync `water_log` with the API** (server table, sync entity with soft delete and version, guarded enqueue), so glasses survive a reinstall or a new phone
-* [ ] Device check with and without Health Connect (owner)
+* [x] API: `water_logs` (user, date, ml, source, logged_at, version, soft delete) and `user_profiles.water_goal_ml` / `water_unit`; migration; sync handler; REST CRUD under `/users/me/water-logs`; auth; paid-write guard; read-only can read
+* [x] Mobile: log, edit, delete and the goal/unit go to the server through the guarded sync queue; local table is the offline cache; a pull restores everything on a new phone
+* [x] Real time: every change updates the Inicio card and goal at once; each finished sync reloads them
+* [x] Units ml / glasses / oz in Perfil → Agua; entry, editing and reading in the unit; quick button follows the unit (+1 vaso / +250 ml / +8 oz); edit or delete any of today's entries
+* [x] Today's total = logged + Health Connect hydration (added live, never stored: no double count)
+* [x] Conflict review covers water entries and the profile's goal and unit; es/en
+* [ ] API merged and deployed to Railway (1e78, 5cfa), healthy, before any OTA (owner gate)
+* [ ] Device check with and without Health Connect, and restore on a second phone (owner)
 
 ### Related Documents
 

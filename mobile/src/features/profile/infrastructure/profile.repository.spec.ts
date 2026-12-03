@@ -55,6 +55,8 @@ function profileRow(overrides: Partial<UserProfileRow> = {}): UserProfileRow {
     target_carbs_g: null,
     target_fat_g: null,
     country: 'DO',
+    water_goal_ml: null,
+    water_unit: 'GLASS',
     ...overrides,
   };
 }
@@ -171,9 +173,10 @@ describe('profile repository (local-first, ADR-0006)', () => {
   });
 
   describe('country (v8.1)', () => {
+    // INSERT / pull: country, then water_goal_ml and water_unit (amendment 3).
     const lastParam = (call: number) => {
       const params = mockRun.mock.calls[call][1] as unknown[];
-      return params[params.length - 1];
+      return params[params.length - 3];
     };
 
     it('creates a profile as DO when nothing names a country', async () => {
@@ -216,7 +219,7 @@ describe('profile repository (local-first, ADR-0006)', () => {
       await saveProfile(USER, { heightCm: 181 }, NOW, { countryForNewProfile: 'MX' });
 
       const params = mockRun.mock.calls[0][1] as unknown[];
-      expect(params[params.length - 2]).toBe('CO'); // country, before the id
+      expect(params[params.length - 4]).toBe('CO'); // country, before water goal/unit and the id
     });
 
     it('updates the country and ships it in the UPDATE payload', async () => {
@@ -229,7 +232,7 @@ describe('profile repository (local-first, ADR-0006)', () => {
 
       expect(mockRun.mock.calls[0][0]).toContain('country = ?');
       const params = mockRun.mock.calls[0][1] as unknown[];
-      expect(params[params.length - 2]).toBe('ES');
+      expect(params[params.length - 4]).toBe('ES');
       expect(mockEnqueue.mock.calls[0][0].payload['country']).toBe('ES');
       expect(saved.country).toBe('ES');
     });
@@ -244,6 +247,65 @@ describe('profile repository (local-first, ADR-0006)', () => {
 
       await applyServerProfile({ ...profileRow(), country: 'pe', equipment: [] }, false, mockTx);
       expect(lastParam(2)).toBe('DO');
+    });
+  });
+
+  describe('water goal and unit (ADR-P048 amendment 3)', () => {
+    const tail = (call: number) => (mockRun.mock.calls[call][1] as unknown[]).slice(-3);
+
+    it('creates a profile with the suggested goal in glasses', async () => {
+      mockQueryFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(profileRow({ id: 'uuid-1' }));
+      await saveProfile(USER, { heightCm: 178 }, NOW);
+      expect(tail(0)).toEqual(['DO', null, 'GLASS']);
+    });
+
+    it('saves a goal (ml) and unit, ships both, and null goes back to the suggestion', async () => {
+      const existing = profileRow({ version: 3 });
+      mockQueryFirst
+        .mockResolvedValueOnce(existing)
+        .mockResolvedValueOnce(profileRow({ version: 3, water_goal_ml: 2500, water_unit: 'OZ' }));
+      const saved = await saveProfile(USER, { waterGoalMl: 2500, waterUnit: 'OZ' }, NOW);
+      expect(mockRun.mock.calls[0][0]).toContain('water_goal_ml = ?, water_unit = ?');
+      expect((mockRun.mock.calls[0][1] as unknown[]).slice(-3)).toEqual([2500, 'OZ', 'profile-1']);
+      expect(mockEnqueue.mock.calls[0][0].payload).toMatchObject({
+        water_goal_ml: 2500,
+        water_unit: 'OZ',
+      });
+      expect(saved).toMatchObject({ waterGoalMl: 2500, waterUnit: 'OZ' });
+
+      const withGoal = profileRow({ version: 4, water_goal_ml: 2500, water_unit: 'OZ' });
+      mockQueryFirst.mockResolvedValueOnce(withGoal).mockResolvedValueOnce(withGoal);
+      await saveProfile(USER, { waterGoalMl: null }, NOW);
+      expect((mockRun.mock.calls[1][1] as unknown[]).slice(-3)).toEqual([null, 'OZ', 'profile-1']);
+    });
+
+    it('keeps the goal and unit when another field is saved', async () => {
+      const existing = profileRow({ version: 3, water_goal_ml: 3000, water_unit: 'ML' });
+      mockQueryFirst.mockResolvedValueOnce(existing).mockResolvedValueOnce(existing);
+      await saveProfile(USER, { heightCm: 181 }, NOW);
+      expect((mockRun.mock.calls[0][1] as unknown[]).slice(-3)).toEqual([3000, 'ML', 'profile-1']);
+    });
+
+    it('applies pulled water fields; a server without them (or bad values) reads as suggested/glasses', async () => {
+      await applyServerProfile(
+        { ...profileRow({ water_goal_ml: 2250, water_unit: 'ML' }), equipment: [] },
+        false,
+        mockTx,
+      );
+      expect(tail(0)).toEqual(['DO', 2250, 'ML']);
+
+      const { water_goal_ml: _g, water_unit: _u, ...older } = profileRow();
+      await applyServerProfile({ ...older, equipment: [] }, false, mockTx);
+      expect(tail(1)).toEqual(['DO', null, 'GLASS']);
+
+      await applyServerProfile(
+        { ...profileRow(), water_goal_ml: 9999, water_unit: 'L', equipment: [] },
+        false,
+        mockTx,
+      );
+      expect(tail(2)).toEqual(['DO', null, 'GLASS']);
     });
   });
 });

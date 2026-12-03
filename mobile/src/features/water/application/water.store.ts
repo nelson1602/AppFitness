@@ -1,28 +1,50 @@
 import { create } from 'zustand';
 
 import { isSessionCurrent, requireSessionSnapshot } from '@/features/authentication';
+import { getMyProfile, saveMyProfile } from '@/features/profile';
 import { logError } from '@/shared/infrastructure/logging';
 
-import { GLASS_ML } from '../domain/water';
-import { readWaterGoal, writeWaterGoal } from '../infrastructure/water-goal.repository';
-import { addGlass, loggedWaterMl, removeLatestGlass } from '../infrastructure/water-log.repository';
+import { quickAddMl, type WaterUnit } from '../domain/water';
+import { clearLegacyWaterGoal, readLegacyWaterGoal } from '../infrastructure/water-goal.repository';
+import {
+  addWaterLog,
+  deleteWaterLog,
+  listWaterLogs,
+  updateWaterLog,
+  type WaterLog,
+} from '../infrastructure/water-log.repository';
 
 /**
- * Today's water logged by hand and the person's own goal (ADR-P048 amendment
- * 2), for the signed-in account. Writes run one after another, so fast taps
- * keep their order; the count moves at once and is re-read if a write fails.
+ * Today's water and the person's goal and unit (ADR-P048 amendment 3), for
+ * the signed-in account. Every write goes to SQLite and the sync queue in one
+ * transaction (the repository), then the day is re-read, so Inicio, the goal
+ * and anything derived from them change at once; auto-sync pushes it and a
+ * pull (another phone, a reinstall) reloads it through `reload`.
+ *
+ * Writes run one after another so fast taps keep their order. A refused write
+ * (read-only) or a failure leaves the day as stored.
  */
 interface WaterState {
   userId: string | null;
   date: string | null;
-  loggedMl: number;
+  logs: WaterLog[];
   /** The person's own goal in ml; null = the suggestion. */
   goalOverrideMl: number | null;
+  unit: WaterUnit;
   ready: boolean;
   load: (date: string) => Promise<void>;
-  addGlass: (date: string) => Promise<void>;
-  removeGlass: (date: string) => Promise<void>;
+  /** Re-reads the loaded day, goal and unit (after a pull). */
+  reload: () => Promise<void>;
+  /** The unit's quick button: +1 glass, +250 ml or +8 oz. */
+  quickAdd: (date: string) => Promise<void>;
+  /** An amount the person typed, already in ml. */
+  addMl: (date: string, ml: number) => Promise<void>;
+  /** "−1": deletes the day's latest drink. */
+  removeLatest: (date: string) => Promise<void>;
+  editLog: (id: string, ml: number) => Promise<void>;
+  deleteLog: (id: string) => Promise<void>;
   setGoal: (ml: number | null) => Promise<void>;
+  setUnit: (unit: WaterUnit) => Promise<void>;
 }
 
 let queue: Promise<void> = Promise.resolve();
@@ -31,63 +53,114 @@ const serialized = (task: () => Promise<void>): Promise<void> => {
   return queue;
 };
 
-export const useWaterStore = create<WaterState>((set, get) => ({
-  userId: null,
-  date: null,
-  loggedMl: 0,
-  goalOverrideMl: null,
-  ready: false,
+/** A goal kept on the device by an older build moves onto the synced profile once. */
+async function adoptLegacyGoal(userId: string, profileGoal: number | null): Promise<number | null> {
+  const legacy = await readLegacyWaterGoal(userId);
+  if (legacy === null) return profileGoal;
+  if (profileGoal !== null) {
+    await clearLegacyWaterGoal(userId);
+    return profileGoal;
+  }
+  try {
+    await saveMyProfile({ waterGoalMl: legacy });
+    await clearLegacyWaterGoal(userId);
+  } catch (error) {
+    // Read-only, or no session: keep the device copy and try again next time.
+    logError('water.adoptLegacyGoal', error);
+  }
+  return legacy;
+}
 
-  load: async (date) => {
-    try {
-      const owner = requireSessionSnapshot();
-      const [loggedMl, goalOverrideMl] = await Promise.all([
-        loggedWaterMl(owner.userId, date),
-        readWaterGoal(owner.userId),
-      ]);
-      if (isSessionCurrent(owner)) {
-        set({ userId: owner.userId, date, loggedMl, goalOverrideMl, ready: true });
-      }
-    } catch (error) {
-      logError('water.load', error);
-    }
-  },
+export const useWaterStore = create<WaterState>((set, get) => {
+  const readDay = async (date: string) => {
+    const owner = requireSessionSnapshot();
+    const logs = await listWaterLogs(owner.userId, date);
+    if (isSessionCurrent(owner)) set({ userId: owner.userId, date, logs });
+  };
 
-  addGlass: (date) =>
+  const write = (scope: string, date: string | null, task: (userId: string) => Promise<unknown>) =>
     serialized(async () => {
-      const owner = requireSessionSnapshot();
-      if (get().userId === owner.userId && get().date === date) {
-        set({ loggedMl: get().loggedMl + GLASS_ML });
-      }
       try {
-        await addGlass(owner.userId, date, new Date().toISOString());
+        await task(requireSessionSnapshot().userId);
       } catch (error) {
-        logError('water.add', error);
-        await get().load(date);
+        logError(`water.${scope}`, error);
       }
-    }),
+      const day = date ?? get().date;
+      if (day) await readDay(day).catch((error: unknown) => logError('water.read', error));
+    });
 
-  removeGlass: (date) =>
-    serialized(async () => {
-      const owner = requireSessionSnapshot();
-      if (get().userId === owner.userId && get().date === date) {
-        set({ loggedMl: Math.max(0, get().loggedMl - GLASS_ML) });
-      }
+  return {
+    userId: null,
+    date: null,
+    logs: [],
+    goalOverrideMl: null,
+    unit: 'GLASS',
+    ready: false,
+
+    load: async (date) => {
       try {
-        await removeLatestGlass(owner.userId, date);
+        const owner = requireSessionSnapshot();
+        const [logs, profile] = await Promise.all([
+          listWaterLogs(owner.userId, date),
+          getMyProfile(),
+        ]);
+        const goalOverrideMl = await adoptLegacyGoal(owner.userId, profile?.waterGoalMl ?? null);
+        if (isSessionCurrent(owner)) {
+          set({
+            userId: owner.userId,
+            date,
+            logs,
+            goalOverrideMl,
+            unit: profile?.waterUnit ?? 'GLASS',
+            ready: true,
+          });
+        }
       } catch (error) {
-        logError('water.remove', error);
-        await get().load(date);
+        logError('water.load', error);
       }
-    }),
+    },
 
-  setGoal: async (ml) => {
-    try {
-      const owner = requireSessionSnapshot();
-      if (get().userId === owner.userId) set({ goalOverrideMl: ml });
-      await writeWaterGoal(owner.userId, ml);
-    } catch (error) {
-      logError('water.goal', error);
-    }
-  },
-}));
+    reload: async () => {
+      const date = get().date;
+      if (date !== null && get().ready) await get().load(date);
+    },
+
+    quickAdd: (date) =>
+      write('add', date, (userId) =>
+        addWaterLog(userId, { date, ml: quickAddMl(get().unit), source: 'QUICK' }),
+      ),
+
+    addMl: (date, ml) =>
+      write('add', date, (userId) => addWaterLog(userId, { date, ml, source: 'MANUAL' })),
+
+    removeLatest: (date) =>
+      write('remove', date, async (userId) => {
+        const latest = (await listWaterLogs(userId, date)).at(-1);
+        if (latest) await deleteWaterLog(userId, latest.id);
+      }),
+
+    editLog: (id, ml) => write('edit', null, (userId) => updateWaterLog(userId, id, ml)),
+
+    deleteLog: (id) => write('delete', null, (userId) => deleteWaterLog(userId, id)),
+
+    setGoal: (ml) =>
+      serialized(async () => {
+        try {
+          const saved = await saveMyProfile({ waterGoalMl: ml });
+          set({ goalOverrideMl: saved.waterGoalMl });
+        } catch (error) {
+          logError('water.goal', error);
+        }
+      }),
+
+    setUnit: (unit) =>
+      serialized(async () => {
+        try {
+          const saved = await saveMyProfile({ waterUnit: unit });
+          set({ unit: saved.waterUnit });
+        } catch (error) {
+          logError('water.unit', error);
+        }
+      }),
+  };
+});

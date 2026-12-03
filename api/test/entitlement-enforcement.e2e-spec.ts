@@ -206,6 +206,41 @@ describe('Entitlement enforcement (e2e, provider enabled)', () => {
     expect((status.body as { enforced: unknown }).enforced).toBe(true);
   });
 
+  // ADR-P048 amendment 3: read-only reads its water and cannot write it.
+  it('keeps water readable and refuses water writes without access', async () => {
+    await setMirror(false, null);
+    const server = app.getHttpServer();
+    const auth = { Authorization: `Bearer ${accessToken}` };
+
+    await request(server)
+      .get('/users/me/water-logs')
+      .query({ from: '2026-12-01', to: '2026-12-03' })
+      .set(auth)
+      .expect(200);
+    await request(server)
+      .post('/users/me/water-logs')
+      .set(auth)
+      .send({
+        date: '2026-12-03',
+        ml: 250,
+        source: 'QUICK',
+        loggedAt: '2026-12-03T09:00:00Z',
+      })
+      .expect(402);
+    const id = '44444444-4444-4444-8444-444444444444';
+    await request(server)
+      .patch(`/users/me/water-logs/${id}`)
+      .set(auth)
+      .send({ ml: 300, version: 1 })
+      .expect(402);
+    await request(server)
+      .delete(`/users/me/water-logs/${id}`)
+      .query({ version: 1 })
+      .set(auth)
+      .expect(402);
+    expect(await prisma.waterLog.count({ where: { userId } })).toBe(0);
+  });
+
   // ADR-P034 Amendment A (FEATURE-023 S-F): the server-recorded app trial.
   it('lets a new account through during its app trial, and reports the trial', async () => {
     const trialing = await register('trialing');

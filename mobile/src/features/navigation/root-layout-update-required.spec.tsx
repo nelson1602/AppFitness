@@ -60,6 +60,9 @@ jest.mock('@/features/subscriptions', () => ({
 jest.mock('@/features/weekly-plan/infrastructure/sync-appliers', () => ({
   registerWeeklyPlanSyncAppliers: jest.fn(),
 }));
+jest.mock('@/features/water/infrastructure/sync-appliers', () => ({
+  registerWaterSyncAppliers: jest.fn(),
+}));
 jest.mock('@/features/wellness', () => ({ registerWellnessSyncAppliers: jest.fn() }));
 jest.mock('@/features/profile', () => ({ registerProfileSyncAppliers: jest.fn() }));
 jest.mock('@/features/shell/application/welcome-gate', () => ({

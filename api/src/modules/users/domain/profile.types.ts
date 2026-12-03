@@ -9,6 +9,12 @@ export type Gender = 'MALE' | 'FEMALE' | 'OTHER' | 'UNDISCLOSED';
 export type FitnessLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
 export type ActivityLevel =
   'SEDENTARY' | 'LIGHT' | 'MODERATE' | 'ACTIVE' | 'VERY_ACTIVE';
+/** ADR-P048 amendment 3: the unit water is read and typed in (stored in ml). */
+export type WaterUnit = 'ML' | 'GLASS' | 'OZ';
+export const WATER_UNITS: readonly WaterUnit[] = ['ML', 'GLASS', 'OZ'];
+/** ADR-P048 amendment 3: the person's own daily water goal (mirrors the CHECK). */
+export const WATER_GOAL_MIN_ML = 250;
+export const WATER_GOAL_MAX_ML = 6000;
 
 /** Mutable profile attributes (everything a client may set). */
 export interface ProfileAttributes {
@@ -33,6 +39,10 @@ export interface ProfileAttributes {
    * Picks the meal-plan style on the device; the server only stores it.
    */
   country: string;
+  /** ADR-P048 amendment 3: daily water goal in ml; null = the suggested goal. */
+  waterGoalMl: number | null;
+  /** ADR-P048 amendment 3: the unit water is read and typed in. */
+  waterUnit: WaterUnit;
 }
 
 /** A persisted profile row. */
@@ -65,4 +75,7 @@ export const PROFILE_DEFAULTS: ProfileAttributes = {
   targetFatG: null,
   // v8.1: existing users and profiles created without a choice are Dominican.
   country: 'DO',
+  // ADR-P048 amendment 3: the suggested goal, read in glasses.
+  waterGoalMl: null,
+  waterUnit: 'GLASS',
 };

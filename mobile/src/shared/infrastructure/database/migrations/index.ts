@@ -11,7 +11,7 @@ import { wellnessInjuryAreasMigration } from './008-wellness-injury-areas';
 import { weeklyPlansMigration } from './009-weekly-plans';
 import { userProfileCountryMigration } from './010-user-profile-country';
 import { weeklyReportsMigration } from './011-weekly-reports';
-import { waterLogMigration } from './012-water-log';
+import { waterLogsMigration } from './012-water-logs';
 
 export interface Migration {
   version: number;
@@ -41,7 +41,7 @@ export const MIGRATIONS: readonly Migration[] = [
   weeklyPlansMigration,
   userProfileCountryMigration,
   weeklyReportsMigration,
-  waterLogMigration,
+  waterLogsMigration,
 ];
 
 /**

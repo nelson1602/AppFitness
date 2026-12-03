@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { formatNumber, formatQuantity, interpolate, useLocalization } from '@/shared/localization';
@@ -5,25 +6,26 @@ import { AppButton, AppText, GlassCard, Icon, Ring } from '@/shared/presentation
 import { useTheme } from '@/shared/theme';
 
 import { useWaterToday } from '../application/use-water-today';
+import { ADD_KEY, ADD_LABEL_KEY, COUNT_KEY } from './water-format';
 
 const RING_SIZE = 72;
 
 /**
  * Inicio's water card (ADR-P048 amendment 3), always shown, with or without a
- * watch: today's glasses toward the goal in effect, the amount in ml, and
- * "+1 vaso" / "−1". Water Health Connect recorded is added in (never logged
- * twice: hand-logged glasses stay in the app). In read-only the total shows
- * and nothing can be logged (ADR-P034 Amendment A).
+ * watch: today's water toward the goal in effect, in the person's unit, with
+ * the unit's quick button ("+1 vaso", "+250 ml" or "+8 oz"), "−1" for the last
+ * drink, and today's entries (edit or delete any of them). Health Connect's
+ * water is added in, never stored. In read-only the total and the entries
+ * show and nothing can be logged (ADR-P034 Amendment A).
  */
 export function WaterCard() {
   const water = useWaterToday();
   const { colors, spacing } = useTheme();
   const { language, t } = useLocalization();
-  const glasses = (value: number) => formatNumber(value, language);
   const ml = (value: number) => formatQuantity(Math.round(value), 'ml', language);
-  const count = interpolate(t('water.count'), {
-    glasses: glasses(water.glasses),
-    goal: glasses(water.goalGlasses),
+  const count = interpolate(t(COUNT_KEY[water.unit]), {
+    total: formatNumber(water.total, language),
+    goal: formatNumber(water.goalAmount, language),
   });
 
   return (
@@ -36,10 +38,7 @@ export function WaterCard() {
       </View>
       <View style={[styles.row, { gap: spacing.md }]}>
         <Ring
-          accessibilityLabel={interpolate(t('water.progressLabel'), {
-            glasses: glasses(water.glasses),
-            goal: glasses(water.goalGlasses),
-          })}
+          accessibilityLabel={interpolate(t('water.progressLabel'), { count })}
           size={RING_SIZE}
           strokeWidth={7}
           testID="home-water-ring"
@@ -52,9 +51,11 @@ export function WaterCard() {
           <AppText tone="onStage" testID="home-water-count" variant="label">
             {count}
           </AppText>
-          <AppText tone="onStageVariant" testID="home-water-ml" variant="caption">
-            {interpolate(t('water.ml'), { ml: ml(water.totalMl) })}
-          </AppText>
+          {water.unit === 'ML' ? null : (
+            <AppText tone="onStageVariant" testID="home-water-ml" variant="caption">
+              {interpolate(t('water.ml'), { ml: ml(water.totalMl) })}
+            </AppText>
+          )}
           {water.healthMl > 0 ? (
             <AppText tone="onStageVariant" testID="home-water-health" variant="caption">
               {interpolate(t('water.fromHealth'), { ml: ml(water.healthMl) })}
@@ -67,26 +68,35 @@ export function WaterCard() {
           ) : null}
         </View>
       </View>
-      {water.canLog ? (
-        <View style={[styles.row, styles.wrap, { gap: spacing.sm }]}>
-          <AppButton
-            accessibilityLabel={t('water.addLabel')}
-            onPress={water.addGlass}
-            testID="home-water-add"
-          >
-            {t('water.add')}
-          </AppButton>
-          <AppButton
-            accessibilityLabel={t('water.removeLabel')}
-            disabled={water.loggedMl <= 0}
-            onPress={water.removeGlass}
-            testID="home-water-remove"
-            variant="secondary"
-          >
-            {t('water.remove')}
-          </AppButton>
-        </View>
-      ) : null}
+      <View style={[styles.row, styles.wrap, { gap: spacing.sm }]}>
+        {water.canLog ? (
+          <>
+            <AppButton
+              accessibilityLabel={t(ADD_LABEL_KEY[water.unit])}
+              onPress={water.quickAdd}
+              testID="home-water-add"
+            >
+              {t(ADD_KEY[water.unit])}
+            </AppButton>
+            <AppButton
+              accessibilityLabel={t('water.removeLabel')}
+              disabled={water.logs.length === 0}
+              onPress={water.removeLatest}
+              testID="home-water-remove"
+              variant="secondary"
+            >
+              {t('water.remove')}
+            </AppButton>
+          </>
+        ) : null}
+        <AppButton
+          onPress={() => router.push('/water')}
+          testID="home-water-entries"
+          variant="secondary"
+        >
+          {t('water.entries')}
+        </AppButton>
+      </View>
     </GlassCard>
   );
 }

@@ -37,6 +37,8 @@ const record = (overrides: Partial<ProfileRecord> = {}): ProfileRecord => ({
   targetCarbsG: 250,
   targetFatG: 80,
   country: 'DO',
+  waterGoalMl: null,
+  waterUnit: 'GLASS',
   version: 4,
   syncSeq: 42,
   createdAt: new Date('2026-07-01T00:00:00Z'),
@@ -167,6 +169,9 @@ describe('ProfileSyncHandler', () => {
       targetFatG: null,
       // v8.1: a CREATE from a build without the field lands as Dominican.
       country: 'DO',
+      // ADR-P048 amendment 3: an older build's CREATE gets the suggested goal in glasses.
+      waterGoalMl: null,
+      waterUnit: 'GLASS',
     });
   });
 
@@ -261,6 +266,47 @@ describe('ProfileSyncHandler', () => {
       await expect(
         handler.apply(USER, op({ payload: { country } }), TX),
       ).rejects.toThrow('country');
+      expect(repo.updateForSync).not.toHaveBeenCalled();
+    },
+  );
+
+  it('UPDATE carries the water goal (ml) and unit, and null back to the suggested goal (amendment 3)', async () => {
+    await handler.apply(
+      USER,
+      op({ payload: { water_goal_ml: 2500, water_unit: 'OZ' } }),
+      TX,
+    );
+    expect(repo.updateForSync).toHaveBeenLastCalledWith(
+      TX,
+      USER,
+      PROFILE_ID,
+      { waterGoalMl: 2500, waterUnit: 'OZ' },
+      4,
+    );
+
+    await handler.apply(USER, op({ payload: { water_goal_ml: null } }), TX);
+    expect(repo.updateForSync).toHaveBeenLastCalledWith(
+      TX,
+      USER,
+      PROFILE_ID,
+      { waterGoalMl: null },
+      4,
+    );
+  });
+
+  it.each([
+    [{ water_goal_ml: 249 }, 'water_goal_ml'],
+    [{ water_goal_ml: 6001 }, 'water_goal_ml'],
+    [{ water_goal_ml: 2000.5 }, 'water_goal_ml'],
+    [{ water_goal_ml: '2000' }, 'water_goal_ml'],
+    [{ water_unit: 'L' }, 'water_unit'],
+    [{ water_unit: null }, 'water_unit'],
+  ])(
+    'rejects %p — mirrors the water CHECKs (amendment 3)',
+    async (payload, field) => {
+      await expect(handler.apply(USER, op({ payload }), TX)).rejects.toThrow(
+        field,
+      );
       expect(repo.updateForSync).not.toHaveBeenCalled();
     },
   );

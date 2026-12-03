@@ -10,6 +10,7 @@ import { ProgressRepositoryPort } from './../src/modules/progress/domain/progres
 import { GoalRepositoryPort } from './../src/modules/users/domain/goal.repository';
 import { ProfileRepositoryPort } from './../src/modules/users/domain/profile.repository';
 import { PROFILE_DEFAULTS } from './../src/modules/users/domain/profile.types';
+import { WaterLogRepositoryPort } from './../src/modules/water/domain/water-log.repository';
 import { WellnessRepositoryPort } from './../src/modules/wellness/domain/wellness.repository';
 import { WorkoutRepositoryPort } from './../src/modules/workout/domain/workout.repository';
 
@@ -89,6 +90,7 @@ describe('ADR-P030 C-2 — raw CREATE vs Prisma create field equivalence', () =>
   let mealItems: MealItemRepositoryPort;
   let wellness: WellnessRepositoryPort;
   let workout: WorkoutRepositoryPort;
+  let water: WaterLogRepositoryPort;
   let userId: string;
   /**
    * `user_profiles.user_id` is UNIQUE, so the raw row and the Prisma row cannot
@@ -122,6 +124,7 @@ describe('ADR-P030 C-2 — raw CREATE vs Prisma create field equivalence', () =>
     mealItems = moduleRef.get(MealItemRepositoryPort);
     wellness = moduleRef.get(WellnessRepositoryPort);
     workout = moduleRef.get(WorkoutRepositoryPort);
+    water = moduleRef.get(WaterLogRepositoryPort);
 
     userId = await createUser();
     otherUserId = await createUser();
@@ -529,6 +532,62 @@ describe('ADR-P030 C-2 — raw CREATE vs Prisma create field equivalence', () =>
     });
   });
 
+  describe('water_logs (ADR-P048 amendment 3)', () => {
+    it('writes the same columns, defaults and trigger values as Prisma', async () => {
+      const rawId = crypto.randomUUID();
+      const prismaId = crypto.randomUUID();
+      const input = {
+        date: new Date('2026-12-03T00:00:00.000Z'),
+        ml: 250,
+        source: 'QUICK' as const,
+        loggedAt: new Date('2026-12-03T14:05:00.000Z'),
+      };
+
+      const affected = await prisma.$transaction((tx) =>
+        water.create(tx, userId, rawId, input),
+      );
+      expect(affected).toBe(1);
+      await prisma.waterLog.create({
+        data: { id: prismaId, userId, ...input },
+      });
+
+      const raw = await prisma.waterLog.findUniqueOrThrow({
+        where: { id: rawId },
+      });
+      const viaPrisma = await prisma.waterLog.findUniqueOrThrow({
+        where: { id: prismaId },
+      });
+      expectColumnsEqual(raw, viaPrisma);
+      expect(raw.version).toBe(1);
+      expect(raw.updatedAt).toBeInstanceOf(Date);
+      expect(raw.date.toISOString().slice(0, 10)).toBe('2026-12-03');
+      expect(raw.loggedAt.toISOString()).toBe('2026-12-03T14:05:00.000Z');
+      expect(raw.syncSeq).toBeGreaterThan(0n);
+      expect(viaPrisma.syncSeq).toBeGreaterThan(raw.syncSeq);
+    });
+
+    it('reports an id collision as 0 without aborting the transaction', async () => {
+      const id = crypto.randomUUID();
+      const input = {
+        date: new Date('2026-12-03T00:00:00.000Z'),
+        ml: 300,
+        source: 'MANUAL' as const,
+        loggedAt: new Date('2026-12-03T15:00:00.000Z'),
+      };
+      await prisma.$transaction((tx) => water.create(tx, userId, id, input));
+      const second = await prisma.$transaction(async (tx) => {
+        const affected = await water.create(tx, userId, id, {
+          ...input,
+          ml: 999,
+        });
+        // The transaction is still usable after the collision.
+        const row = await tx.waterLog.findUniqueOrThrow({ where: { id } });
+        return { affected, ml: row.ml };
+      });
+      expect(second).toEqual({ affected: 0, ml: 300 });
+    });
+  });
+
   describe('body_measurements', () => {
     it('writes the same columns, defaults and trigger values as Prisma', async () => {
       const rawId = crypto.randomUUID();
@@ -681,6 +740,8 @@ describe('ADR-P030 C-2 — raw CREATE vs Prisma create field equivalence', () =>
       targetCarbsG: 230,
       targetFatG: 70,
       country: 'MX',
+      waterGoalMl: 2750,
+      waterUnit: 'OZ' as const,
     };
 
     it('writes the same columns, defaults and trigger values as Prisma', async () => {
@@ -713,6 +774,8 @@ describe('ADR-P030 C-2 — raw CREATE vs Prisma create field equivalence', () =>
           targetCarbsG: attributes.targetCarbsG,
           targetFatG: attributes.targetFatG,
           country: attributes.country,
+          waterGoalMl: attributes.waterGoalMl,
+          waterUnit: attributes.waterUnit,
         },
       });
 
