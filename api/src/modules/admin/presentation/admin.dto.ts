@@ -4,6 +4,7 @@ import {
   IsArray,
   IsBoolean,
   IsDate,
+  IsISO8601,
   IsEmail,
   IsEnum,
   IsIn,
@@ -238,6 +239,11 @@ export class DeleteUserDto {
 // ─── Amendment 1 (PR 2) ──────────────────────────────────────────────────────
 
 export class UpdateNoticeDto {
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  @Matches(/Z$/)
+  maintenanceExpiresAt?: string | null;
+
   @IsBoolean()
   maintenanceEnabled!: boolean;
 

@@ -16487,3 +16487,14 @@ Do not suggest alternatives that contradict accepted ADRs unless explicitly aske
 If a new decision is needed, propose a new ADR using the official template.
 
 Never silently override accepted decisions.
+
+### ADR-P049 amendment — temporary maintenance notices and read receipts
+
+The current global notice has a publication UUID and optional UTC expiration.
+Each explicit publication creates a new UUID. Retiring it or reaching expiry
+removes it from the public app configuration. Legacy clients still understand
+the bilingual notice payload. Mobile clients with the modal show a notice until
+acknowledged or expired. Guest receipts stay on the device. Signed-in receipts
+are scoped to the authenticated account and synchronized on foreground; the API
+only accepts the current active notice. Publishing and retiring still require
+config.manage and use the existing staff audit transaction.

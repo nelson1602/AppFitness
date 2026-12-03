@@ -8,6 +8,8 @@ export type MaintenanceTone = 'info' | 'warning';
 /** What the app reads (GET /app-config). Public: no account data. */
 export interface PublicAppConfig {
   maintenance: {
+    id?: string;
+    expiresAt?: string | null;
     tone: MaintenanceTone;
     message: { es: string; en: string };
   } | null;
@@ -15,6 +17,7 @@ export interface PublicAppConfig {
 }
 
 export interface AppConfigInput {
+  maintenanceExpiresAt?: string | null;
   maintenanceEnabled: boolean;
   maintenanceTone: MaintenanceTone;
   maintenanceMessageEs: string | null;
@@ -25,6 +28,7 @@ export interface AppConfigInput {
 /** The fields staff see and edit, and that the audit trail records. */
 export function editableFields(row: AppConfig): AppConfigInput {
   return {
+    maintenanceExpiresAt: row.maintenanceExpiresAt?.toISOString() ?? null,
     maintenanceEnabled: row.maintenanceEnabled,
     maintenanceTone: row.maintenanceTone === 'info' ? 'info' : 'warning',
     maintenanceMessageEs: row.maintenanceMessageEs,
@@ -37,8 +41,18 @@ export function toPublic(row: AppConfig): PublicAppConfig {
   const { maintenanceMessageEs: es, maintenanceMessageEn: en } = row;
   return {
     maintenance:
-      row.maintenanceEnabled && es && en
+      row.maintenanceEnabled &&
+      es &&
+      en &&
+      (!row.maintenanceExpiresAt ||
+        row.maintenanceExpiresAt.getTime() > Date.now())
         ? {
+            ...(row.maintenanceNoticeId
+              ? {
+                  id: row.maintenanceNoticeId,
+                  expiresAt: row.maintenanceExpiresAt?.toISOString() ?? null,
+                }
+              : {}),
             tone: row.maintenanceTone === 'info' ? 'info' : 'warning',
             message: { es, en },
           }
@@ -61,6 +75,26 @@ export class AppConfigService {
       where: { id: 'global' },
       create: { id: 'global' },
       update: {},
+    });
+  }
+
+  async receipt(userId: string): Promise<{ id: string | null }> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { acknowledgedNoticeId: true },
+    });
+    return { id: user.acknowledgedNoticeId };
+  }
+
+  async acknowledge(userId: string, id: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM app_config WHERE id = 'global' FOR UPDATE`;
+      const config = await tx.appConfig.findUnique({ where: { id: 'global' } });
+      if (!config || toPublic(config).maintenance?.id !== id) return;
+      await tx.user.updateMany({
+        where: { id: userId },
+        data: { acknowledgedNoticeId: id },
+      });
     });
   }
 

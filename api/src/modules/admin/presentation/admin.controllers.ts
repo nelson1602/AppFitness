@@ -425,6 +425,9 @@ export class AdminAppController {
       maintenanceTone: body.maintenanceTone,
       maintenanceMessageEs: body.maintenanceMessageEs ?? null,
       maintenanceMessageEn: body.maintenanceMessageEn ?? null,
+      ...(body.maintenanceExpiresAt !== undefined
+        ? { maintenanceExpiresAt: body.maintenanceExpiresAt }
+        : {}),
       minAndroidVersionCode: body.minAndroidVersionCode ?? null,
     });
   }
@@ -440,6 +443,9 @@ export class AdminAppController {
       maintenanceTone: body.maintenanceTone,
       maintenanceMessageEs: body.maintenanceMessageEs ?? null,
       maintenanceMessageEn: body.maintenanceMessageEn ?? null,
+      ...(body.maintenanceExpiresAt !== undefined
+        ? { maintenanceExpiresAt: body.maintenanceExpiresAt }
+        : {}),
     });
   }
 

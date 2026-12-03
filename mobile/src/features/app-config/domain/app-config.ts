@@ -7,6 +7,8 @@
 export type MaintenanceTone = 'info' | 'warning';
 
 export interface MaintenanceNotice {
+  id?: string;
+  expiresAt?: string | null;
   tone: MaintenanceTone;
   /** Both languages are always filled (one may repeat the other). */
   message: { es: string; en: string };
@@ -46,6 +48,9 @@ function parseMaintenance(value: unknown): MaintenanceNotice | null {
   // A notice in one language only is shown in that language to everyone.
   if (es === '' && en === '') return null;
   return {
+    ...(typeof value.id === 'string' && /^[0-9a-f-]{36}$/i.test(value.id)
+      ? { id: value.id, expiresAt: typeof value.expiresAt === 'string' ? value.expiresAt : null }
+      : {}),
     tone: value.tone === 'info' ? 'info' : 'warning',
     message: { es: es || en, en: en || es },
   };

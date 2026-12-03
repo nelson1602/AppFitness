@@ -683,6 +683,8 @@ describe('Staff backoffice (e2e)', () => {
     const published = await request(http).get('/app-config').expect(200);
     expect(published.body).toEqual({
       maintenance: {
+        id: expect.any(String),
+        expiresAt: null,
         tone: 'info',
         message: {
           es: 'Mantenimiento hoy a las 22:00',

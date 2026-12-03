@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import {
   BadRequestException,
   ConflictException,
@@ -124,7 +126,24 @@ export class AppManagementService {
       const before = editableFields(
         await tx.appConfig.findUniqueOrThrow({ where: { id: 'global' } }),
       );
-      const next = { ...before, ...patch };
+      const { maintenanceExpiresAt, ...fields } = patch;
+      const publishes = fields.maintenanceEnabled === true;
+      const editsNotice = fields.maintenanceEnabled !== undefined;
+      const expiresAt =
+        publishes && maintenanceExpiresAt
+          ? new Date(maintenanceExpiresAt)
+          : null;
+      if (
+        expiresAt &&
+        (!Number.isFinite(expiresAt.getTime()) ||
+          expiresAt.getTime() <= Date.now())
+      ) {
+        throw new BadRequestException(
+          'The notice expiration must be in the future',
+        );
+      }
+      const next = { ...before, ...fields };
+      const noticeId = publishes ? randomUUID() : null;
       if (
         next.maintenanceEnabled &&
         (!next.maintenanceMessageEs || !next.maintenanceMessageEn)
@@ -135,7 +154,13 @@ export class AppManagementService {
       }
       const row = await tx.appConfig.update({
         where: { id: 'global' },
-        data: { ...patch, updatedByStaffId: actor.id },
+        data: {
+          ...fields,
+          ...(editsNotice
+            ? { maintenanceExpiresAt: expiresAt, maintenanceNoticeId: noticeId }
+            : {}),
+          updatedByStaffId: actor.id,
+        },
       });
       await this.audit.record(
         {
@@ -145,7 +170,10 @@ export class AppManagementService {
           targetType: 'config',
           targetId: 'global',
           before: { ...before },
-          after: { ...next },
+          after: {
+            ...editableFields(row),
+            ...(editsNotice ? { maintenanceNoticeId: noticeId } : {}),
+          },
           ip: actor.ip,
         },
         tx,
