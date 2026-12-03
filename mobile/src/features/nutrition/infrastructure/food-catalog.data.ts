@@ -2164,4 +2164,34 @@ export const FOOD_CATALOG: readonly FoodItem[] = [
         'INCAP/OPS 2007, Tabla de Composición de Alimentos de Centroamérica, 2ª ed., código 12011 "BANANO/GUINEO, VERDE", crudo, por 100 g de porción comestible; fibra no incluida. Macros as listed (protein 1.40 g, fat 0.20 g, carbohydrate 28.70 g); calories via Atwater factors (4/4/9) = 122 kcal, where the table lists 110 kcal.',
     },
   ),
+  // ── Dominican meriendas (owner request 2026-12-03, food-catalog@1.17.0) ────
+  // Same sha256-pinned SR Legacy archive (2018-04) and conventions: per 100 g,
+  // macros rounded (one decimal under 1 g), calories via Atwater factors.
+  food('food.soursop', 'Soursop (guanábana), raw', 'fruit', g(100), 1, 17, 0.3, {
+    fiber: 3,
+    tags: ['vegan', 'vegetarian', 'gluten_free', 'dairy_free', 'low_sodium'],
+    srcNote:
+      'USDA FDC SR Legacy 167761 "Soursop, raw", per 100 g (protein 1.00 g, carbohydrate 16.84 g, fat 0.30 g, fibre 3.3 g); macros rounded; calories via Atwater factors (4/4/9), where the record lists 66 kcal.',
+  }),
+  food('food.sapodilla', 'Sapodilla (níspero), raw', 'fruit', g(100), 0.4, 20, 1, {
+    fiber: 5,
+    tags: ['vegan', 'vegetarian', 'gluten_free', 'dairy_free', 'low_sodium', 'high_fiber'],
+    srcNote:
+      'USDA FDC SR Legacy 167759 "Sapodilla, raw", per 100 g (protein 0.44 g, carbohydrate 19.96 g, fat 1.10 g, fibre 5.3 g); macros rounded; calories via Atwater factors (4/4/9), where the record lists 83 kcal.',
+  }),
+  food(
+    'food.plantain_ripe_baked',
+    'Ripe plantain (plátano maduro), baked',
+    'vegetable',
+    g(100),
+    2,
+    41,
+    0.2,
+    {
+      fiber: 2,
+      tags: ['complex_carb', 'vegan', 'vegetarian', 'gluten_free', 'dairy_free', 'budget_friendly'],
+      srcNote:
+        'USDA FDC SR Legacy 169131 "Plantains, yellow, baked", per 100 g (protein 1.52 g, carbohydrate 41.37 g, fat 0.16 g, fibre 2.2 g); the archive has no boiled ripe-plantain record, so the snack is plátano maduro al horno; macros rounded; calories via Atwater factors (4/4/9), where the record lists 155 kcal.',
+    },
+  ),
 ];

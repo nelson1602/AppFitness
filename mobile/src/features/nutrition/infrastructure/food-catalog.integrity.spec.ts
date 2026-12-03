@@ -17,8 +17,8 @@ describe('food catalog integrity', () => {
     expect(CATALOG_VERSION).toMatch(/^food-catalog@\d+\.\d+\.\d+$/);
   });
 
-  it('contains exactly 314 items', () => {
-    expect(FOOD_CATALOG).toHaveLength(314);
+  it('contains exactly 317 items', () => {
+    expect(FOOD_CATALOG).toHaveLength(317);
   });
 
   it('has unique ids following the food.<slug> convention', () => {

@@ -320,4 +320,7 @@ export const SPANISH_FOOD_NAMES: Readonly<Record<string, string>> = {
   'food.queso_blanco': 'Queso blanco',
   'food.cinnamon_ground': 'Canela en polvo',
   'food.green_banana_raw': 'Guineo verde, pelado (peso crudo)',
+  'food.soursop': 'Guanábana',
+  'food.sapodilla': 'Níspero',
+  'food.plantain_ripe_baked': 'Plátano maduro al horno',
 };

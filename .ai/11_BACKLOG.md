@@ -10640,6 +10640,33 @@ Owner report: the meal plan repeats every week. Recorded in ADR-P040, Addendum "
 
 ---
 
+## [FEATURE-029] 47 Dominican meriendas, rotating evenly
+
+Status: In Review (branch `codex/dominican-snacks`)
+Priority: P1
+Type: Feature
+Owner: Project owner (decisions, merges) · Engineering (delivery)
+Created: 2026-12-03
+Updated: 2026-12-03
+
+### Description
+
+Owner request: 30+ Dominican meriendas combining foods, the list approved before coding. Recorded in ADR-P040, Addendum "47 Dominican meriendas, rotating evenly" (`meal-rules@1.9.0`, `do-dishes@1.4.0`, `food-catalog@1.17.0`).
+
+### Acceptance Criteria
+
+* [x] 32 new meriendas (47 in all) with es/en names, realistic portions, no added sugar
+* [x] Every merienda everyday; the slot rotates evenly (no 3-of-4 split), no repeat within 7 days, every merienda served once per turn
+* [x] 3 new foods from the pinned USDA SR Legacy archive (guanábana, níspero, plátano maduro al horno), canonical artifacts regenerated, no existing food changed
+* [x] Day totals within range over 13,200 checked days
+* [ ] Device check of the merienda over a week change (owner)
+
+### Related Documents
+
+* .ai/12_DECISIONS.md (ADR-P040)
+
+---
+
 ## [FEATURE-018] Staff Backoffice (custom panel at /admin)
 
 Status: In Progress (PR 1 merged 2026-11-24 as #272; image PR #273; PR 2 #274 complete, awaiting owner merge)

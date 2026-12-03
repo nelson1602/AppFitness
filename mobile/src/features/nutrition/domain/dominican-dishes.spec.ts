@@ -107,12 +107,17 @@ describe('the Dominican dish catalogue (v8.1)', () => {
   });
 
   it('marks everyday dishes in every meal, with other dishes left for variety', () => {
-    for (const slot of ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'] as const) {
+    for (const slot of ['BREAKFAST', 'LUNCH', 'DINNER'] as const) {
       const dishes = dishesForSlot(slot);
-      // Two or more, so the everyday run never repeats a dish on consecutive days.
-      expect(dishes.filter((d) => d.everyday).length).toBeGreaterThanOrEqual(2);
-      expect(dishes.filter((d) => !d.everyday).length).toBeGreaterThanOrEqual(1);
+      // Six or more, so three everyday days in four never repeat within 7 days.
+      expect(dishes.filter((d) => d.everyday).length).toBeGreaterThanOrEqual(6);
+      expect(dishes.filter((d) => !d.everyday).length).toBeGreaterThanOrEqual(2);
     }
+    // do-dishes@1.4.0 (owner decision): every merienda is everyday, rotating
+    // evenly through all 47 with no 3-of-4 split.
+    const meriendas = dishesForSlot('SNACK');
+    expect(meriendas.length).toBeGreaterThanOrEqual(47);
+    expect(meriendas.every((d) => d.everyday)).toBe(true);
     const everyday = DOMINICAN_DISHES.filter((d) => d.everyday).map((d) => d.id);
     expect(everyday).toEqual(
       expect.arrayContaining([

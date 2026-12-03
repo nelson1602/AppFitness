@@ -58,8 +58,12 @@ import type { AvoidTag, FoodId, FoodItem, ServingUnit } from './food-catalog';
  * pattern allows. A dish the person's exclusions make unusable gives way to
  * the next usable dish of its own group (everyday or other), keeping the
  * spacing. do-dishes@1.3.0 adds 22 dishes.
+ *
+ * `1.9.0` (owner decision 2026-12-03): the merienda drops the 3-of-4 split —
+ * all 47 meriendas (do-dishes@1.4.0) are everyday and rotate evenly, so none
+ * comes back within 47 days (no repeat within 7 days, now for every meal).
  */
-export const MEAL_RULE_VERSION = 'meal-rules@1.8.0';
+export const MEAL_RULE_VERSION = 'meal-rules@1.9.0';
 
 export type MealSlot = 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK';
 

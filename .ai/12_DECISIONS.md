@@ -15600,12 +15600,33 @@ Status: proposed with its PR; the owner accepts it by merging. Rules `meal-rules
   - A food-plan pool of exactly 7 foods moves one more step a week; otherwise it would land on the same food every week.
 - **W2 No repeats.** A Dominican slot cycles its everyday and its other dishes in catalogue order, three everyday days then one other (the 3-of-4 rule is unchanged).
   - With 6+ everyday and 2+ other dishes, no dish appears twice in any 7 days, across week boundaries too. Breakfast (6 everyday), lunch (8) and dinner (6) qualify.
-  - The merienda has 3 everyday dishes. Its everyday dishes come back every 4th day, the widest spacing the 3-of-4 rule allows, and its other dishes never repeat within 7 days. Owner decision 2026-12-03: keep 3-of-4 for the merienda.
+  - The merienda has 3 everyday dishes. Its everyday dishes come back every 4th day, the widest spacing the 3-of-4 rule allows, and its other dishes never repeat within 7 days. Owner decision 2026-12-03: keep 3-of-4 for the merienda. *Superseded the same day by the merienda addendum below (meal-rules@1.9.0).*
   - A dish the person's exclusions make unusable gives way to the next usable dish of its own group, which keeps the spacing.
 - **W3 Dishes.** 22 new dishes, built from catalogue foods only, under the same line, role and portion rules:
   - 6 breakfasts, 6 lunches, 5 dinners and 5 meriendas;
   - new everyday dishes: pollo guisado con arroz y habichuelas negras, revoltillo de vegetales con yuca, pescado con guineítos, and casabe con queso blanco;
   - queso blanco takes the fat role wherever an egg or nothing else carries the protein, so the protein top-up never grows the cheese.
+
+### Addendum — 47 Dominican meriendas, rotating evenly (proposed 2026-12-03, owner-approved list)
+
+Status: proposed with its PR; the owner accepts it by merging. Rules `meal-rules@1.9.0`, dishes `do-dishes@1.4.0`, foods `food-catalog@1.17.0`. JavaScript only (OTA-safe); the API's canonical food seed is regenerated with the 3 new foods.
+
+- **S1 Dishes.** 32 new meriendas, 47 in all, from the list the owner approved:
+  - fruit with queso blanco, requesón or a hard-boiled egg;
+  - yogur or requesón with fruit;
+  - nuts;
+  - casabe, yuca, batata, plátano maduro, maíz and pan combinations;
+  - batidas, with no added sugar.
+
+  The same line, role and portion rules apply; queso blanco takes the fat role, and yogur and requesón carry the protein as dairy.
+- **S2 Rotation (owner decision).** Every merienda is everyday, and the 3-of-4 split no longer applies to this slot. The merienda rotates evenly through all 47, so none comes back within 47 days and nothing repeats within 7 days, across week boundaries. Breakfast, lunch and dinner keep 3-of-4.
+- **S3 New foods (food-catalog@1.17.0).** Three foods, at revision 1, from the same sha256-pinned SR Legacy archive, per 100 g, with calories by Atwater:
+  - guanábana: SR 167761 "Soursop, raw";
+  - níspero: SR 167759 "Sapodilla, raw";
+  - plátano maduro al horno: SR 169131 "Plantains, yellow, baked". The archive has no boiled ripe plantain, so the approved "maduro hervido" became "maduro al horno".
+
+  No existing food changes: the regenerated canonical artifacts differ only in the version field and the 3 added foods.
+- **S4 Checked.** 13,200 generated days across 11 calorie targets, 5 profiles and 16 weeks: none outside the existing range. Meriendas run 102–606 kcal.
 
 ### Consequences
 
