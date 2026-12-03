@@ -15575,6 +15575,18 @@ Status: proposed with the BUG-060 PR; the owner accepts it with that PR (decisio
 - **M4 Protein.** A meal held at its ceiling grows less than the day's scale, so its protein-rich foods grow no more than the meal itself and its other foods keep a share. Meals that aren't capped portion exactly as in v1.3.0.
 - **M5 Unchanged.** The 150 kcal smallest meal and the lighter dish (B4), the light option on a covered day, quarter-serving portions, today's fitted plan (v11-A) and "never more than what is left".
 
+### Addendum — Weekly rotation and upper/lower split (proposed 2026-12-03, owner request)
+
+Status: proposed with its PR; the owner accepts it by merging. Rules `icoach-workout-rules@1.4.0`, catalogue `exercise-catalog@0.4.0` (65 exercises; the API seed mirrors the same UUIDv5 ids). JavaScript only, no schema or native change. Code: `icoach/domain/workout-routine-generator.ts`; tests: `workout-routine-generator.spec.ts`.
+
+**Problem.** The generator was week-blind (`(session + slot) mod n`), and the bodyweight catalogue had one or two exercises per slot, so the same routine came back every week.
+
+- **R1 Weekly rotation.** The request carries `weekIndex`: whole weeks from a fixed Monday (2024-01-01) to the plan's own `weekStart`. It never comes from the clock inside the generator. The pick starts at `(weekIndex × sessions + session + slot) mod n`; when `n` divides the sessions per week, `weekIndex` is added once more, because otherwise that start would land on the same exercise every week. The same week always gets the same routine, and a revision made mid-week keeps the week's rotation.
+- **R2 No repeats in a row.** Within a week, a slot takes the first candidate from its start that the previous session didn't use, when there is one.
+- **R3 Split.** 1–3 days stay full body. 4+ days alternate upper (push, back, core, a second push or pull) and lower (squat, hinge, core, a second squat or hinge preferring a lunge or step-up, plus conditioning at 60+ minutes). A split session only takes exercises of its own half; if that would empty a slot, any eligible exercise is used. The second exercise of each half is optional: it is left out silently when nothing unused fits. The sessions are named "Tren superior N" / "Tren inferior N" (`workout.focus.upper` / `lower`).
+- **R4 Prescriptions.** The wall sit is a timed hold, like a core hold. A jumping move that is only conditioning (jumping jacks, jump rope) is timed cardio; a jump with a strength role (box jump) stays 6–8 reps (v10).
+- **R5 Unchanged.** The user's exclusions and the ADR-P040 D5 injury substitutes work the same way. A larger catalogue means a substitute such as the glute bridge is free more often, so slots are substituted more often and left out less often.
+
 ### Consequences
 
 - **Positive:** the design's coaching promises become real, tested behaviour.

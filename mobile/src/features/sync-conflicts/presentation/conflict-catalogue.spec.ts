@@ -251,9 +251,10 @@ describe('catalogue parity', () => {
   // last-sync line and read-only body (+4, 2152).
   // BUG-061: Health Connect source names for the phone and unknown apps, and
   // "Detalles técnicos" with its line (+4, 2156).
-  it('reaches 2156 keys in each language — 1781 shipped plus a 375-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2156);
-    expect(Object.keys(es)).toHaveLength(2156);
+  // icoach-workout-rules@1.4.0: the upper / lower session names (+2, 2158).
+  it('reaches 2158 keys in each language — 1781 shipped plus a 377-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2158);
+    expect(Object.keys(es)).toHaveLength(2158);
     expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(166);
   });
 

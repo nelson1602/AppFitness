@@ -12,7 +12,7 @@ import {
 } from '@/features/weekly-plan/domain/carry-over-cardio';
 import { applyMoves, type SessionMove } from '@/features/weekly-plan/domain/realtime-recalc';
 import type { PlanNote } from '@/features/weekly-plan/domain/weekly-plan';
-import { noteText } from '@/features/weekly-plan/presentation/week-copy';
+import { noteText, sessionFocusKey } from '@/features/weekly-plan/presentation/week-copy';
 import {
   formatDate,
   formatNumber,
@@ -154,7 +154,7 @@ export function WorkoutWeek({
 
   const sessionName = (sessionKey: string) => {
     const index = routine.sessions.findIndex((session) => session.key === sessionKey);
-    return `${t('workout.plan.session')} ${formatNumber(index + 1, language)} · ${t('workout.plan.fullBody')}`;
+    return `${t('workout.plan.session')} ${formatNumber(index + 1, language)} · ${t(sessionFocusKey(sessionKey))}`;
   };
 
   return (

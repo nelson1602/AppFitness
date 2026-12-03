@@ -29,6 +29,7 @@ import { EXERCISE_CATALOG_VERSION } from '@/features/workout/domain/exercise-cat
 import { ADHERENCE_RULE_VERSION } from '../domain/adherence';
 import { DAYS_PROGRESSION_RULE_VERSION } from '../domain/days-progression';
 import { PROGRESSION_RULE_VERSION } from '../domain/progression';
+import { localDateOf, weekStartOf } from '../domain/week';
 import {
   WEEKLY_PLAN_CONTRACT_VERSION,
   type PlanInputs,
@@ -81,7 +82,11 @@ export type PlanContextResult =
  */
 export async function gatherPlanContext(
   now: Date,
-  options: { unlockedTrainingDays?: number } = {},
+  options: {
+    unlockedTrainingDays?: number;
+    /** The plan's week (a Monday); defaults to the week of `now`. */
+    weekStart?: string;
+  } = {},
 ): Promise<PlanContextResult> {
   const session = getSession();
   if (!session) throw new Error('Not authenticated');
@@ -99,6 +104,8 @@ export async function gatherPlanContext(
     equipment: profile.equipment,
     sessionDurationMins: profile.sessionDurationMins,
     excludedMovements: assessment.assessment.training.excludedMovements,
+    // `icoach-workout-rules@1.4.0`: the routine rotates with the plan's week.
+    weekStart: options.weekStart ?? weekStartOf(localDateOf(now.toISOString())),
   });
   if (selection.status !== 'ready') {
     return selection.status === 'gap' ? { status: 'gap' } : { status: 'error', reason: 'routine' };

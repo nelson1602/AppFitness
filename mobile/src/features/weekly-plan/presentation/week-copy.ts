@@ -24,14 +24,29 @@ export function weekLabel(weekStart: string, language: SupportedLanguage): strin
   return `${fmt(weekStart)} – ${fmt(addDays(weekStart, 6))}`;
 }
 
-/** "Cuerpo completo 2" from `session.full_body_2`. */
+/**
+ * The label of a session's focus from its key: `session.upper_1` → "Tren
+ * superior", `session.lower_1` → "Tren inferior" (`icoach-workout-rules@1.4.0`),
+ * anything else → "Cuerpo completo".
+ */
+export function sessionFocusKey(sessionKey: string): TranslationKey {
+  if (sessionKey.startsWith('session.upper_')) return 'workout.focus.upper';
+  if (sessionKey.startsWith('session.lower_')) return 'workout.focus.lower';
+  return 'workout.plan.fullBody';
+}
+
+/** "Cuerpo completo 2" from `session.full_body_2`; "Tren superior 1" from `session.upper_1`. */
 export function sessionName(
   sessionKey: string,
   t: (key: TranslationKey) => string,
   language: SupportedLanguage,
 ) {
   const n = Number(/(\d+)$/.exec(sessionKey)?.[1] ?? 1);
-  return interpolate(t('plan.session.fullBody'), { n: formatNumber(n, language) });
+  const focus = sessionFocusKey(sessionKey);
+  if (focus === 'workout.plan.fullBody') {
+    return interpolate(t('plan.session.fullBody'), { n: formatNumber(n, language) });
+  }
+  return `${t(focus)} ${formatNumber(n, language)}`;
 }
 
 /** The iCoach note the NEXT week's plan was built with, in words. */

@@ -1119,6 +1119,8 @@ export const es = {
   'workout.plan.progression': 'Cómo progresar',
   'workout.plan.session': 'Sesión',
   'workout.plan.fullBody': 'Cuerpo completo',
+  'workout.focus.upper': 'Tren superior',
+  'workout.focus.lower': 'Tren inferior',
   'workout.plan.sets': 'series',
   'workout.demo.squat.cue1': 'Pies al ancho de hombros',
   'workout.demo.squat.cue2': 'Baja como si te sentaras en una silla',

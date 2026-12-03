@@ -3,6 +3,7 @@ import {
   generateWorkoutRoutine,
   normalizeTrainingEquipment,
   WorkoutRoutineGenerationError,
+  weekIndexOf,
   type GeneratedWorkoutRoutine,
   type TrainingEquipment,
   type WorkoutRoutineGenerationErrorCode,
@@ -29,6 +30,12 @@ export interface WorkoutRoutinePreferences {
    * forbids. Passing `[]` is now a deliberate statement, not a default.
    */
   excludedMovements: readonly string[];
+  /**
+   * The Monday (`YYYY-MM-DD`) of the week the routine is for: the saved
+   * plan's `weekStart`, or this week's when there is none yet. The routine
+   * rotates week to week from it (`icoach-workout-rules@1.4.0`).
+   */
+  weekStart: string;
 }
 
 export type WorkoutRoutineSelection =
@@ -86,6 +93,7 @@ export function selectWorkoutRoutine(
         // assessment it never showed. Both sides sort and de-duplicate, so
         // the two sets are equal, not merely equivalent.
         excludedMovements,
+        weekIndex: weekIndexOf(preferences.weekStart),
       },
       BUILT_IN_CATALOG,
     );

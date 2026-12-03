@@ -385,7 +385,11 @@ describe('training-days progression (ADR-P040 D11)', () => {
 
     await ensureCurrentWeekPlan(NOW);
 
-    expect(gatherPlanContext).toHaveBeenCalledWith(NOW, { unlockedTrainingDays: 3 });
+    // The plan's own week rotates the routine (`icoach-workout-rules@1.4.0`).
+    expect(gatherPlanContext).toHaveBeenCalledWith(NOW, {
+      unlockedTrainingDays: 3,
+      weekStart: '2026-10-26',
+    });
     expect(jest.mocked(insertPlanRevision).mock.calls[0][1].notes).toContainEqual(proposal);
   });
 
@@ -407,7 +411,10 @@ describe('training-days progression (ADR-P040 D11)', () => {
 
   it('surfaces an open proposal through the change prompt', async () => {
     expect(await pendingPlanChanges(saved({ notes: [proposal] }), NOW)).toEqual(['moreDays']);
-    expect(gatherPlanContext).toHaveBeenCalledWith(NOW, { unlockedTrainingDays: 3 });
+    expect(gatherPlanContext).toHaveBeenCalledWith(NOW, {
+      unlockedTrainingDays: 3,
+      weekStart: '2026-10-26',
+    });
   });
 
   it('never offers more than the person chose', async () => {
@@ -420,7 +427,10 @@ describe('training-days progression (ADR-P040 D11)', () => {
 
   it('applies an accepted day from today', async () => {
     await regenerateCurrentWeek(saved({ notes: [proposal] }), ['moreDays'], NOW);
-    expect(gatherPlanContext).toHaveBeenCalledWith(NOW, { unlockedTrainingDays: 4 });
+    expect(gatherPlanContext).toHaveBeenCalledWith(NOW, {
+      unlockedTrainingDays: 4,
+      weekStart: '2026-10-26',
+    });
     expect(jest.mocked(insertPlanRevision).mock.calls[0][1]).toMatchObject({
       trigger: 'CHANGE',
       effectiveFrom: '2026-10-28',
@@ -430,7 +440,10 @@ describe('training-days progression (ADR-P040 D11)', () => {
 
   it('carries an unanswered proposal into a revision made for another change', async () => {
     await regenerateCurrentWeek(saved({ notes: [proposal] }), ['equipment'], NOW);
-    expect(gatherPlanContext).toHaveBeenCalledWith(NOW, { unlockedTrainingDays: 3 });
+    expect(gatherPlanContext).toHaveBeenCalledWith(NOW, {
+      unlockedTrainingDays: 3,
+      weekStart: '2026-10-26',
+    });
     expect(jest.mocked(insertPlanRevision).mock.calls[0][1].notes).toEqual([
       { code: 'plan.changed.equipment' },
       proposal,

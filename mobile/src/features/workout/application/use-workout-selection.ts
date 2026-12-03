@@ -1,9 +1,11 @@
 import { useEffect, useMemo } from 'react';
 
 import { useDashboardStore } from '@/features/dashboard/application/dashboard.store';
+import { isoWeekStart } from '@/features/icoach/domain/progress-analysis';
 import { useProfileStore } from '@/features/profile/application/profile.store';
 import { useWeeklyPlanStore } from '@/features/weekly-plan/application/weekly-plan.store';
 import { planAsRoutine } from '@/features/weekly-plan/domain/plan-routine';
+import { useLocalDay } from '@/shared/application/local-day';
 import { useEntitlementAccess } from '@/shared/application/use-entitlement-access';
 
 import { selectWorkoutRoutine, type WorkoutRoutineSelection } from './workout-routine.service';
@@ -33,6 +35,11 @@ export function useWorkoutSelection(): WorkoutSelectionState {
   const entitlement = useEntitlementAccess();
   const generationAllowed = entitlement.mode === 'unregulated' || entitlement.mode === 'active';
   const planRevisions = useWeeklyPlanStore((state) => state.revisions);
+  const today = useLocalDay((state) => state.today);
+  // `icoach-workout-rules@1.4.0`: the live routine is for the saved week, so
+  // its progression rules name the same rotated exercises; this week's
+  // Monday until a plan is saved.
+  const weekStart = planRevisions.at(-1)?.weekStart ?? isoWeekStart(today);
 
   useEffect(() => {
     if (dashboardStatus === 'idle') void refreshDashboard();
@@ -50,9 +57,10 @@ export function useWorkoutSelection(): WorkoutSelectionState {
             sessionDurationMins: profile.sessionDurationMins,
             // ADR-P031 W-4D: the assessment's own exclusion set, not `[]`.
             excludedMovements: assessment?.assessment.training.excludedMovements ?? [],
+            weekStart,
           })
         : ({ status: 'gap' } satisfies WorkoutRoutineSelection),
-    [assessment, generationAllowed, profile],
+    [assessment, generationAllowed, profile, weekStart],
   );
   const selection = useMemo<WorkoutRoutineSelection>(() => {
     const saved = generationAllowed ? planAsRoutine(planRevisions) : null;

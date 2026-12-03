@@ -163,7 +163,7 @@ export async function ensureCurrentWeekPlan(now: Date = new Date()): Promise<Cur
   const daysLastWeek = lastWeek.at(-1)?.plan.inputs.trainingDays;
   const gathered = await gatherPlanContext(
     now,
-    daysLastWeek !== undefined ? { unlockedTrainingDays: daysLastWeek } : {},
+    daysLastWeek !== undefined ? { unlockedTrainingDays: daysLastWeek, weekStart } : { weekStart },
   );
   if (gathered.status !== 'ready')
     return gathered.status === 'gap' ? { status: 'gap' } : { status: 'error' };
@@ -226,7 +226,10 @@ export async function pendingPlanChanges(
   now: Date = new Date(),
 ): Promise<PlanChange[]> {
   const daysInForce = current.plan.inputs.trainingDays;
-  const gathered = await gatherPlanContext(now, { unlockedTrainingDays: daysInForce });
+  const gathered = await gatherPlanContext(now, {
+    unlockedTrainingDays: daysInForce,
+    weekStart: current.weekStart,
+  });
   if (gathered.status !== 'ready') return [];
   const changes: PlanChange[] = changedPlanInputs(current.plan.inputs, gathered.context.inputs);
   // ADR-P040 Addendum v10-A R6: a weigh-in or evaluation change moved the targets.
@@ -256,6 +259,8 @@ export async function regenerateCurrentWeek(
   const accepted = changes.includes('moreDays') && proposal !== null;
   const gathered = await gatherPlanContext(now, {
     unlockedTrainingDays: accepted ? proposal : daysInForce,
+    // The revision keeps the week's rotation, whatever day it is made.
+    weekStart: current.weekStart,
   });
   if (gathered.status !== 'ready') return null;
   const today = localDateOf(now.toISOString());

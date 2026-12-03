@@ -149,6 +149,13 @@ export interface WorkoutRoutineRequest {
   availableEquipment: readonly TrainingEquipment[];
   /** Neutral movement tokens; must never be populated from dormant medical data. */
   excludedMovements: readonly string[];
+  /**
+   * Whole weeks since a fixed Monday (`weekIndexOf`), from the plan's own week
+   * start, never from the clock inside the generator. It rotates the
+   * exercises from one week to the next; the same week always gets the same
+   * routine.
+   */
+  weekIndex: number;
 }
 
 export type WorkoutScheduleDay =

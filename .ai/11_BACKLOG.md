@@ -10584,6 +10584,34 @@ Owner requirement: "País" on sign-up and Editar perfil (device region, else Rep
 
 ---
 
+## [FEATURE-027] Routines that change week to week
+
+Status: In Review (branch `codex/weekly-routine-rotation`)
+Priority: P1
+Type: Feature
+Owner: Project owner (decisions, merges) · Engineering (delivery)
+Created: 2026-12-03
+Updated: 2026-12-03
+
+### Description
+
+Owner report: the routines repeat every week. Recorded in ADR-P040, Addendum "Weekly rotation and upper/lower split" (`icoach-workout-rules@1.4.0`, `exercise-catalog@0.4.0`). JavaScript only, so it can ship as an OTA update.
+
+### Acceptance Criteria
+
+* [x] `weekIndex` taken from the plan's `weekStart`, rotation deterministic per week
+* [x] No exercise in two sessions in a row within a week when the slot has another option
+* [x] 4+ days alternate upper / lower sessions; 1–3 days stay full body; es/en session names
+* [x] 28 new exercises (Spanish names, existing figures, UUIDv5 ids mirrored in the API seed)
+* [x] Tests: bodyweight 3 days over 4 weeks varies every slot; plank, glute bridge and snow angel in ≤ 50 % of sessions; split alternates; exclusions and injury substitutes still apply
+* [ ] Device check of a 3-day and a 5-day plan across a week change (owner, next tester build or OTA)
+
+### Related Documents
+
+* .ai/12_DECISIONS.md (ADR-P040)
+
+---
+
 ## [FEATURE-018] Staff Backoffice (custom panel at /admin)
 
 Status: In Progress (PR 1 merged 2026-11-24 as #272; image PR #273; PR 2 #274 complete, awaiting owner merge)

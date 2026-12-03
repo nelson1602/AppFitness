@@ -1116,6 +1116,8 @@ export const en = {
   'workout.plan.progression': 'How to progress',
   'workout.plan.session': 'Session',
   'workout.plan.fullBody': 'Full body',
+  'workout.focus.upper': 'Upper body',
+  'workout.focus.lower': 'Lower body',
   'workout.plan.sets': 'sets',
   'workout.demo.squat.cue1': 'Feet shoulder-width apart',
   'workout.demo.squat.cue2': 'Lower as if sitting into a chair',
