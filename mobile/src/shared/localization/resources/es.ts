@@ -1547,6 +1547,9 @@ export const es = {
   'nutrition.rebalance.skip': 'Omitir',
   'nutrition.rebalance.skipA11y': 'Omitir {meal} hoy',
   'nutrition.rebalance.skipped': 'Omitida hoy',
+  // FEATURE-032: undo "Omitir"; the meal is open again.
+  'nutrition.rebalance.unskip': 'Deshacer',
+  'nutrition.rebalance.unskipA11y': 'Deshacer omitir {meal}: vuelve a quedar pendiente',
   'nutrition.rebalance.before': 'antes',
   'nutrition.rebalance.dayAdjusted':
     'Llevas {consumed} de {target}. El iCoach ajustó tus comidas pendientes.',
@@ -2445,6 +2448,11 @@ export const es = {
   'sync.conflicts.field.water_unit': 'Unidad del agua',
   'sync.conflicts.value.waterSource.quick': 'Botón rápido',
   'sync.conflicts.value.waterSource.manual': 'Cantidad escrita',
+  // FEATURE-032: la elección de una comida para un día ("Omitir", "Cambia este plato").
+  'sync.conflicts.record.meal_day_choices': 'Elección de comida',
+  'sync.conflicts.field.slot': 'Comida',
+  'sync.conflicts.field.skipped': 'Omitida',
+  'sync.conflicts.field.swap_dish_id': 'Plato en lugar del plan',
   'sync.conflicts.field.activity_level': 'Nivel de actividad',
   'sync.conflicts.field.affected_areas': 'Zonas del cuerpo a tratar con cuidado',
   'sync.conflicts.field.avg_calories': 'Calorías promedio',

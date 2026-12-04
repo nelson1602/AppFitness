@@ -1,4 +1,5 @@
 import { foodDisplayNameForKey, type AvoidTag, type ServingUnit } from '@/features/nutrition';
+import { DISH_NAME_KEY } from '@/features/nutrition/presentation/dish-name';
 import { COUNTRY_LABEL_KEY } from '@/features/profile/presentation/country-label';
 import { AFFECTED_AREA_LABEL_KEY, MOVEMENT_LABEL_KEY } from '@/features/wellness';
 import type {
@@ -174,6 +175,14 @@ const WATER_SOURCE: Readonly<Record<string, TranslationKey>> = {
   MANUAL: 'sync.conflicts.value.waterSource.manual',
 };
 
+/** FEATURE-032: the meal a day's choice belongs to, in the plan's own words. */
+const MEAL_SLOT: Readonly<Record<string, TranslationKey>> = {
+  BREAKFAST: 'nutrition.plan.breakfast',
+  LUNCH: 'nutrition.plan.lunch',
+  SNACK: 'nutrition.plan.snack',
+  DINNER: 'nutrition.plan.dinner',
+};
+
 const FIELD_VOCABULARY: Readonly<Record<string, FieldVocabulary>> = {
   gender: { kind: 'controlled', labels: GENDER },
   fitness_level: { kind: 'controlled', labels: FITNESS_LEVEL },
@@ -191,6 +200,10 @@ const FIELD_VOCABULARY: Readonly<Record<string, FieldVocabulary>> = {
   country: { kind: 'controlled', labels: COUNTRY_LABEL_KEY },
   water_unit: { kind: 'controlled', labels: WATER_UNIT },
   source: { kind: 'controlled', labels: WATER_SOURCE },
+  // FEATURE-032: the meal, and the swapped-to dish by its shipped name (an
+  // unknown dish id is withheld, never shown raw).
+  slot: { kind: 'controlled', labels: MEAL_SLOT },
+  swap_dish_id: { kind: 'controlled', labels: DISH_NAME_KEY },
 
   catalog_key: { kind: 'catalogue' },
   catalog_key_snapshot: { kind: 'catalogue' },

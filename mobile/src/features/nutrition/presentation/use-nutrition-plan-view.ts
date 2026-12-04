@@ -252,6 +252,13 @@ export function useNutritionPlanView() {
             void useSkippedMealsStore.getState().skip(shownDay.date as string, slot);
           }
         : null,
+    /** FEATURE-032: undo "Omitir" today; the meal opens again and the rebalance includes it. */
+    onUnskip:
+      !readOnly && shownDay?.isToday && shownDay.date
+        ? (slot: MealSlot) => {
+            void useSkippedMealsStore.getState().unskip(shownDay.date as string, slot);
+          }
+        : null,
   };
 }
 

@@ -25,8 +25,9 @@ import type { ConflictChoice } from '../application/sync-conflicts.store';
  */
 
 /**
- * The 15 registered entity types (ADR-P030 §Decision 12; weekly_plans per
- * ADR-P042; water_logs per ADR-P048 amendment 3). Medical is absent.
+ * The 16 registered entity types (ADR-P030 §Decision 12; weekly_plans per
+ * ADR-P042; water_logs per ADR-P048 amendment 3; meal_day_choices per
+ * FEATURE-032). Medical is absent.
  */
 const RECORD_LABELS: Readonly<Record<string, TranslationKey>> = {
   user_profiles: 'sync.conflicts.record.user_profiles',
@@ -44,10 +45,11 @@ const RECORD_LABELS: Readonly<Record<string, TranslationKey>> = {
   wellness_safety_profiles: 'sync.conflicts.record.wellness_safety_profiles',
   weekly_plans: 'sync.conflicts.record.weekly_plans',
   water_logs: 'sync.conflicts.record.water_logs',
+  meal_day_choices: 'sync.conflicts.record.meal_day_choices',
 };
 
 /**
- * The 85 allow-listed field identifiers — 79 shown plus the 6 excluded ones,
+ * The 88 allow-listed field identifiers — 82 shown plus the 6 excluded ones,
  * because an excluded field still renders a row saying a value exists.
  */
 const FIELD_LABELS: Readonly<Record<string, TranslationKey>> = {
@@ -115,10 +117,13 @@ const FIELD_LABELS: Readonly<Record<string, TranslationKey>> = {
   serving_unit_snapshot: 'sync.conflicts.field.serving_unit_snapshot',
   session_duration_mins: 'sync.conflicts.field.session_duration_mins',
   set_number: 'sync.conflicts.field.set_number',
+  skipped: 'sync.conflicts.field.skipped',
   sleep_hours_baseline: 'sync.conflicts.field.sleep_hours_baseline',
+  slot: 'sync.conflicts.field.slot',
   source: 'sync.conflicts.field.source',
   started_at: 'sync.conflicts.field.started_at',
   stress_level_baseline: 'sync.conflicts.field.stress_level_baseline',
+  swap_dish_id: 'sync.conflicts.field.swap_dish_id',
   target_calories: 'sync.conflicts.field.target_calories',
   target_carbs_g: 'sync.conflicts.field.target_carbs_g',
   target_date: 'sync.conflicts.field.target_date',

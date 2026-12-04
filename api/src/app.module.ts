@@ -17,6 +17,7 @@ import { NutritionModule } from './modules/nutrition/nutrition.module';
 import { ProgressModule } from './modules/progress/progress.module';
 import { WeeklyPlansModule } from './modules/weekly-plans/weekly-plans.module';
 import { WaterModule } from './modules/water/water.module';
+import { MealDayChoicesModule } from './modules/meal-day-choices/meal-day-choices.module';
 import { SubscriptionModule } from './modules/subscriptions/subscription.module';
 import { SyncModule } from './modules/sync/sync.module';
 import { UsersModule } from './modules/users/users.module';
@@ -56,6 +57,7 @@ import { WorkoutModule } from './modules/workout/workout.module';
     ProgressModule,
     WeeklyPlansModule,
     WaterModule,
+    MealDayChoicesModule,
     WellnessModule,
     SubscriptionModule,
     // Staff backoffice (ADR-P049). Off (503) unless its secrets are set.

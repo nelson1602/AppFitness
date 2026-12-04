@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 
 import { getSession } from '@/features/authentication';
+import { useDashboardStore } from '@/features/dashboard/application/dashboard.store';
 import { useCarryOver } from '@/features/dashboard/application/use-carry-over';
 import { useTodayTargets } from '@/features/dashboard/application/use-today-targets';
 import { useProfileStore } from '@/features/profile/application/profile.store';
@@ -80,11 +81,14 @@ export function useTodayRebalance(): TodayRebalance | null {
   const userId = getSession()?.user.id ?? null;
   // ADR-P034 Amendment A: without access the plan shows as saved, unadjusted.
   const readOnly = useIsReadOnly();
+  // FEATURE-032: skips and swaps are synced; each finished sync re-reads them,
+  // so a choice made on another phone shows here too.
+  const lastSyncedAt = useDashboardStore((s) => s.data?.sync.lastSyncedAt ?? null);
 
   useEffect(() => {
     void useSkippedMealsStore.getState().load(today);
     void useMealSwapsStore.getState().load(today);
-  }, [today, userId]);
+  }, [today, userId, lastSyncedAt]);
 
   return useMemo(() => {
     if (readOnly) return null;

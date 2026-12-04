@@ -219,6 +219,7 @@ model User {
   bodyWeights               BodyWeight[]
   weeklyPlans               WeeklyPlan[]
   waterLogs                 WaterLog[]
+  mealDayChoices            MealDayChoice[]
   bodyMeasurements          BodyMeasurement[]
   progressSnapshots         ProgressSnapshot[]
   wellnessSafetyProfiles    WellnessSafetyProfile[]
@@ -1214,6 +1215,33 @@ model WaterLog {
   @@index([userId, date], map: "idx_water_logs_user_date")
   @@index([userId, syncSeq], map: "idx_water_logs_user_syncseq")
   @@map("water_logs")
+}
+
+/// FEATURE-032: what the person chose for one meal on one day — "Omitir"
+/// (skipped) and "Cambia este plato" (swap_dish_id). An overlay on the saved
+/// plan; the id is a UUIDv5 of user, day and meal, so one meal has one row.
+model MealDayChoice {
+  id         String   @id @db.Uuid // deterministic (user, date, slot)
+  userId     String   @map("user_id") @db.Uuid
+  date       DateTime @db.Date
+  /// BREAKFAST, LUNCH, SNACK or DINNER.
+  slot       String
+  skipped    Boolean  @default(false)
+  /// The catalogue dish the meal shows instead of the plan's; null = the plan's.
+  swapDishId String?  @map("swap_dish_id")
+
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  version   Int       @default(1)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedBy String?   @map("deleted_by") @db.Uuid
+  syncSeq   BigInt    @default(0) @map("sync_seq")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_meal_day_choices_user")
+
+  @@unique([userId, date, slot], map: "uq_meal_day_choices_user_date_slot")
+  @@index([userId, syncSeq], map: "idx_meal_day_choices_user_syncseq")
+  @@map("meal_day_choices")
 }
 
 // ─── Staff backoffice (ADR-P049) ─────────────────────────────────────────────

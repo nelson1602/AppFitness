@@ -10584,6 +10584,38 @@ Owner requirement: "País" on sign-up and Editar perfil (device region, else Rep
 
 ---
 
+## [FEATURE-032] "Omitir" and "Cambia este plato" synced to the account, with "Deshacer"
+
+Status: In Review (branch `feat/meal-day-choices-sync`)
+Priority: P1
+Type: Feature
+Owner: Project owner (decisions, merges) · Engineering (delivery)
+Created: 2026-12-05
+Updated: 2026-12-05
+
+### Description
+
+Owner decision 2 of FEATURE-031: no local-only data. Skips and dish swaps were kept only on the phone (`app_metadata`), so a reinstall or a second phone lost them. They now live in one synced row per day and meal (`meal_day_choices`), and "Omitir" gets an undo. Recorded in ADR-P053 Amendment 2. **Release order:** API merge and Railway deploy (both environments, migration `20261205120000_meal_day_choices`) before the one OTA that carries FEATURE-031 and this.
+
+### Acceptance Criteria
+
+* [x] API: `meal_day_choices` (user, date, slot, skipped, swap_dish_id, version, soft delete, sync_seq), deterministic id, migration, sync handler, REST `GET`/`PUT`/`DELETE /users/me/meal-day-choices`, auth, paid-write guard, read-only can read
+* [x] Mobile: SQLite migration 013; every skip, undo and swap writes the row and queues it in one transaction; pull restores them on a new phone; stores re-read after each sync
+* [x] "Deshacer" on a meal skipped today reopens it and the rebalance includes it again
+* [x] Existing phone-only skips and swaps move to the account once per account, nothing half-moved, other accounts untouched
+* [x] Conflict review covers the new entity (4 labels, PROPOSED); es/en
+* [x] Tests: API unit, e2e (sync, REST, read-only 402, raw-create equivalence); mobile repository on real SQLite + queue, two-phone sync through the real worker, stores, UI
+* [ ] API merged and deployed to Railway (1e78, 5cfa), healthy, before the OTA (owner gate)
+* [ ] One OTA with FEATURE-031; device check: skip/undo/swap restored on a second phone (owner)
+
+### Related Documents
+
+* .ai/12_DECISIONS.md (ADR-P053 Amendment 2)
+* docs/design/README.md
+* docs/legal/DATA_INVENTORY.md
+
+---
+
 ## [FEATURE-031] "Registrar lo que comí": a meal entered food by food replaces the suggestion
 
 Status: In Review (branch `feat/meal-log-what-i-ate`)

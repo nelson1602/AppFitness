@@ -36,7 +36,7 @@ describe('ADR-P030 C-2 source safety boundaries', () => {
     expect(violations).toEqual([]);
   });
 
-  it('uses exactly 16 static, entity-owned PK-conflict inserts', () => {
+  it('uses exactly 17 static, entity-owned PK-conflict inserts', () => {
     const insertedTables: string[] = [];
 
     for (const path of productionTypeScriptFiles(SRC)) {
@@ -66,6 +66,8 @@ describe('ADR-P030 C-2 source safety boundaries', () => {
         'dietary_preferences',
         'exercises',
         'goals',
+        // FEATURE-032: "Omitir" and "Cambia este plato".
+        'meal_day_choices',
         'meal_items',
         // BUG-044: the parents of a logged food.
         'meals',
@@ -83,7 +85,7 @@ describe('ADR-P030 C-2 source safety boundaries', () => {
     );
   });
 
-  it('keeps all 15 public resolution mutations from rewriting an already-reviewed tombstone', () => {
+  it('keeps all 16 public resolution mutations from rewriting an already-reviewed tombstone', () => {
     const guardedSites = productionTypeScriptFiles(SRC)
       .filter((path) => path.endsWith('repository.ts'))
       .flatMap((path) =>
@@ -94,8 +96,8 @@ describe('ADR-P030 C-2 source safety boundaries', () => {
         ),
       );
 
-    // ADR-P048 amendment 3 added water_logs.
-    expect(guardedSites).toHaveLength(15);
+    // ADR-P048 amendment 3 added water_logs; FEATURE-032 meal_day_choices.
+    expect(guardedSites).toHaveLength(16);
     expect(
       isAlreadySatisfiedDelete({
         operation: SyncOperationType.DELETE,

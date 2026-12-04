@@ -11,6 +11,8 @@ import { GoalRepositoryPort } from './../src/modules/users/domain/goal.repositor
 import { ProfileRepositoryPort } from './../src/modules/users/domain/profile.repository';
 import { PROFILE_DEFAULTS } from './../src/modules/users/domain/profile.types';
 import { WaterLogRepositoryPort } from './../src/modules/water/domain/water-log.repository';
+import { MealDayChoiceRepositoryPort } from './../src/modules/meal-day-choices/domain/meal-day-choice.repository';
+import { mealDayChoiceIdFor } from './../src/modules/meal-day-choices/domain/meal-day-choice.types';
 import { WellnessRepositoryPort } from './../src/modules/wellness/domain/wellness.repository';
 import { WorkoutRepositoryPort } from './../src/modules/workout/domain/workout.repository';
 
@@ -91,6 +93,7 @@ describe('ADR-P030 C-2 — raw CREATE vs Prisma create field equivalence', () =>
   let wellness: WellnessRepositoryPort;
   let workout: WorkoutRepositoryPort;
   let water: WaterLogRepositoryPort;
+  let choices: MealDayChoiceRepositoryPort;
   let userId: string;
   /**
    * `user_profiles.user_id` is UNIQUE, so the raw row and the Prisma row cannot
@@ -125,6 +128,7 @@ describe('ADR-P030 C-2 — raw CREATE vs Prisma create field equivalence', () =>
     wellness = moduleRef.get(WellnessRepositoryPort);
     workout = moduleRef.get(WorkoutRepositoryPort);
     water = moduleRef.get(WaterLogRepositoryPort);
+    choices = moduleRef.get(MealDayChoiceRepositoryPort);
 
     userId = await createUser();
     otherUserId = await createUser();
@@ -585,6 +589,67 @@ describe('ADR-P030 C-2 — raw CREATE vs Prisma create field equivalence', () =>
         return { affected, ml: row.ml };
       });
       expect(second).toEqual({ affected: 0, ml: 300 });
+    });
+  });
+
+  describe('meal_day_choices (FEATURE-032)', () => {
+    it('writes the same columns, defaults and trigger values as Prisma', async () => {
+      const date = new Date('2026-12-05T00:00:00.000Z');
+      const rawId = mealDayChoiceIdFor(userId, '2026-12-05', 'LUNCH');
+      const prismaId = mealDayChoiceIdFor(userId, '2026-12-05', 'DINNER');
+      const affected = await prisma.$transaction((tx) =>
+        choices.create(tx, userId, rawId, {
+          date,
+          slot: 'LUNCH',
+          skipped: true,
+          swapDishId: 'mangu_salami',
+        }),
+      );
+      expect(affected).toBe(1);
+      await prisma.mealDayChoice.create({
+        data: {
+          id: prismaId,
+          userId,
+          date,
+          slot: 'DINNER',
+          skipped: true,
+          swapDishId: 'mangu_salami',
+        },
+      });
+
+      const raw = await prisma.mealDayChoice.findUniqueOrThrow({
+        where: { id: rawId },
+      });
+      const viaPrisma = await prisma.mealDayChoice.findUniqueOrThrow({
+        where: { id: prismaId },
+      });
+      // One row per day and meal: the two rows differ by meal only.
+      expectColumnsEqual(raw, viaPrisma, ['slot']);
+      expect(raw.slot).toBe('LUNCH');
+      expect(raw.version).toBe(1);
+      expect(raw.date.toISOString().slice(0, 10)).toBe('2026-12-05');
+      expect(raw.syncSeq).toBeGreaterThan(0n);
+      expect(viaPrisma.syncSeq).toBeGreaterThan(raw.syncSeq);
+    });
+
+    it('reports an id collision as 0 without aborting the transaction', async () => {
+      const id = mealDayChoiceIdFor(userId, '2026-12-06', 'SNACK');
+      const input = {
+        date: new Date('2026-12-06T00:00:00.000Z'),
+        slot: 'SNACK' as const,
+        skipped: true,
+        swapDishId: null,
+      };
+      await prisma.$transaction((tx) => choices.create(tx, userId, id, input));
+      const second = await prisma.$transaction(async (tx) => {
+        const affected = await choices.create(tx, userId, id, {
+          ...input,
+          skipped: false,
+        });
+        const row = await tx.mealDayChoice.findUniqueOrThrow({ where: { id } });
+        return { affected, skipped: row.skipped };
+      });
+      expect(second).toEqual({ affected: 0, skipped: true });
     });
   });
 

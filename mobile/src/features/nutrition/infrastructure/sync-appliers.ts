@@ -13,6 +13,11 @@ import {
   repairFoodLogParents,
 } from './food-log-parents';
 import { applyServerMealItem, markMealItemConflict } from './food-log.repository';
+import {
+  applyServerMealDayChoice,
+  markMealDayChoiceConflict,
+  MEAL_DAY_CHOICE_ENTITY,
+} from './meal-day-choices.repository';
 
 /**
  * Pull-side appliers for the server-synced nutrition entities: the parents of a
@@ -51,6 +56,13 @@ export function registerNutritionSyncAppliers(): void {
     entityType: 'dietary_preferences',
     applyServerChange: ({ data, deleted, tx }) => applyServerDietaryPreference(data, deleted, tx),
     markConflict: markDietaryPreferenceConflict,
+  });
+
+  // FEATURE-032: "Omitir" and "Cambia este plato", one row per day and meal.
+  registerApplier({
+    entityType: MEAL_DAY_CHOICE_ENTITY,
+    applyServerChange: ({ data, deleted, tx }) => applyServerMealDayChoice(data, deleted, tx),
+    markConflict: markMealDayChoiceConflict,
   });
 
   // Foods logged before BUG-044 get their parents before the next push.

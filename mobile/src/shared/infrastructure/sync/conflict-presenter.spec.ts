@@ -88,6 +88,8 @@ describe('the allow-list covers exactly the registered entity types', () => {
     'weekly_plans',
     // ADR-P048 amendment 3.
     'water_logs',
+    // FEATURE-032.
+    'meal_day_choices',
   ];
 
   it('presents every registered entity type and nothing more', () => {

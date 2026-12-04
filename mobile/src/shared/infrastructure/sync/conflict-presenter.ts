@@ -228,6 +228,17 @@ const PRESENTERS: Readonly<Record<string, EntityPresenter>> = {
     hidden: [],
     dateBasis: 'date',
   },
+  // FEATURE-032: one meal's choice for one day ("Omitir", "Cambia este plato").
+  meal_day_choices: {
+    fields: [
+      { field: 'date', kind: 'date' },
+      { field: 'slot', kind: 'enum' },
+      { field: 'skipped', kind: 'boolean' },
+      { field: 'swap_dish_id', kind: 'enum' },
+    ],
+    hidden: [],
+    dateBasis: 'date',
+  },
   dietary_preferences: {
     fields: [
       { field: 'exclusion_type', kind: 'enum' },

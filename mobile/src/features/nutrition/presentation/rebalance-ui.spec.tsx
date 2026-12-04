@@ -190,6 +190,41 @@ describe('rebalance on screen (ADR-P040 v10-B)', () => {
     await render(<MealPlanPanel day={today} isDone={eaten} onEaten={jest.fn()} />);
     expect(screen.getByTestId('plan-skipped-3-SNACK')).toHaveTextContent('Omitida hoy');
     expect(screen.queryByTestId('plan-covered-3-SNACK')).toBeNull();
+    // Without an undo handler (read-only, another day) there is no "Deshacer".
+    expect(screen.queryByTestId('plan-unskip-3-SNACK')).toBeNull();
+  });
+
+  // FEATURE-032: "Deshacer" reopens a skipped meal today; the rebalance includes it again.
+  it('offers "Deshacer" on a meal skipped today, and only on it', async () => {
+    const onUnskip = jest.fn();
+    const [today] = withRebalance([DAY], repro(['SNACK']));
+    await render(
+      <MealPlanPanel day={today} isDone={eaten} onEaten={jest.fn()} onUnskip={onUnskip} />,
+    );
+    const undo = screen.getByTestId('plan-unskip-3-SNACK');
+    expect(undo).toHaveTextContent('Deshacer');
+    expect(undo).toHaveProp(
+      'accessibilityLabel',
+      'Deshacer omitir Merienda: vuelve a quedar pendiente',
+    );
+    await fireEvent.press(undo);
+    expect(onUnskip).toHaveBeenCalledWith('SNACK');
+    expect(screen.queryByTestId('plan-unskip-3-LUNCH')).toBeNull();
+
+    // Reopened, the meal is back in the day's rebalance and offers "Omitir" again.
+    const [reopened] = withRebalance([DAY], repro());
+    await render(
+      <MealPlanPanel
+        day={reopened}
+        isDone={eaten}
+        onEaten={jest.fn()}
+        onSkip={jest.fn()}
+        onUnskip={onUnskip}
+      />,
+    );
+    expect(screen.queryByTestId('plan-skipped-3-SNACK')).toBeNull();
+    expect(screen.queryByTestId('plan-unskip-3-SNACK')).toBeNull();
+    expect(screen.getByTestId('plan-skip-3-SNACK')).toBeOnTheScreen();
   });
 
   it.each([

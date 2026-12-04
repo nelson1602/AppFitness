@@ -106,6 +106,14 @@ const ADDED_BY_WATER = [
   'sync.conflicts.value.waterSource.manual',
 ];
 
+/** FEATURE-032: a meal's synced choice for one day ("Omitir", "Cambia este plato"). */
+const ADDED_BY_MEAL_CHOICES = [
+  'sync.conflicts.record.meal_day_choices',
+  'sync.conflicts.field.slot',
+  'sync.conflicts.field.skipped',
+  'sync.conflicts.field.swap_dish_id',
+];
+
 const REMOVED_BY_C6 = ['sync.conflicts.actionNeededTitle', 'sync.conflicts.actionNeededBody'];
 
 describe('the approved C-5 deck reaches both catalogues unchanged', () => {
@@ -115,16 +123,18 @@ describe('the approved C-5 deck reaches both catalogues unchanged', () => {
       !ADDED_BY_C6.includes(row.key) &&
       !ADDED_BY_V8.includes(row.key) &&
       !ADDED_BY_V81.includes(row.key) &&
-      !ADDED_BY_WATER.includes(row.key),
+      !ADDED_BY_WATER.includes(row.key) &&
+      !ADDED_BY_MEAL_CHOICES.includes(row.key),
   );
 
-  it('tabulates 174 rows — 150 surviving C-5 rows, the 7 C-6 added, 8 for v8, 1 for v8.1 and 8 for water', () => {
-    expect(tabulated).toHaveLength(174);
+  it('tabulates 178 rows — 150 surviving C-5 rows, the 7 C-6 added, 8 for v8, 1 for v8.1, 8 for water and 4 for meal choices', () => {
+    expect(tabulated).toHaveLength(178);
     expect(rows).toHaveLength(150);
-    expect(new Set(tabulated.map((row) => row.key)).size).toBe(174);
+    expect(new Set(tabulated.map((row) => row.key)).size).toBe(178);
     expect(tabulated.map((row) => row.key)).toEqual(expect.arrayContaining(ADDED_BY_V8));
     expect(tabulated.map((row) => row.key)).toEqual(expect.arrayContaining(ADDED_BY_V81));
     expect(tabulated.map((row) => row.key)).toEqual(expect.arrayContaining(ADDED_BY_WATER));
+    expect(tabulated.map((row) => row.key)).toEqual(expect.arrayContaining(ADDED_BY_MEAL_CHOICES));
   });
 
   it('tabulates every key C-6 added, separately from the C-5 family', () => {
@@ -149,7 +159,7 @@ describe('the approved C-5 deck reaches both catalogues unchanged', () => {
     const approved = new Set(tabulated.map((row) => row.key));
     const shipped = Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'));
     expect(shipped.filter((key) => !approved.has(key))).toEqual([]);
-    expect(shipped).toHaveLength(174);
+    expect(shipped).toHaveLength(178);
   });
 
   it('ships neither action-needed key in either catalogue', () => {
@@ -273,10 +283,12 @@ describe('catalogue parity', () => {
   // replacing 14 (+39) and 8 conflict labels for it (+8), 2328.
   // ADR-P053 Amendment 1: "Registrar lo que comí" and the meal card's choices
   // and "Ver / editar" (+34, 2362).
-  it('reaches 2362 keys in each language — 1856 shipped plus a 506-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2362);
-    expect(Object.keys(es)).toHaveLength(2362);
-    expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(174);
+  // FEATURE-032: "Deshacer" for "Omitir" (+2) and 4 conflict labels for the
+  // synced meal choice (+4), 2368.
+  it('reaches 2368 keys in each language — 1858 shipped plus a 510-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2368);
+    expect(Object.keys(es)).toHaveLength(2368);
+    expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(178);
   });
 
   it('translates every added key, bar the words that are the same in both', () => {
