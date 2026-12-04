@@ -6,8 +6,12 @@ import { logError } from '@/shared/infrastructure/logging';
 import type { MealSlot } from '../domain/meal-plan';
 import type { MealSwaps } from '../domain/meal-swap';
 import { listMealSwaps, setMealSwap } from '../infrastructure/meal-swaps.repository';
+import { ensureLegacyChoicesMoved } from './legacy-meal-choices';
 
-/** Today's dish swaps ("Cambia este plato", ADR-P053), for the plan and the rebalance. */
+/**
+ * Today's dish swaps ("Cambia este plato", ADR-P053), for the plan and the
+ * rebalance. Synced since FEATURE-032.
+ */
 interface MealSwapsState {
   /** `${userId}|${date}` the swaps belong to. */
   key: string | null;
@@ -23,6 +27,7 @@ export const useMealSwapsStore = create<MealSwapsState>((set, get) => ({
   load: async (date) => {
     try {
       const owner = requireSessionSnapshot();
+      await ensureLegacyChoicesMoved(owner.userId);
       const swaps = await listMealSwaps(owner.userId, date);
       if (isSessionCurrent(owner)) set({ key: `${owner.userId}|${date}`, swaps });
     } catch (error) {
@@ -42,6 +47,7 @@ export const useMealSwapsStore = create<MealSwapsState>((set, get) => ({
       if (isSessionCurrent(owner)) set({ key, swaps });
     } catch (error) {
       logError('nutrition.mealSwaps.swap', error);
+      await get().load(date);
     }
   },
 }));

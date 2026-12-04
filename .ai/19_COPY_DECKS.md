@@ -1396,6 +1396,10 @@ meaning is shared, so the set is deduplicated.
 | `sync.conflicts.field.water_unit` | Water unit | Unidad del agua | **PROPOSED** (ADR-P048 amendment 3) |
 | `sync.conflicts.value.waterSource.quick` | Quick button | Botón rápido | **PROPOSED** (ADR-P048 amendment 3) |
 | `sync.conflicts.value.waterSource.manual` | Typed amount | Cantidad escrita | **PROPOSED** (ADR-P048 amendment 3) |
+| `sync.conflicts.record.meal_day_choices` | Meal choice | Elección de comida | **PROPOSED** (FEATURE-032) |
+| `sync.conflicts.field.slot` | Meal | Comida | **PROPOSED** (FEATURE-032) |
+| `sync.conflicts.field.skipped` | Skipped | Omitida | **PROPOSED** (FEATURE-032) |
+| `sync.conflicts.field.swap_dish_id` | Dish instead of the plan | Plato en lugar del plan | **PROPOSED** (FEATURE-032) |
 | `sync.conflicts.field.weight_kg` | Weight | Peso | **SHIPPED** |
 | `sync.conflicts.field.workout_count` | Workouts | Entrenamientos | **SHIPPED** |
 | `sync.conflicts.field.years_training` | Years training | Años entrenando | **SHIPPED** |

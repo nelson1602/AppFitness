@@ -1,37 +1,32 @@
-import { queryFirst, run } from '@/shared/infrastructure/database';
-
 import type { MealSlot } from '../domain/meal-plan';
+import { changeDayChoice, listDayChoices } from './meal-day-choices.repository';
 
 /**
- * Meals the person chose to skip today ("Omitir", ADR-P040 v10-B). A device
- * preference, not health data: it only hides a pending meal from the day's
- * rebalance, so it is kept locally per account and day and never synced.
+ * Meals the person chose to skip today ("Omitir", ADR-P040 v10-B). Synced to
+ * the account since FEATURE-032: a skip is a field of the day's meal choice
+ * (`meal-day-choices.repository.ts`), so a new phone or a reinstall restores
+ * it, and the undo reopens the meal everywhere.
  */
-const keyOf = (userId: string, date: string): string => `meal-skipped:${userId}:${date}`;
-
-const SLOTS: readonly MealSlot[] = ['BREAKFAST', 'LUNCH', 'SNACK', 'DINNER'];
+const skippedOf = (choices: { slot: MealSlot; skipped: boolean }[]): MealSlot[] =>
+  choices.filter((choice) => choice.skipped).map((choice) => choice.slot);
 
 export async function listSkippedMeals(userId: string, date: string): Promise<MealSlot[]> {
-  const row = await queryFirst<{ value: string }>(`SELECT value FROM app_metadata WHERE key = ?`, [
-    keyOf(userId, date),
-  ]);
-  if (!row) return [];
-  try {
-    const parsed: unknown = JSON.parse(row.value);
-    return Array.isArray(parsed)
-      ? SLOTS.filter((slot) => (parsed as unknown[]).includes(slot))
-      : [];
-  } catch {
-    return [];
-  }
+  return skippedOf(await listDayChoices(userId, date));
 }
 
 export async function skipMeal(userId: string, date: string, slot: MealSlot): Promise<MealSlot[]> {
-  const current = await listSkippedMeals(userId, date);
-  const next = SLOTS.filter((candidate) => candidate === slot || current.includes(candidate));
-  await run(`INSERT OR REPLACE INTO app_metadata (key, value) VALUES (?, ?)`, [
-    keyOf(userId, date),
-    JSON.stringify(next),
-  ]);
-  return next;
+  return skippedOf(
+    await changeDayChoice(userId, date, slot, (current) => ({ ...current, skipped: true })),
+  );
+}
+
+/** FEATURE-032: "Deshacer" — the meal is open again and the rebalance includes it. */
+export async function unskipMeal(
+  userId: string,
+  date: string,
+  slot: MealSlot,
+): Promise<MealSlot[]> {
+  return skippedOf(
+    await changeDayChoice(userId, date, slot, (current) => ({ ...current, skipped: false })),
+  );
 }

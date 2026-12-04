@@ -254,6 +254,7 @@ function MealRow({
   onEaten,
   onLightOption = null,
   onSkip = null,
+  onUnskip = null,
   onChangeDish = null,
   onLogWhatIAte = null,
   onViewEdit = null,
@@ -267,6 +268,8 @@ function MealRow({
   onEaten: (() => void) | null;
   onLightOption?: (() => void) | null;
   onSkip?: (() => void) | null;
+  /** FEATURE-032: "Deshacer" on a meal skipped today; it opens again. */
+  onUnskip?: (() => void) | null;
   /** ADR-P053: "Elegir otro plato" on an open meal today (opens Pregúntale al Coach). */
   onChangeDish?: (() => void) | null;
   /** ADR-P053 Amendment 1: "Registrar lo que comí" on an open meal today. */
@@ -469,6 +472,20 @@ function MealRow({
           </View>
         </View>
       ) : null}
+      {skipped && onUnskip ? (
+        <View style={[styles.row, { paddingBottom: spacing.xs }]}>
+          <AppButton
+            accessibilityLabel={interpolate(t('nutrition.rebalance.unskipA11y'), {
+              meal: slotLabel,
+            })}
+            onPress={onUnskip}
+            testID={`plan-unskip-${dayIndex}-${meal.slot}`}
+            variant="secondary"
+          >
+            {t('nutrition.rebalance.unskip')}
+          </AppButton>
+        </View>
+      ) : null}
       {(meal.substitutions ?? []).map((substitution, index) => (
         <SubstitutionLine key={`${substitution.from}-${index}`} substitution={substitution} />
       ))}
@@ -593,6 +610,7 @@ export function MealPlanPanel({
   onEaten,
   onLightOption = null,
   onSkip = null,
+  onUnskip = null,
   onChangeDish = null,
   onLogWhatIAte = null,
   onViewEdit = null,
@@ -609,6 +627,8 @@ export function MealPlanPanel({
   onLightOption?: ((slot: MealSlot) => void) | null;
   /** ADR-P040 v10-B: skip a pending meal today. */
   onSkip?: ((slot: MealSlot) => void) | null;
+  /** FEATURE-032: "Deshacer" on a meal skipped today. */
+  onUnskip?: ((slot: MealSlot) => void) | null;
   /** ADR-P053: "Elegir otro plato" on an open meal today. */
   onChangeDish?: ((slot: MealSlot) => void) | null;
   /** ADR-P053 Amendment 1: "Registrar lo que comí" on an open meal today. */
@@ -704,6 +724,7 @@ export function MealPlanPanel({
             onEaten={onEaten && !day.preview && !day.isFuture ? () => onEaten(meal.slot) : null}
             onLightOption={onLightOption && day.isToday ? () => onLightOption(meal.slot) : null}
             onSkip={onSkip && day.isToday ? () => onSkip(meal.slot) : null}
+            onUnskip={onUnskip && day.isToday ? () => onUnskip(meal.slot) : null}
             onChangeDish={onChangeDish && day.isToday ? () => onChangeDish(meal.slot) : null}
             onLogWhatIAte={onLogWhatIAte && day.isToday ? () => onLogWhatIAte(meal.slot) : null}
             onViewEdit={onViewEdit && day.isToday ? () => onViewEdit(meal.slot) : null}

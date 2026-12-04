@@ -308,6 +308,18 @@ export interface WaterLogRow extends SyncedRow {
   logged_at: string;
 }
 
+// ─── Meal day choices (FEATURE-032, migration 013) ──────────────────────────
+
+export interface MealDayChoiceRow extends SyncedRow {
+  /** User-local calendar date (YYYY-MM-DD). */
+  date: string;
+  slot: MealTypeName;
+  /** "Omitir": 1 closes the meal today, 0 leaves it open (SQLite boolean). */
+  skipped: 0 | 1;
+  /** "Cambia este plato": the dish shown instead of the plan's; null = the plan's. */
+  swap_dish_id: string | null;
+}
+
 // ─── Progress ────────────────────────────────────────────────────────────────
 
 export interface BodyWeightRow extends SyncedRow {

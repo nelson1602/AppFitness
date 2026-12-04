@@ -16433,6 +16433,18 @@ The owner asked that a meal's "Cambiar" also take what the person actually ate, 
 3. **Saving.** New foods, new portions and removals of one meal are written in **one local transaction**, each with its queued sync op (`saveMealEntry`), so a half-saved meal never exists. New foods carry no plan link, so the meal becomes "Registrado" (ADR-P040 Addendum BUG-056) and syncs through the existing `meal_items` handler; an allergy blocks the whole save (ADR-P040 D4). Removing every food reopens the meal.
 4. **Coach (O1).** No new adjustment rule. While meals are still open today, `meal-rebalance` re-plans them as soon as the log reloads; the screen says which meals it adjusted, or that the day is covered, plus any kcal no meal can take today. When no meal is left, the day-to-day carry-over (`carry-over@1.1.0`) decides: a day over always moves to the next days (C2); a day under only when it looks complete (C3, now the shared `looksComplete`); within 5 % of the target the day is on target. The sentence after saving says which of these applies.
 
+### Amendment 2 — "Omitir" and "Cambia este plato" synced, with "Deshacer" (FEATURE-032, 2026-12-05)
+
+Status: Proposed with FEATURE-032; the owner accepts it by merging that PR (plan approved 2026-12-05: one row per meal; undo for "Omitir" added in the same PR). It replaces item 4's "phone-only, never synced" and ADR-P040 Addendum v10-B B2's "kept locally".
+
+The owner asked for no data that lives only on the phone: a skip or a swap must survive a reinstall and appear on a second phone.
+
+1. **Model.** API table `meal_day_choices` (Prisma migration `20261205120000_meal_day_choices`) and SQLite migration 013: one row per person, day and meal with `skipped` and `swap_dish_id` (NULL = the plan's dish), plus the usual sync columns (version, soft delete, `sync_seq` trigger), erased with the account. The id is a UUIDv5 of user, day and meal (namespace `a6fbb317-99f0-486b-9a1a-07b32abeb92b`, fixed forever, the same on the phone and the server); the server rejects a CREATE under any other id, and a unique (user, date, meal) is the backstop. The dish catalogue lives in the app, so the server checks the dish id's form only.
+2. **Sync.** A `meal_day_choices` handler on the ADR-P030 C-2 contract behind the paid-write guard; pull stays open in read-only. A CREATE that finds the same choice (another phone, a retry) is already satisfied; a different one, or a stale UPDATE, is an ordinary conflict for the conflict review (entity "Elección de comida", fields Comida, Omitida, Plato en lugar del plan), never a silent overwrite. On the phone each change writes the row and queues it in one transaction, marked sensitive. REST, same rules: `GET /users/me/meal-day-choices?from&to` (read-only allowed), `PUT` and `DELETE /users/me/meal-day-choices/:date/:slot` (guarded, versioned).
+3. **Undo "Omitir".** A meal skipped today shows "Deshacer": `skipped` goes back to false, the meal is open again and today's rebalance includes it at once. The undo syncs like the skip.
+4. **Choices kept on the phone before this change** (`app_metadata` keys `meal-skipped:<user>:<date>` and `meal-swaps:<user>:<date>`) move to the table once per account, the first time either store loads: every day, in one transaction that also deletes the keys, so a failure (read-only refuses the queued write) keeps every key for the next attempt. A meal already pulled from another phone keeps its skip and swap and gains the ones it lacks. Other accounts' keys wait for their account.
+5. **Real time.** Both stores re-read after every finished sync, so a choice made on another phone reaches Nutrición, the rebalance and the reminders.
+
 ---
 
 ## ADR-P052 — Sunday Coach Report (Weekly Report, Pro)

@@ -241,6 +241,30 @@ describe('Entitlement enforcement (e2e, provider enabled)', () => {
     expect(await prisma.waterLog.count({ where: { userId } })).toBe(0);
   });
 
+  // FEATURE-032: read-only reads its meal choices and cannot write them.
+  it('keeps meal day choices readable and refuses their writes without access', async () => {
+    await setMirror(false, null);
+    const server = app.getHttpServer();
+    const auth = { Authorization: `Bearer ${accessToken}` };
+
+    await request(server)
+      .get('/users/me/meal-day-choices')
+      .query({ from: '2026-12-01', to: '2026-12-05' })
+      .set(auth)
+      .expect(200);
+    await request(server)
+      .put('/users/me/meal-day-choices/2026-12-05/LUNCH')
+      .set(auth)
+      .send({ skipped: true, swapDishId: null })
+      .expect(402);
+    await request(server)
+      .delete('/users/me/meal-day-choices/2026-12-05/LUNCH')
+      .query({ version: 1 })
+      .set(auth)
+      .expect(402);
+    expect(await prisma.mealDayChoice.count({ where: { userId } })).toBe(0);
+  });
+
   // ADR-P034 Amendment A (FEATURE-023 S-F): the server-recorded app trial.
   it('lets a new account through during its app trial, and reports the trial', async () => {
     const trialing = await register('trialing');

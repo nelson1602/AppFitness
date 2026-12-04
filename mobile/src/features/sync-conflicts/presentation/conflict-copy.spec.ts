@@ -57,9 +57,9 @@ function presenterFields(): string[] {
 const catalogue = en as Record<string, string>;
 
 describe('record labels cover exactly the registered entity types', () => {
-  // water_logs joined with ADR-P048 amendment 3.
-  it('labels all 15, and only those', () => {
-    expect(SUPPORTED_PRESENTER_ENTITY_TYPES).toHaveLength(15);
+  // water_logs joined with ADR-P048 amendment 3, meal_day_choices with FEATURE-032.
+  it('labels all 16, and only those', () => {
+    expect(SUPPORTED_PRESENTER_ENTITY_TYPES).toHaveLength(16);
     for (const entityKind of SUPPORTED_PRESENTER_ENTITY_TYPES) {
       const key = recordLabel(entityKind);
       expect(key).toBe(`sync.conflicts.record.${entityKind}`);
@@ -72,7 +72,7 @@ describe('record labels cover exactly the registered entity types', () => {
     const labelled = Object.keys(catalogue)
       .filter((key) => key.startsWith('sync.conflicts.record.'))
       .map((key) => key.replace('sync.conflicts.record.', ''));
-    expect(labelled).toHaveLength(15);
+    expect(labelled).toHaveLength(16);
     expect(labelled.filter((entityKind) => !registered.has(entityKind))).toEqual([]);
   });
 
@@ -90,9 +90,10 @@ describe('record labels cover exactly the registered entity types', () => {
 describe('field labels cover exactly the allow-listed identifiers', () => {
   const fields = presenterFields();
 
-  // ml, source, logged_at, water_goal_ml and water_unit joined with ADR-P048 amendment 3.
-  it('labels all 85, and only those', () => {
-    expect(fields).toHaveLength(85);
+  // ml, source, logged_at, water_goal_ml and water_unit joined with ADR-P048 amendment 3;
+  // slot, skipped and swap_dish_id with FEATURE-032.
+  it('labels all 88, and only those', () => {
+    expect(fields).toHaveLength(88);
     for (const field of fields) {
       const key = fieldLabel(field);
       expect(key).toBe(`sync.conflicts.field.${field}`);
@@ -105,7 +106,7 @@ describe('field labels cover exactly the allow-listed identifiers', () => {
     const labelled = Object.keys(catalogue)
       .filter((key) => key.startsWith('sync.conflicts.field.'))
       .map((key) => key.replace('sync.conflicts.field.', ''));
-    expect(labelled).toHaveLength(85);
+    expect(labelled).toHaveLength(88);
     expect(labelled.filter((field) => !allowed.has(field))).toEqual([]);
   });
 

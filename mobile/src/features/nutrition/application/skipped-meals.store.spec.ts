@@ -1,18 +1,36 @@
+import { ensureLegacyChoicesMoved } from './legacy-meal-choices';
 import { useSkippedMealsStore } from './skipped-meals.store';
-import { listSkippedMeals, skipMeal } from '../infrastructure/skipped-meals.repository';
 
-const mockMeta = new Map<string, string>();
+/** The synced table, faked in memory: `${user}|${date}` → skipped slots. */
+const ORDER = ['BREAKFAST', 'LUNCH', 'SNACK', 'DINNER'];
+const mockTable = new Map<string, Set<string>>();
 let mockUser = 'user-a';
 let mockCurrent = true;
+let mockFailWrite = false;
 
-jest.mock('@/shared/infrastructure/database', () => ({
-  queryFirst: jest.fn((_sql: string, [key]: string[]) =>
-    Promise.resolve(mockMeta.has(key) ? { value: mockMeta.get(key) } : null),
-  ),
-  run: jest.fn((_sql: string, [key, value]: string[]) => {
-    mockMeta.set(key, value);
-    return Promise.resolve({ changes: 1, lastInsertRowId: 0 });
-  }),
+jest.mock('../infrastructure/skipped-meals.repository', () => {
+  const read = (key: string) => ORDER.filter((slot) => mockTable.get(key)?.has(slot));
+  const write = (user: string, date: string, slot: string, skipped: boolean) => {
+    if (mockFailWrite) return Promise.reject(new Error('Subscription required'));
+    const key = `${user}|${date}`;
+    const set = mockTable.get(key) ?? new Set<string>();
+    if (skipped) set.add(slot);
+    else set.delete(slot);
+    mockTable.set(key, set);
+    return Promise.resolve(read(key));
+  };
+  return {
+    listSkippedMeals: jest.fn((user: string, date: string) =>
+      Promise.resolve(read(`${user}|${date}`)),
+    ),
+    skipMeal: jest.fn((user: string, date: string, slot: string) => write(user, date, slot, true)),
+    unskipMeal: jest.fn((user: string, date: string, slot: string) =>
+      write(user, date, slot, false),
+    ),
+  };
+});
+jest.mock('./legacy-meal-choices', () => ({
+  ensureLegacyChoicesMoved: jest.fn(() => Promise.resolve()),
 }));
 jest.mock('@/features/authentication', () => ({
   requireSessionSnapshot: () => ({ userId: mockUser }),
@@ -23,31 +41,16 @@ jest.mock('@/shared/infrastructure/logging', () => ({ logError: jest.fn() }));
 const DAY = '2026-11-11';
 
 beforeEach(() => {
-  mockMeta.clear();
+  jest.clearAllMocks();
+  mockTable.clear();
   mockUser = 'user-a';
   mockCurrent = true;
+  mockFailWrite = false;
   useSkippedMealsStore.setState({ key: null, slots: [] });
 });
 
-/** "Omitir" (ADR-P040 v10-B): a per-account, per-day device preference. */
+/** "Omitir" (ADR-P040 v10-B), per account and day, synced with an undo (FEATURE-032). */
 describe('skipped meals', () => {
-  it('keeps the skipped slots per account and day, in meal order, once each', async () => {
-    await skipMeal('user-a', DAY, 'DINNER');
-    await skipMeal('user-a', DAY, 'SNACK');
-    await skipMeal('user-a', DAY, 'SNACK');
-
-    await expect(listSkippedMeals('user-a', DAY)).resolves.toEqual(['SNACK', 'DINNER']);
-    await expect(listSkippedMeals('user-b', DAY)).resolves.toEqual([]);
-    await expect(listSkippedMeals('user-a', '2026-11-12')).resolves.toEqual([]);
-  });
-
-  it('reads a damaged value as nothing skipped', async () => {
-    mockMeta.set(`meal-skipped:user-a:${DAY}`, 'not json');
-    await expect(listSkippedMeals('user-a', DAY)).resolves.toEqual([]);
-    mockMeta.set(`meal-skipped:user-a:${DAY}`, '{"SNACK":true}');
-    await expect(listSkippedMeals('user-a', DAY)).resolves.toEqual([]);
-  });
-
   it('shows a skip at once and keeps it after a reload', async () => {
     await useSkippedMealsStore.getState().skip(DAY, 'SNACK');
     expect(useSkippedMealsStore.getState()).toMatchObject({
@@ -60,8 +63,30 @@ describe('skipped meals', () => {
     expect(useSkippedMealsStore.getState().slots).toEqual(['SNACK']);
   });
 
+  it('"Deshacer" reopens the meal at once and after a reload', async () => {
+    await useSkippedMealsStore.getState().skip(DAY, 'SNACK');
+    await useSkippedMealsStore.getState().skip(DAY, 'LUNCH');
+    await useSkippedMealsStore.getState().unskip(DAY, 'SNACK');
+    expect(useSkippedMealsStore.getState().slots).toEqual(['LUNCH']);
+    useSkippedMealsStore.setState({ key: null, slots: [] });
+    await useSkippedMealsStore.getState().load(DAY);
+    expect(useSkippedMealsStore.getState().slots).toEqual(['LUNCH']);
+  });
+
+  it('moves the phone-only skips of the account before the first read', async () => {
+    await useSkippedMealsStore.getState().load(DAY);
+    expect(ensureLegacyChoicesMoved).toHaveBeenCalledWith('user-a');
+  });
+
+  it('a refused write (read-only) is undone on screen by re-reading the day', async () => {
+    mockFailWrite = true;
+    await useSkippedMealsStore.getState().skip(DAY, 'DINNER');
+    expect(useSkippedMealsStore.getState().slots).toEqual([]);
+  });
+
   it('does not publish another account’s skips after a session change', async () => {
-    await skipMeal('user-a', DAY, 'LUNCH');
+    await useSkippedMealsStore.getState().skip(DAY, 'LUNCH');
+    useSkippedMealsStore.setState({ key: null, slots: [] });
     mockCurrent = false;
     await useSkippedMealsStore.getState().load(DAY);
     expect(useSkippedMealsStore.getState().slots).toEqual([]);
@@ -74,7 +99,9 @@ describe('skipped meals', () => {
     };
     await useSkippedMealsStore.getState().load(DAY);
     await useSkippedMealsStore.getState().skip(DAY, 'SNACK');
+    await useSkippedMealsStore.getState().unskip(DAY, 'SNACK');
     expect(logError).toHaveBeenCalledWith('nutrition.skippedMeals.load', expect.any(Error));
     expect(logError).toHaveBeenCalledWith('nutrition.skippedMeals.skip', expect.any(Error));
+    expect(logError).toHaveBeenCalledWith('nutrition.skippedMeals.unskip', expect.any(Error));
   });
 });

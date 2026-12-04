@@ -1542,6 +1542,9 @@ export const en = {
   'nutrition.rebalance.skip': 'Skip',
   'nutrition.rebalance.skipA11y': 'Skip {meal} today',
   'nutrition.rebalance.skipped': 'Skipped today',
+  // FEATURE-032: undo "Skip"; the meal is open again.
+  'nutrition.rebalance.unskip': 'Undo',
+  'nutrition.rebalance.unskipA11y': 'Undo skipping {meal}: it is open again',
   'nutrition.rebalance.before': 'was',
   'nutrition.rebalance.dayAdjusted':
     "You're at {consumed} of {target}. The iCoach adjusted your pending meals.",
@@ -2420,6 +2423,11 @@ export const en = {
   'sync.conflicts.field.water_unit': 'Water unit',
   'sync.conflicts.value.waterSource.quick': 'Quick button',
   'sync.conflicts.value.waterSource.manual': 'Typed amount',
+  // FEATURE-032: a meal's choice for one day ("Skip", "Change this dish").
+  'sync.conflicts.record.meal_day_choices': 'Meal choice',
+  'sync.conflicts.field.slot': 'Meal',
+  'sync.conflicts.field.skipped': 'Skipped',
+  'sync.conflicts.field.swap_dish_id': 'Dish instead of the plan',
   'sync.conflicts.field.activity_level': 'Activity level',
   'sync.conflicts.field.affected_areas': 'Body areas to treat carefully',
   'sync.conflicts.field.avg_calories': 'Average calories',

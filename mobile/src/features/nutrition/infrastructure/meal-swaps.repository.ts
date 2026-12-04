@@ -1,34 +1,23 @@
-import { queryFirst, run } from '@/shared/infrastructure/database';
-
 import type { MealSlot } from '../domain/meal-plan';
 import type { MealSwaps } from '../domain/meal-swap';
+import { changeDayChoice, listDayChoices, type MealDayChoice } from './meal-day-choices.repository';
 
 /**
- * Dishes the person swapped today with "Cambia este plato" (ADR-P053, owner
- * decision 2). A device preference, like "Omitir": kept locally per account
- * and day and never synced; the saved plan is never edited.
+ * Dishes the person swapped today with "Cambia este plato" (ADR-P053 item 4).
+ * Synced to the account since FEATURE-032: a swap is a field of the day's
+ * meal choice (`meal-day-choices.repository.ts`). The saved plan is never
+ * edited; the swap stays an overlay.
  */
-const keyOf = (userId: string, date: string): string => `meal-swaps:${userId}:${date}`;
-
-const SLOTS: readonly MealSlot[] = ['BREAKFAST', 'LUNCH', 'SNACK', 'DINNER'];
+function swapsOf(choices: readonly MealDayChoice[]): MealSwaps {
+  const swaps: Partial<Record<MealSlot, string>> = {};
+  for (const choice of choices) {
+    if (choice.swapDishId) swaps[choice.slot] = choice.swapDishId;
+  }
+  return swaps;
+}
 
 export async function listMealSwaps(userId: string, date: string): Promise<MealSwaps> {
-  const row = await queryFirst<{ value: string }>(`SELECT value FROM app_metadata WHERE key = ?`, [
-    keyOf(userId, date),
-  ]);
-  if (!row) return {};
-  try {
-    const parsed: unknown = JSON.parse(row.value);
-    if (!parsed || typeof parsed !== 'object') return {};
-    const swaps: Partial<Record<MealSlot, string>> = {};
-    for (const slot of SLOTS) {
-      const dishId = (parsed as Record<string, unknown>)[slot];
-      if (typeof dishId === 'string' && dishId !== '') swaps[slot] = dishId;
-    }
-    return swaps;
-  } catch {
-    return {};
-  }
+  return swapsOf(await listDayChoices(userId, date));
 }
 
 /** Sets (a dish id) or clears (null) the swap of one meal. */
@@ -38,12 +27,7 @@ export async function setMealSwap(
   slot: MealSlot,
   dishId: string | null,
 ): Promise<MealSwaps> {
-  const next: Partial<Record<MealSlot, string>> = { ...(await listMealSwaps(userId, date)) };
-  if (dishId) next[slot] = dishId;
-  else delete next[slot];
-  await run(`INSERT OR REPLACE INTO app_metadata (key, value) VALUES (?, ?)`, [
-    keyOf(userId, date),
-    JSON.stringify(next),
-  ]);
-  return next;
+  return swapsOf(
+    await changeDayChoice(userId, date, slot, (current) => ({ ...current, swapDishId: dishId })),
+  );
 }

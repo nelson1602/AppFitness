@@ -8,7 +8,7 @@ import type { TranslationKey } from '@/shared/localization';
  * meal-rules@1.6.0 replaced four dishes; their keys stay (marked below) so a
  * week saved before the update keeps its names.
  */
-const DISH_NAME_KEY: Readonly<Record<string, TranslationKey>> = {
+export const DISH_NAME_KEY: Readonly<Record<string, TranslationKey>> = {
   mangu_huevo_aguacate: 'nutrition.dish.mangu_huevo_aguacate',
   avena_guineo_canela: 'nutrition.dish.avena_guineo_canela',
   pan_queso_blanco_tomate: 'nutrition.dish.pan_queso_blanco_tomate',
