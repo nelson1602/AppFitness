@@ -154,6 +154,8 @@ export function NutritionTab() {
               onLightOption={view.onLightOption}
               onSkip={view.onSkip}
               onChangeDish={view.onChangeDish}
+              onLogWhatIAte={view.onLogWhatIAte}
+              onViewEdit={view.onViewEdit}
               changeDishDisabled={view.changeDishDisabled}
             />
           ) : null}

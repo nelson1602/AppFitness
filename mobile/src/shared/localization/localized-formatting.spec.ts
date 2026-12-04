@@ -117,6 +117,8 @@ const ACCEPTED_BYPASS: Readonly<Record<string, string>> = {
     "a caller-supplied control beside the label (v11-B: the field's unit dropdown) — a composition slot, not a value",
   'src/features/health-connect/presentation/WatchCard.tsx#WatchCard: fallback':
     'the caller-supplied "Próximamente" card (ADR-P048) — a composition slot, not a value',
+  'src/features/nutrition/presentation/meal-log/use-meal-entry.ts#useMealEntry: nextKey':
+    'the React key of a food added in "Registrar lo que comí" (ADR-P053 Amendment 1) — an identifier, never shown',
   'src/features/profile/presentation/ProfileTab.tsx#Panel: children':
     "the panel's content — a composition slot, not a value",
   'src/features/profile/presentation/ProfileTab.tsx#Panel: right':

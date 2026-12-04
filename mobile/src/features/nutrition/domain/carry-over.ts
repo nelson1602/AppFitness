@@ -118,6 +118,16 @@ interface Queued {
 
 const sum = (queue: readonly Queued[]) => queue.reduce((total, item) => total + item.amount, 0);
 
+/**
+ * C3: a day under counts only when it looks complete — at least
+ * `UNDER_MIN_LOGGED_PCT` % of its target logged, in at least `UNDER_MIN_MEALS`
+ * meal slots. Shared with "Registrar lo que comí" (ADR-P053 Amendment 1), so
+ * the sentence after the day's last meal says what the carry-over will do.
+ */
+export function looksComplete(consumed: number, target: number, meals: number): boolean {
+  return consumed * 100 >= target * UNDER_MIN_LOGGED_PCT && meals >= UNDER_MIN_MEALS;
+}
+
 /** Removes `kcal` (≥ 0) of the queue's sign, oldest first. */
 function consume(queue: Queued[], kcal: number): void {
   let left = kcal;
@@ -210,10 +220,7 @@ export function computeCarryOver(input: CarryOverInput): CarryOver {
     const target = base + adjustment + Math.max(0, Math.round(input.bonusByDate?.[date] ?? 0));
     const consumed = Math.round(day.calories);
     // C3: a day under that does not look complete adds nothing at all.
-    const incompleteUnder =
-      consumed < target &&
-      (consumed * 100 < target * UNDER_MIN_LOGGED_PCT || (day.meals ?? 0) < UNDER_MIN_MEALS);
-    if (incompleteUnder) continue;
+    if (consumed < target && !looksComplete(consumed, target, day.meals ?? 0)) continue;
     if (back === 1) yesterday = { date, consumed, target };
     const left = cancel(queue, target - consumed);
     if (left > 0) {

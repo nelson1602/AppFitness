@@ -229,6 +229,20 @@ export function useNutritionPlanView() {
             router.push({ pathname: '/ask-coach', params: { q: 'swap', slot } });
           }
         : null,
+    /** ADR-P053 Amendment 1: "Registrar lo que comí" opens the meal's food entry. */
+    onLogWhatIAte:
+      shownDay?.isToday && shownDay.date && plan.current
+        ? (slot: MealSlot) => {
+            router.push({ pathname: '/meal-log', params: { slot } });
+          }
+        : null,
+    /** ADR-P053 Amendment 1: "Ver / editar" a closed meal today; read-only shows it locked. */
+    onViewEdit:
+      shownDay?.isToday && shownDay.date
+        ? (slot: MealSlot) => {
+            router.push({ pathname: '/meal-log', params: { slot } });
+          }
+        : null,
     /** Read-only: "Cambiar plato" stays visible but disabled (ADR-P034 Amendment A). */
     changeDishDisabled: !generationAllowed,
     /** v10-B: skip a pending meal today ("Omitir"). */

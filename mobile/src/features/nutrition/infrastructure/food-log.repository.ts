@@ -247,37 +247,45 @@ export async function updateServingCount(
   nowIso: string = new Date().toISOString(),
 ): Promise<LoggedMealItem | null> {
   if (!(servingCount > 0)) throw new Error('serving count must be positive');
-  return inTransaction(async (tx) => {
-    const existing = await queryFirst<MealItemRow>(
-      `SELECT * FROM meal_items WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
-      [id, userId],
-      tx,
-    );
-    if (!existing) return null;
+  return inTransaction((tx) => updateServingIn(userId, id, servingCount, nowIso, tx));
+}
 
-    await run(
-      `UPDATE meal_items SET serving_count = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?`,
-      [servingCount, nowIso, id],
-      tx,
-    );
-    await enqueue(
-      {
-        opId: generateUuid(),
-        userId,
-        entityType: MEAL_ITEM_ENTITY_TYPE,
-        entityId: id,
-        operation: 'UPDATE',
-        payload: { serving_count: servingCount },
-        baseVersion: existing.version,
-        sensitive: true,
-      },
-      nowIso,
-      tx,
-    );
+async function updateServingIn(
+  userId: string,
+  id: string,
+  servingCount: number,
+  nowIso: string,
+  tx: SqlExecutor,
+): Promise<LoggedMealItem | null> {
+  const existing = await queryFirst<MealItemRow>(
+    `SELECT * FROM meal_items WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+    [id, userId],
+    tx,
+  );
+  if (!existing) return null;
 
-    const type = await mealTypeOf(existing.meal_id, tx);
-    return rowToLoggedItem(await mustReadItem(id, tx), type);
-  });
+  await run(
+    `UPDATE meal_items SET serving_count = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?`,
+    [servingCount, nowIso, id],
+    tx,
+  );
+  await enqueue(
+    {
+      opId: generateUuid(),
+      userId,
+      entityType: MEAL_ITEM_ENTITY_TYPE,
+      entityId: id,
+      operation: 'UPDATE',
+      payload: { serving_count: servingCount },
+      baseVersion: existing.version,
+      sensitive: true,
+    },
+    nowIso,
+    tx,
+  );
+
+  const type = await mealTypeOf(existing.meal_id, tx);
+  return rowToLoggedItem(await mustReadItem(id, tx), type);
 }
 
 /** Soft-delete a logged item (history preserved; DELETE enqueued). */
@@ -286,35 +294,84 @@ export async function removeMealItem(
   id: string,
   nowIso: string = new Date().toISOString(),
 ): Promise<void> {
-  await inTransaction(async (tx) => {
-    const existing = await queryFirst<MealItemRow>(
-      `SELECT * FROM meal_items WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
-      [id, userId],
-      tx,
-    );
-    if (!existing) return;
+  await inTransaction((tx) => removeItemIn(userId, id, nowIso, tx));
+}
 
-    await run(
-      `UPDATE meal_items
-         SET deleted_at = ?, deleted_by = ?, updated_at = ?, sync_status = 'pending'
-       WHERE id = ?`,
-      [nowIso, userId, nowIso, id],
-      tx,
-    );
-    await enqueue(
-      {
-        opId: generateUuid(),
+async function removeItemIn(
+  userId: string,
+  id: string,
+  nowIso: string,
+  tx: SqlExecutor,
+): Promise<void> {
+  const existing = await queryFirst<MealItemRow>(
+    `SELECT * FROM meal_items WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+    [id, userId],
+    tx,
+  );
+  if (!existing) return;
+
+  await run(
+    `UPDATE meal_items
+       SET deleted_at = ?, deleted_by = ?, updated_at = ?, sync_status = 'pending'
+     WHERE id = ?`,
+    [nowIso, userId, nowIso, id],
+    tx,
+  );
+  await enqueue(
+    {
+      opId: generateUuid(),
+      userId,
+      entityType: MEAL_ITEM_ENTITY_TYPE,
+      entityId: id,
+      operation: 'DELETE',
+      payload: {},
+      baseVersion: existing.version,
+      sensitive: true,
+    },
+    nowIso,
+    tx,
+  );
+}
+
+/** "Registrar lo que comí": the changes to one meal, saved together. */
+export interface MealEntryChanges {
+  date: string;
+  mealType: MealTypeName;
+  /** New foods, logged outside the plan under this meal. */
+  add: readonly { catalogKey: string; servingCount: number }[];
+  /** Saved foods with a new portion. */
+  update: readonly { id: string; servingCount: number }[];
+  /** Saved foods taken out of the meal. */
+  remove: readonly string[];
+}
+
+/**
+ * ADR-P053 Amendment 1: saves a meal entered food by food in ONE transaction —
+ * new foods, new portions and removals — each with its sync op, so the meal is
+ * either saved as the person left it or not at all. New foods carry no plan
+ * link: the meal becomes "Registrado" and the rebalance re-plans the rest.
+ */
+export async function saveMealEntry(
+  userId: string,
+  changes: MealEntryChanges,
+  nowIso: string = new Date().toISOString(),
+): Promise<void> {
+  for (const line of [...changes.add, ...changes.update]) {
+    if (!(line.servingCount > 0)) throw new Error('serving count must be positive');
+  }
+  await inTransaction(async (tx) => {
+    for (const id of changes.remove) await removeItemIn(userId, id, nowIso, tx);
+    for (const line of changes.update) {
+      await updateServingIn(userId, line.id, line.servingCount, nowIso, tx);
+    }
+    for (const line of changes.add) {
+      await insertLoggedFood(
         userId,
-        entityType: MEAL_ITEM_ENTITY_TYPE,
-        entityId: id,
-        operation: 'DELETE',
-        payload: {},
-        baseVersion: existing.version,
-        sensitive: true,
-      },
-      nowIso,
-      tx,
-    );
+        { date: changes.date, mealType: changes.mealType, ...line },
+        nowIso,
+        tx,
+      );
+    }
   });
 }
 
@@ -559,6 +616,14 @@ function rowToLoggedItem(
     name: row.food_name_snapshot,
     servingCount: row.serving_count,
     serving: { amount: row.serving_amount_snapshot, unit: row.serving_unit_snapshot },
+    gramsPerServing: row.grams_per_serving_snapshot,
+    perServing: {
+      calories: row.calories_per_serving_snapshot,
+      proteinG: row.protein_per_serving_snapshot,
+      carbsG: row.carbs_per_serving_snapshot,
+      fatG: row.fat_per_serving_snapshot,
+      fiberG: row.fiber_per_serving_snapshot,
+    },
     consumed: itemConsumed(snapshot, row.serving_count),
     syncState: syncStateOf(row.sync_status, catalogBlocked),
     planned: row.plan_slot != null,

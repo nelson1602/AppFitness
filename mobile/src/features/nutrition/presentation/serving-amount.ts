@@ -81,6 +81,23 @@ const HOUSEHOLD_PIECES: Readonly<Partial<Record<FoodId, HouseholdPiece>>> = {
   },
 };
 
+/** Grams of one counted piece of a food weighed in grams (a guineo), or null. */
+export function householdPieceGrams(foodId: string): number | null {
+  return Object.prototype.hasOwnProperty.call(HOUSEHOLD_PIECES, foodId)
+    ? (HOUSEHOLD_PIECES[foodId as FoodId]?.grams ?? null)
+    : null;
+}
+
+/** The unit name for an amount of a serving unit ("1 taza", "2 tazas"); null when unknown. */
+export function unitName(
+  unit: string,
+  amount: number,
+  t: (key: TranslationKey) => string,
+): string | null {
+  const label = labelOf(unit);
+  return label ? t(amount > 1 ? label.many : label.one) : null;
+}
+
 /**
  * A dish ingredient's amount: `formatServingAmount`, and for a food people
  * count, how many pieces that is first — "2 guineítos · 236 g" (to the

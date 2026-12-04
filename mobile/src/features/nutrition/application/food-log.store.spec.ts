@@ -9,6 +9,7 @@ import {
   listLoggedItems,
   logFood,
   removeMealItem,
+  saveMealEntry,
   updateServingCount,
 } from '../infrastructure/food-log.repository';
 import { generateMealPlan } from './meal-generator';
@@ -34,6 +35,7 @@ jest.mock('../infrastructure/food-log.repository', () => ({
   logFood: jest.fn(),
   updateServingCount: jest.fn(),
   removeMealItem: jest.fn(),
+  saveMealEntry: jest.fn(),
 }));
 jest.mock('./meal-generator', () => ({ generateMealPlan: jest.fn() }));
 jest.mock('./meal-plan.service', () => ({ selectMealPlan: jest.fn() }));
@@ -425,5 +427,68 @@ describe('food-log store (Slice 4C)', () => {
     mockRunSync.mockRejectedValue(new Error('network'));
     await useFoodLogStore.getState().syncNow();
     expect(useFoodLogStore.getState().sync.state).toBe('error');
+  });
+});
+
+// ADR-P053 Amendment 1: "Registrar lo que comí".
+describe('food-log store — saveMeal', () => {
+  const mockSave = jest.mocked(saveMealEntry);
+
+  it('saves the meal on the loaded day in one call, then reloads', async () => {
+    mockList.mockResolvedValue([loggedItem()]);
+    const saved = await useFoodLogStore.getState().saveMeal({
+      mealType: 'BREAKFAST',
+      add: [{ catalogKey: 'food.green_banana_raw', servingCount: 2.36 }],
+      update: [{ id: 'i1', servingCount: 3 }],
+      remove: ['i2'],
+    });
+    expect(saved).toBe(true);
+    expect(mockSave).toHaveBeenCalledWith('user-1', {
+      date: '2026-07-13',
+      mealType: 'BREAKFAST',
+      add: [{ catalogKey: 'food.green_banana_raw', servingCount: 2.36 }],
+      update: [{ id: 'i1', servingCount: 3 }],
+      remove: ['i2'],
+    });
+    expect(mockList).toHaveBeenCalled();
+    expect(useFoodLogStore.getState().writeError).toBeNull();
+  });
+
+  it('refuses the whole meal when one food is an allergy (ADR-P040 D4)', async () => {
+    const allergy = {
+      id: 'p1',
+      exclusionType: 'avoid_tag',
+      avoidTag: 'nut_allergy',
+      catalogKey: null,
+      kind: 'allergy',
+    } as unknown as Awaited<ReturnType<typeof listActiveDietaryPreferences>>[number];
+    jest.mocked(listActiveDietaryPreferences).mockResolvedValueOnce([allergy]);
+    const saved = await useFoodLogStore.getState().saveMeal({
+      mealType: 'SNACK',
+      add: [
+        { catalogKey: 'food.egg_whole', servingCount: 1 },
+        { catalogKey: 'food.almonds', servingCount: 1 },
+      ],
+      update: [],
+      remove: [],
+    });
+    expect(saved).toBe(false);
+    expect(mockSave).not.toHaveBeenCalled();
+    expect(useFoodLogStore.getState().writeError).toBe('blocked');
+  });
+
+  it('reports a failed save without throwing and keeps the day', async () => {
+    useFoodLogStore.setState({ status: 'ready', items: [loggedItem()] });
+    mockSave.mockRejectedValueOnce(new Error('disk full'));
+    const saved = await useFoodLogStore.getState().saveMeal({
+      mealType: 'LUNCH',
+      add: [{ catalogKey: 'food.egg_whole', servingCount: 1 }],
+      update: [],
+      remove: [],
+    });
+    expect(saved).toBe(false);
+    expect(useFoodLogStore.getState().writeError).toBe('add');
+    expect(useFoodLogStore.getState().items).toHaveLength(1);
+    expect(logError).toHaveBeenCalledWith('nutrition.foodLog.saveMeal', expect.any(Error));
   });
 });

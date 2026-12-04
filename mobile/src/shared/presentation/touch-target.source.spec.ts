@@ -123,7 +123,11 @@ const REGISTRY: Record<string, readonly Rule[]> = {
   // v10 Block B: the custom food's unit choices; each server search result.
   'src/features/nutrition/presentation/food-log/CustomFoodForm.tsx': ['floor-both'],
   'src/features/nutrition/presentation/food-log/RemoteFoodResults.tsx': ['floor'],
-  'src/features/nutrition/presentation/food-log/FoodLogAddForm.tsx': ['floor', 'content'],
+  'src/features/nutrition/presentation/food-log/FoodLogAddForm.tsx': ['floor'],
+  // ADR-P053 Amendment 1: the catalogue results, shared with "Registrar lo que comí".
+  'src/features/nutrition/presentation/food-log/LocalFoodResults.tsx': ['content'],
+  // ADR-P053 Amendment 1: a food's "Quitar" in "Registrar lo que comí".
+  'src/features/nutrition/presentation/meal-log/MealLogScreen.tsx': ['floor-both'],
   'src/features/nutrition/presentation/food-log/ServingStepper.tsx': ['floor-both'],
   'src/features/nutrition/presentation/FoodLogScreen.tsx': ['floor-both'],
   // v8 Block 3 Plan alimentario: the day arrows, each day chip, a meal's
@@ -222,8 +226,9 @@ it('classifies every production Pressable, and only those', () => {
 // ADR-P050: the reminder settings' switch row (one).
 // ADR-P053: a Coach question's header and its "¿Por qué?" (two).
 // BUG-061: the data source's "Detalles técnicos" toggle (one).
-it('counts exactly 61 production Pressables', () => {
-  expect(discovered.reduce((total, { sites }) => total + sites.length, 0)).toBe(61);
+// ADR-P053 Amendment 1: a food's "Quitar" in "Registrar lo que comí" (one).
+it('counts exactly 62 production Pressables', () => {
+  expect(discovered.reduce((total, { sites }) => total + sites.length, 0)).toBe(62);
 });
 
 describe.each(

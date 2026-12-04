@@ -106,6 +106,7 @@ function setState(overrides: Partial<FoodLogState> = {}): void {
     addFood: jest.fn(),
     editServing: jest.fn(),
     removeItem: jest.fn(),
+    saveMeal: jest.fn(),
     syncNow: jest.fn(),
     applyPlannedItems: jest.fn(),
     ...overrides,
