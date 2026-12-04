@@ -10584,6 +10584,33 @@ Owner requirement: "País" on sign-up and Editar perfil (device region, else Rep
 
 ---
 
+## [FEATURE-033] Exercise library search and filter chips
+
+Status: In Review (branch `feat/exercise-library-filters`)
+Priority: P2
+Type: Feature
+Owner: Project owner (decisions, merges) · Engineering (delivery)
+Created: 2026-12-05
+Updated: 2026-12-05
+
+### Description
+
+Owner request: search the exercise library by name and filter by type (Fuerza, Cardio, Resistencia, Movilidad/Flexibilidad, Core), muscle group and equipment. Every catalog exercise has an owner-approved type (`exercise-types@1.0.0`: 43 / 5 / 5 / 8 / 4); a test fails if one is untagged. Presentation only: the synced `category` and the routine generator are unchanged. JS only, ships by EAS Update.
+
+### Acceptance Criteria
+
+* [x] Search by Spanish or English name, ignoring case and accents; your own exercises included
+* [x] Chips: type, muscle group, equipment ("Sin equipo" = bodyweight/none); one per row, rows combined; "Quitar filtros", result count, empty state
+* [x] Every catalog exercise typed; test fails on an untagged or unknown key
+* [x] es/en; domain and screen tests
+* [ ] OTA and device check (owner)
+
+### Related Documents
+
+* docs/design/README.md
+
+---
+
 ## [FEATURE-032] "Omitir" and "Cambia este plato" synced to the account, with "Deshacer"
 
 Status: In Review (branch `feat/meal-day-choices-sync`)
