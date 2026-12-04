@@ -88,6 +88,7 @@ La pestaña activa muestra su nombre; las demás, solo el ícono.
     - Sin Pro (solo lectura) las preguntas se ven pero están desactivadas, con un único "Activar Pro".
   - Resumen de entrenamiento y calorías, evaluación del día (IMC, presión, macros), accesos rápidos y "Próximamente".
 - **Entrenamientos:** semana del iCoach, series que se marcan una por una con descanso de 90 s, y al tocar un ejercicio se despliega la demostración del muñeco con 3 pasos de técnica.
+  - **Biblioteca de ejercicios (FEATURE-033):** búsqueda por nombre (español o inglés, sin importar tildes) y chips por Tipo (Fuerza, Cardio, Resistencia, Movilidad/Flexibilidad, Core), Músculo y Equipo; un chip por fila, las filas se combinan, con "Quitar filtros" y el número de resultados. Cada ejercicio del catálogo tiene un tipo; tus ejercicios usan su categoría.
 - **Nutrición:**
   - Calorías y macros del día, plan de 15 días con barra deslizable y flechas (también fila de días con barra visible).
   - Cada plato muestra sus ingredientes sueltos con cantidad y calorías.

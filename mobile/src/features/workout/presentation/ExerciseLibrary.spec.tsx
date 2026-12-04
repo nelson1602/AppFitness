@@ -371,3 +371,80 @@ describe('ExerciseLibrary', () => {
     expect(screen.queryByText('Add a custom exercise')).toBeNull();
   });
 });
+
+// FEATURE-033: search by name and filter chips by type, muscle and equipment.
+describe('ExerciseLibrary search and filters', () => {
+  const builtInNames = () =>
+    screen.queryAllByLabelText(/^(Built-in exercise|Ejercicio integrado)/).length;
+
+  beforeEach(() => {
+    mockLanguage = 'es';
+    setStore({ customExercises: [customExercise({ name: 'Sentadilla Zercher' })] });
+  });
+
+  it('finds an exercise by its Spanish or English name, ignoring accents and case', async () => {
+    await render(<ExerciseLibrary />);
+    const all = builtInNames();
+    expect(all).toBe(65);
+    await fireEvent.changeText(screen.getByTestId('library-search'), 'sentadilla TRASERA');
+    expect(screen.getByText('Sentadilla trasera')).toBeTruthy();
+    expect(screen.getByTestId('library-result-count')).toHaveTextContent('1 ejercicio');
+
+    await fireEvent.changeText(screen.getByTestId('library-search'), 'back squat');
+    expect(screen.getByText('Sentadilla trasera')).toBeTruthy();
+    // Your own exercises are searched too.
+    await fireEvent.changeText(screen.getByTestId('library-search'), 'zércher');
+    expect(screen.getByText('Sentadilla Zercher')).toBeTruthy();
+    expect(screen.queryByText('Sentadilla trasera')).toBeNull();
+  });
+
+  it('filters by type, and shows the type on each row', async () => {
+    await render(<ExerciseLibrary />);
+    await fireEvent.press(screen.getByTestId('library-type-CORE'));
+    expect(screen.getByTestId('library-result-count')).toHaveTextContent('8 ejercicios');
+    expect(screen.getByText('Plancha frontal')).toBeTruthy();
+    expect(screen.queryByText('Sentadilla trasera')).toBeNull();
+    expect(screen.getByTestId('library-type-CORE')).toHaveProp('accessibilityState', {
+      checked: true,
+      selected: true,
+    });
+    await fireEvent.press(screen.getByTestId('library-type-MOBILITY'));
+    expect(screen.getByTestId('library-result-count')).toHaveTextContent('4 ejercicios');
+    expect(screen.getAllByText(/· Movilidad\/Flexibilidad$/)).toHaveLength(4);
+  });
+
+  it('combines type, muscle and equipment chips, then clears them', async () => {
+    await render(<ExerciseLibrary />);
+    await fireEvent.press(screen.getByTestId('library-type-STRENGTH'));
+    await fireEvent.press(screen.getByTestId('library-muscle-glutes'));
+    await fireEvent.press(screen.getByTestId('library-equipment-bodyweight'));
+    // Glute strength work with no equipment: lunges, bridges, hip thrust…
+    expect(screen.getByText('Puente de glúteos')).toBeTruthy();
+    // A muscle chip hides your own exercises (their muscle is free text).
+    expect(screen.queryByText('Sentadilla Zercher')).toBeNull();
+    expect(screen.queryByText('Sentadilla trasera')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('library-clear-filters'));
+    expect(builtInNames()).toBe(65);
+    expect(screen.getByText('Sentadilla Zercher')).toBeTruthy();
+    expect(screen.queryByTestId('library-result-count')).toBeNull();
+  });
+
+  it('says so when nothing matches', async () => {
+    await render(<ExerciseLibrary />);
+    await fireEvent.changeText(screen.getByTestId('library-search'), 'natación');
+    expect(screen.getByTestId('library-result-count')).toHaveTextContent(
+      'Ningún ejercicio coincide. Prueba otro nombre o quita filtros.',
+    );
+    expect(builtInNames()).toBe(0);
+  });
+
+  it('reads in English', async () => {
+    mockLanguage = 'en';
+    await render(<ExerciseLibrary />);
+    expect(screen.getByTestId('library-type-ENDURANCE')).toHaveTextContent('Endurance');
+    expect(screen.getByTestId('library-equipment-bodyweight')).toHaveTextContent('No equipment');
+    await fireEvent.press(screen.getByTestId('library-type-CARDIO'));
+    expect(screen.getByTestId('library-result-count')).toHaveTextContent('5 exercises');
+  });
+});
