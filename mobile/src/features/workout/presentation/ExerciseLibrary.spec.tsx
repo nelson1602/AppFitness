@@ -398,26 +398,72 @@ describe('ExerciseLibrary search and filters', () => {
     expect(screen.queryByText('Sentadilla trasera')).toBeNull();
   });
 
+  /** Opens a filter dropdown and picks one of its options. */
+  const pick = async (group: string, value: string) => {
+    await fireEvent.press(screen.getByTestId(`library-${group}`));
+    await fireEvent.press(screen.getByTestId(`library-${group}-${value}`));
+  };
+
+  it('shows three dropdowns reading "Todos" until one is picked', async () => {
+    await render(<ExerciseLibrary />);
+    for (const group of ['type', 'muscle', 'equipment']) {
+      expect(screen.getByTestId(`library-${group}-value`)).toHaveTextContent('Todos');
+      expect(screen.queryByTestId(`library-${group}-clear`)).toBeNull();
+      expect(screen.queryByTestId(`library-${group}-sheet`)).toBeNull();
+    }
+    expect(screen.getByTestId('library-type')).toHaveProp('accessibilityLabel', 'Tipo: Todos');
+  });
+
   it('filters by type, and shows the type on each row', async () => {
     await render(<ExerciseLibrary />);
-    await fireEvent.press(screen.getByTestId('library-type-CORE'));
-    expect(screen.getByTestId('library-result-count')).toHaveTextContent('8 ejercicios');
-    expect(screen.getByText('Plancha frontal')).toBeTruthy();
-    expect(screen.queryByText('Sentadilla trasera')).toBeNull();
-    expect(screen.getByTestId('library-type-CORE')).toHaveProp('accessibilityState', {
+    await fireEvent.press(screen.getByTestId('library-type'));
+    expect(screen.getByTestId('library-type-sheet')).toBeTruthy();
+    expect(screen.getByTestId('library-type-all')).toHaveProp('accessibilityState', {
       checked: true,
       selected: true,
     });
-    await fireEvent.press(screen.getByTestId('library-type-MOBILITY'));
+    await fireEvent.press(screen.getByTestId('library-type-CORE'));
+    // Picking closes the sheet and shows the value.
+    expect(screen.queryByTestId('library-type-sheet')).toBeNull();
+    expect(screen.getByTestId('library-type-value')).toHaveTextContent('Core');
+    expect(screen.getByTestId('library-result-count')).toHaveTextContent('8 ejercicios');
+    expect(screen.getByText('Plancha frontal')).toBeTruthy();
+    expect(screen.queryByText('Sentadilla trasera')).toBeNull();
+
+    await pick('type', 'MOBILITY');
     expect(screen.getByTestId('library-result-count')).toHaveTextContent('4 ejercicios');
     expect(screen.getAllByText(/· Movilidad\/Flexibilidad$/)).toHaveLength(4);
   });
 
-  it('combines type, muscle and equipment chips, then clears them', async () => {
+  it('clears one dropdown with one tap on its ✕', async () => {
     await render(<ExerciseLibrary />);
-    await fireEvent.press(screen.getByTestId('library-type-STRENGTH'));
-    await fireEvent.press(screen.getByTestId('library-muscle-glutes'));
-    await fireEvent.press(screen.getByTestId('library-equipment-bodyweight'));
+    await pick('type', 'CORE');
+    await pick('equipment', 'bodyweight');
+    expect(screen.getByTestId('library-type-clear')).toHaveProp(
+      'accessibilityLabel',
+      'Quitar filtro: Tipo',
+    );
+    await fireEvent.press(screen.getByTestId('library-type-clear'));
+    expect(screen.getByTestId('library-type-value')).toHaveTextContent('Todos');
+    expect(screen.queryByTestId('library-type-clear')).toBeNull();
+    // The other dropdown keeps its value.
+    expect(screen.getByTestId('library-equipment-value')).toHaveTextContent('Sin equipo');
+  });
+
+  it('closes the sheet without changing the filter', async () => {
+    await render(<ExerciseLibrary />);
+    await fireEvent.press(screen.getByTestId('library-muscle'));
+    await fireEvent.press(screen.getByTestId('library-muscle-close'));
+    expect(screen.queryByTestId('library-muscle-sheet')).toBeNull();
+    expect(screen.getByTestId('library-muscle-value')).toHaveTextContent('Todos');
+    expect(builtInNames()).toBe(65);
+  });
+
+  it('combines type, muscle and equipment, then clears them', async () => {
+    await render(<ExerciseLibrary />);
+    await pick('type', 'STRENGTH');
+    await pick('muscle', 'glutes');
+    await pick('equipment', 'bodyweight');
     // Glute strength work with no equipment: lunges, bridges, hip thrust…
     expect(screen.getByText('Puente de glúteos')).toBeTruthy();
     // A muscle chip hides your own exercises (their muscle is free text).
@@ -442,9 +488,16 @@ describe('ExerciseLibrary search and filters', () => {
   it('reads in English', async () => {
     mockLanguage = 'en';
     await render(<ExerciseLibrary />);
-    expect(screen.getByTestId('library-type-ENDURANCE')).toHaveTextContent('Endurance');
+    expect(screen.getByTestId('library-type-value')).toHaveTextContent('All');
+    await fireEvent.press(screen.getByTestId('library-equipment'));
     expect(screen.getByTestId('library-equipment-bodyweight')).toHaveTextContent('No equipment');
-    await fireEvent.press(screen.getByTestId('library-type-CARDIO'));
+    await fireEvent.press(screen.getByTestId('library-equipment-close'));
+    await pick('type', 'CARDIO');
+    expect(screen.getByTestId('library-type-value')).toHaveTextContent('Cardio');
     expect(screen.getByTestId('library-result-count')).toHaveTextContent('5 exercises');
+    expect(screen.getByTestId('library-type-clear')).toHaveProp(
+      'accessibilityLabel',
+      'Clear filter: Type',
+    );
   });
 });

@@ -286,9 +286,10 @@ describe('catalogue parity', () => {
   // FEATURE-032: "Deshacer" for "Omitir" (+2) and 4 conflict labels for the
   // synced meal choice (+4), 2368.
   // FEATURE-033: exercise library search, type and equipment chips (+23, 2391).
-  it('reaches 2391 keys in each language — 1881 shipped plus a 510-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2391);
-    expect(Object.keys(es)).toHaveLength(2391);
+  // Then the chips became dropdowns: a one-tap clear and the sheet's close (+2, 2393).
+  it('reaches 2393 keys in each language — 1883 shipped plus a 510-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2393);
+    expect(Object.keys(es)).toHaveLength(2393);
     expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(178);
   });
 

@@ -180,6 +180,9 @@ const REGISTRY: Record<string, readonly Rule[]> = {
   'src/features/health-connect/presentation/HealthSourcePicker.tsx': ['floor', 'floor-both'],
   'src/features/workout/presentation/RoutineBuilder.tsx': ['content', 'content'],
   'src/features/workout/presentation/WorkoutLogScreen.tsx': ['floor', 'content'],
+  // FEATURE-033 follow-up: a library filter dropdown (a third of a full-width
+  // row) and its ✕ clear glyph.
+  'src/features/workout/presentation/ExerciseLibraryFilters.tsx': ['floor', 'floor-both'],
   'src/shared/localization/language-selector.tsx': ['floor'],
   // v11-B: a field's unit dropdown ("kg ▾", at least 48 × 48), then each
   // unit row of its sheet (full width, at least 48 dp tall).
@@ -227,8 +230,8 @@ it('classifies every production Pressable, and only those', () => {
 // ADR-P053: a Coach question's header and its "¿Por qué?" (two).
 // BUG-061: the data source's "Detalles técnicos" toggle (one).
 // ADR-P053 Amendment 1: a food's "Quitar" in "Registrar lo que comí" (one).
-it('counts exactly 62 production Pressables', () => {
-  expect(discovered.reduce((total, { sites }) => total + sites.length, 0)).toBe(62);
+it('counts exactly 64 production Pressables', () => {
+  expect(discovered.reduce((total, { sites }) => total + sites.length, 0)).toBe(64);
 });
 
 describe.each(
