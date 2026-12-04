@@ -41,10 +41,11 @@ import {
   matchFoodExclusion,
   type ExclusionMatch,
 } from '../../domain/dietary-preference-match';
-import type { AvoidTag, FoodItem, ServingUnit } from '../../domain/food-catalog';
+import type { AvoidTag, FoodItem } from '../../domain/food-catalog';
 import { MEAL_SLOTS } from '../../domain/meal-plan';
 import type { FoodSearchResult } from '../../infrastructure/food-search-api';
 import { CustomFoodForm } from './CustomFoodForm';
+import { LocalFoodResults, UNIT_KEY } from './LocalFoodResults';
 import { RemoteFoodResults } from './RemoteFoodResults';
 import { ServingStepper } from './ServingStepper';
 import { useFoodSearch } from './use-food-search';
@@ -72,17 +73,7 @@ const TAG_KEY: Record<AvoidTag, TranslationKey> = {
   fried: 'nutrition.avoid.fried',
 };
 
-const UNIT_KEY: Record<ServingUnit, TranslationKey> = {
-  g: 'nutrition.unit.g',
-  ml: 'nutrition.unit.ml',
-  piece: 'nutrition.unit.piece',
-  cup: 'nutrition.unit.cup',
-  tbsp: 'nutrition.unit.tbsp',
-  tsp: 'nutrition.unit.tsp',
-  slice: 'nutrition.unit.slice',
-};
-
-function ExclusionWarning({ match, foodName }: { match: ExclusionMatch; foodName: string }) {
+export function ExclusionWarning({ match, foodName }: { match: ExclusionMatch; foodName: string }) {
   const { t } = useLocalization();
   const reasons: string[] = [];
   if (match.avoidTags.length > 0) {
@@ -256,49 +247,16 @@ export function FoodLogAddForm({
           }}
         />
 
-        {!selected && results.length > 0 ? (
-          <View style={{ gap: theme.spacing.xs }}>
-            {results.map((food) => {
-              const displayName = nameOf(food, brands[food.id] ?? null);
-              return (
-                <Pressable
-                  key={food.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${t('nutrition.log.choose')} ${displayName}`}
-                  accessibilityState={{ disabled: paidWriteDisabled }}
-                  disabled={paidWriteDisabled}
-                  testID={`food-option-${food.id}`}
-                  onPress={() => {
-                    setSelected(food);
-                    setSelectedBrand(brands[food.id] ?? null);
-                  }}
-                  style={{
-                    opacity: paidWriteDisabled ? DISABLED_OPACITY : 1,
-                    // `outline`, not `divider`: this border is the only thing
-                    // bounding an interactive element, so WCAG 1.4.11's 3:1
-                    // applies. `divider` is exempt only while it stays
-                    // decorative, and measures 1.27:1 light / 1.29:1 dark —
-                    // the escape `.ai/08_UI_UX.md` already names for this case
-                    // ("if a divider ever becomes the sole boundary of an
-                    // interactive element, it must meet 3:1 or an `outline`
-                    // must be used instead"). ADR-P022 Addendum A.
-                    // On the stage the glass hairline bounds it (v8 Block 3).
-                    borderColor: stage ? theme.colors.glassBorder : theme.colors.outline,
-                    borderRadius: theme.radius.medium,
-                    borderWidth: 1,
-                    padding: theme.spacing.md,
-                  }}
-                >
-                  <AppText>{displayName}</AppText>
-                  <AppText variant="caption" tone="muted">
-                    {formatNumber(food.servingSize.amount, language)}{' '}
-                    {t(UNIT_KEY[food.servingSize.unit])} · {formatKcal(food.calories, language)}{' '}
-                    kcal
-                  </AppText>
-                </Pressable>
-              );
-            })}
-          </View>
+        {!selected ? (
+          <LocalFoodResults
+            disabled={paidWriteDisabled}
+            displayName={(food) => nameOf(food, brands[food.id] ?? null)}
+            onChoose={(food) => {
+              setSelected(food);
+              setSelectedBrand(brands[food.id] ?? null);
+            }}
+            results={results}
+          />
         ) : null}
 
         {!selected && !showCustom ? (

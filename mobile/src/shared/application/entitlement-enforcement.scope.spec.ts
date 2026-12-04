@@ -113,6 +113,7 @@ describe('ADR-P034 paid-write enforcement scope', () => {
     'app/wellness-safety-profile.tsx',
     'app/dietary-preferences.tsx',
     'app/food-log.tsx',
+    'app/meal-log.tsx',
     // ADR-P039: the Progreso and Entrenamientos tabs only navigate; the full
     // progress screen and the workout spokes below keep the boundary.
     'app/progress-log.tsx',

@@ -58,6 +58,10 @@ export interface LoggedMealItem {
   /** Editable quantity model (Slice 4A): multiples of one catalog serving. */
   servingCount: number;
   serving: { amount: number; unit: string };
+  /** Gram weight of one serving from the snapshot, when known (ADR-P053 Amendment 1). */
+  gramsPerServing?: number | null;
+  /** Macros of ONE serving from the snapshot, to re-portion an item (ADR-P053 Amendment 1). */
+  perServing?: ConsumedMacros;
   consumed: ConsumedMacros;
   syncState: MealItemSyncState;
   /** Logged through "Lo comí" for a planned meal (ADR-P042 D6); false for extras. */

@@ -20,7 +20,9 @@ import { getById as getCatalogFood } from './food-catalog.service';
 import {
   listLoggedItems,
   logFood,
+  type MealEntryChanges,
   removeMealItem,
+  saveMealEntry,
   updateServingCount,
 } from '../infrastructure/food-log.repository';
 
@@ -71,6 +73,11 @@ export interface FoodLogState {
   addFood: (catalogKey: string, mealType: MealTypeName, servingCount: number) => Promise<void>;
   editServing: (id: string, servingCount: number) => Promise<void>;
   removeItem: (id: string) => Promise<void>;
+  /**
+   * ADR-P053 Amendment 1, "Registrar lo que comí": one meal's new foods, new
+   * portions and removals on the loaded day, saved together. True when saved.
+   */
+  saveMeal: (changes: Omit<MealEntryChanges, 'date'>) => Promise<boolean>;
   /** `retryFailedNow`: a person tapped "Sincronizar ahora" (BUG-054). */
   syncNow: (options?: { retryFailedNow?: boolean }) => Promise<void>;
   /**
@@ -231,6 +238,33 @@ export const useFoodLogStore = create<FoodLogState>((set, get) => ({
       logError('nutrition.foodLog.remove', error);
       if (owner && !isSessionCurrent(owner)) return;
       set({ error: 'That item could not be removed right now.', writeError: 'remove' });
+    }
+  },
+
+  saveMeal: async (changes) => {
+    let owner: SessionSnapshot | null = null;
+    set({ writeError: null });
+    try {
+      owner = requireSessionSnapshot();
+      // ADR-P040 D4: an allergy blocks the whole save, whichever screen asks.
+      const foods = changes.add.flatMap((line) => getCatalogFood(line.catalogKey) ?? []);
+      if (foods.length > 0) {
+        const preferences = await listActiveDietaryPreferences(owner.userId);
+        if (!isSessionCurrent(owner)) return false;
+        if (foods.some((food) => isLoggingBlocked(matchFoodExclusion(food, preferences)))) {
+          set({ writeError: 'blocked' });
+          return false;
+        }
+      }
+      await saveMealEntry(owner.userId, { ...changes, date: get().date });
+      if (!isSessionCurrent(owner)) return false;
+      await get().load();
+      return true;
+    } catch (error) {
+      logError('nutrition.foodLog.saveMeal', error);
+      if (owner && !isSessionCurrent(owner)) return false;
+      set({ error: 'That meal could not be saved right now.', writeError: 'add' });
+      return false;
     }
   },
 

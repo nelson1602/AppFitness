@@ -16418,6 +16418,21 @@ The owner asked for guided Coach questions: no free text and no language model, 
 
 ADR-P031, ADR-P034 (Amendment A), ADR-P040 (D5, Addenda v10-A, v10-B, v11-B), ADR-P042, ADR-P051, FEATURE-026
 
+### Amendment 1 — "Registrar lo que comí" (FEATURE-031, 2026-12-04)
+
+Status: Proposed with FEATURE-031; the owner accepts it by merging that PR (plan approved 2026-12-04: household unit only for foods with no sourced gram weight; skip/swap sync in the next PR).
+
+The owner asked that a meal's "Cambiar" also take what the person actually ate, food by food, so it replaces the suggested meal, syncs, and lets the Coach re-plan the rest of the day.
+
+1. **Entry.** "Cambiar plato" on today's open meals now opens two choices in place: "Elegir otro plato" (item 4's swap question, unchanged) and **"Registrar lo que comí"** (`/meal-log?slot=…`). A meal that is "Comido" or "Registrado" today shows **"Ver / editar"**, which opens the same screen on its saved foods. In read-only "Cambiar plato" stays disabled (item 5) and "Ver / editar" shows the foods locked (route classified `boundary`).
+2. **Entry rule `meal-entry@1.0.0`** (`features/nutrition/domain/meal-entry.ts`), pure and versioned:
+   - **P1 Units.** A food served in ml is entered in ml. Otherwise in grams when one serving's gram weight is known (`unit: 'g'`, or a sourced `grams`, ADR-P013), and in its household unit (unidad, taza, cda., cdta., rebanada, or a counted piece such as the guineo) when it has one. A gram weight is never guessed: the 14 catalogue foods without one (9 cup, 5 tbsp) offer their household unit only (owner decision 1).
+   - **P2 Limits.** Grams and ml 1–2000; household units 0.25–30.
+   - **P3 Totals.** Per-serving macros × servings: kcal whole, macros to 0.1 g, shown live as foods are added.
+   - What is stored is always the synced `meal_items.serving_count` of the catalogue food; grams and household units are views of it. **No schema, API or build change.**
+3. **Saving.** New foods, new portions and removals of one meal are written in **one local transaction**, each with its queued sync op (`saveMealEntry`), so a half-saved meal never exists. New foods carry no plan link, so the meal becomes "Registrado" (ADR-P040 Addendum BUG-056) and syncs through the existing `meal_items` handler; an allergy blocks the whole save (ADR-P040 D4). Removing every food reopens the meal.
+4. **Coach (O1).** No new adjustment rule. While meals are still open today, `meal-rebalance` re-plans them as soon as the log reloads; the screen says which meals it adjusted, or that the day is covered, plus any kcal no meal can take today. When no meal is left, the day-to-day carry-over (`carry-over@1.1.0`) decides: a day over always moves to the next days (C2); a day under only when it looks complete (C3, now the shared `looksComplete`); within 5 % of the target the day is on target. The sentence after saving says which of these applies.
+
 ---
 
 ## ADR-P052 — Sunday Coach Report (Weekly Report, Pro)

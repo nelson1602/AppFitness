@@ -33,6 +33,8 @@ const ROUTES: Record<string, Policy> = {
   'dietary-preferences.tsx': { kind: 'boundary' },
   'exercises.tsx': { kind: 'boundary' },
   'food-log.tsx': { kind: 'boundary' },
+  // ADR-P053 Amendment 1: "Registrar lo que comí"; the saved foods stay visible, locked.
+  'meal-log.tsx': { kind: 'boundary' },
   'goal-edit.tsx': { kind: 'boundary' },
   'profile-edit.tsx': { kind: 'boundary' },
   'progress-log.tsx': { kind: 'boundary' },

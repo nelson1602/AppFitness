@@ -271,9 +271,11 @@ describe('catalogue parity', () => {
   // do-dishes@1.4.0: the names of 32 new meriendas (+32, 2281).
   // ADR-P048 amendment 3: water synced in ml / glasses / oz — 53 water keys
   // replacing 14 (+39) and 8 conflict labels for it (+8), 2328.
-  it('reaches 2328 keys in each language — 1822 shipped plus a 506-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2328);
-    expect(Object.keys(es)).toHaveLength(2328);
+  // ADR-P053 Amendment 1: "Registrar lo que comí" and the meal card's choices
+  // and "Ver / editar" (+34, 2362).
+  it('reaches 2362 keys in each language — 1856 shipped plus a 506-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2362);
+    expect(Object.keys(es)).toHaveLength(2362);
     expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(174);
   });
 

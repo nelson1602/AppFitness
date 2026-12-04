@@ -10584,6 +10584,42 @@ Owner requirement: "País" on sign-up and Editar perfil (device region, else Rep
 
 ---
 
+## [FEATURE-031] "Registrar lo que comí": a meal entered food by food replaces the suggestion
+
+Status: In Review (branch `feat/meal-log-what-i-ate`)
+Priority: P1
+Type: Feature
+Owner: Project owner (decisions, merges) · Engineering (delivery)
+Created: 2026-12-04
+Updated: 2026-12-04
+
+### Description
+
+Owner request: a meal's "Cambiar" also offers "Registrar lo que comí". The person adds foods one by one (catalogue search with Spanish names, a portion in grams or the household unit), sees the running kcal and macros, and saves. The logged meal closes its slot, syncs (no local-only data), and the Coach re-plans today's other meals at once; after the last meal, the difference moves to the next days only when the carry-over rules say so. Saved foods can be edited or removed later. Recorded in ADR-P053 Amendment 1 (`meal-entry@1.0.0`). Mobile only: no API change and no build, so it ships by EAS Update. Example: the Coach suggested tortilla de espinaca + pan integral, the person ate guineos verdes + huevos hervidos.
+
+### Acceptance Criteria
+
+* [x] "Cambiar plato" offers "Elegir otro plato" and "Registrar lo que comí"; read-only keeps it disabled
+* [x] Foods added one by one from the catalogue (plus "Más alimentos" and custom foods), with Spanish names; dietary exclusions warn, allergies block
+* [x] Portion in grams, ml or the household unit; the 14 foods without a sourced gram weight offer the household unit only (owner decision 1); invalid amounts cannot be saved
+* [x] Running total of kcal, protein, carbs and fat, beside the suggested meal's kcal
+* [x] One local transaction per save, each change queued to the existing `meal_items` sync; the meal becomes "Registrado"
+* [x] Today's open meals rebalance in real time; the screen says what the Coach did; after the last meal, carry-over only when advisable (C2 / C3)
+* [x] "Ver / editar" reopens the meal to change portions, remove foods or add one; removing all reopens the meal
+* [x] es/en; domain, repository (real SQLite + sync queue), store and screen tests
+* [ ] Device check, then one OTA together with the skip/swap sync PR (owner)
+
+### Follow-up
+
+* Next PR (owner decision 2): sync "Omitir" and "Cambia este plato" to the API (today `app_metadata` only); Railway deploy before the OTA. One OTA for both.
+
+### Related Documents
+
+* .ai/12_DECISIONS.md (ADR-P053 Amendment 1)
+* docs/design/README.md
+
+---
+
 ## [FEATURE-030] Water logged and synced, in ml, glasses or oz, with or without a watch
 
 Status: In Review (branch `codex/water-glasses`, PR #306)
