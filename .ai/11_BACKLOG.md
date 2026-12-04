@@ -10586,7 +10586,7 @@ Owner requirement: "País" on sign-up and Editar perfil (device region, else Rep
 
 ## [FEATURE-033] Exercise library search and filter chips
 
-Status: In Review (branch `feat/exercise-library-filters`)
+Status: In Review (follow-up branch `feat/exercise-library-dropdowns`; first slice merged in #309, OTA 346e63f5)
 Priority: P2
 Type: Feature
 Owner: Project owner (decisions, merges) · Engineering (delivery)
@@ -10604,6 +10604,7 @@ Owner request: search the exercise library by name and filter by type (Fuerza, C
 * [x] Every catalog exercise typed; test fails on an untagged or unknown key
 * [x] es/en; domain and screen tests
 * [ ] OTA and device check (owner)
+* [x] Follow-up (owner): the three chip rows became three compact dropdowns in one row under the search box, each reading "Todos" until a value is picked, showing the chosen value, with a one-tap ✕ to clear it; same filtering logic
 
 ### Related Documents
 
