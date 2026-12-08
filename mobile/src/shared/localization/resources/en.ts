@@ -1445,6 +1445,8 @@ export const en = {
   'workout.library.filterAll': 'All',
   'workout.library.filterChipA11y': '{group}: {value}',
   'workout.library.clearFilters': 'Clear filters',
+  'workout.library.clearOneA11y': 'Clear filter: {group}',
+  'workout.library.closeFilter': 'Close',
   'workout.library.resultOne': '1 exercise',
   'workout.library.resultMany': '{count} exercises',
   'workout.library.noResults': 'No exercise matches. Try another name or clear the filters.',
