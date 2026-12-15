@@ -18,6 +18,7 @@ export {
   removeRejected,
   readQueuePayload,
   requeueAtEnd,
+  retargetQueuedWrite,
   rewriteQueuedPayload,
 } from './sync-queue';
 export type { UnsyncedRecord } from './sync-queue';
