@@ -3652,6 +3652,30 @@ The owner wants the Coach reminders (water first) to look like a messaging app: 
 
 ---
 
+## [BUG-063] A Pulled Weigh-In Could Silently Delete a Newer Local One
+
+Status: Fixed on fix/body-weight-pull-same-date
+Priority: P1
+Type: Bug
+Owner: Mobile
+Created: 2026-12-15
+Updated: 2026-12-15
+
+### Description
+
+Weigh-ins are one per user and date on the phone and on the server (`UNIQUE(user_id, date)`). When two devices log the same day, the server keeps the first and refuses the other's CREATE. On the next pull, `applyServerBodyWeight` ran `INSERT OR REPLACE`, which deleted the local row of that date (another id) with no conflict and no trace, even when it was the newer weigh-in. Found while checking the owner's report after the BUG-062 OTA; the owner's account was not hit by it.
+
+### Acceptance Criteria
+
+- [x] Latest `updated_at` wins. A newer local weigh-in keeps its values under the server's id, stays pending, and its queued write becomes one UPDATE of the server row (base = the pulled version).
+- [x] A newer server weigh-in replaces the older local one, and the local row's queued ops (which the server can never accept) are dropped.
+- [x] An older server tombstone never erases a newer live local weigh-in.
+- [x] Pulls for other dates are unchanged. Real-SQLite test `body-weight-pull.integration.spec.ts` (3 of its 4 cases failed before the fix).
+- [x] Regression for BUG-062: real-SQLite test of Perfil → "Actualizar evaluación" (weight + goal), then Inicio's reload (`assessment-live.integration.spec.ts`).
+- [ ] Follow-up, not in this fix: the server can hold two active goals for one account (an older one never closed). The phone shows the newest; the server should keep one.
+
+---
+
 ## [BUG-062] "Tu evaluación de hoy" Kept an Older Weight After a New Weigh-In
 
 Status: Fixed on feat/assessment-latest-weight

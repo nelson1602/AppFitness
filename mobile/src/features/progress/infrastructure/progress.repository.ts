@@ -13,7 +13,7 @@ import type {
 } from '@/shared/infrastructure/database/types';
 import { generateUuid } from '@/shared/infrastructure/ids';
 import { openNote, sealNote } from '@/shared/infrastructure/crypto/sealed-note';
-import { enqueue } from '@/shared/infrastructure/sync';
+import { enqueue, retargetQueuedWrite } from '@/shared/infrastructure/sync';
 
 import {
   BODY_MEASUREMENT_ENTITY,
@@ -248,6 +248,25 @@ export async function deleteBodyWeight(
   });
 }
 
+/** True when `local` is a later instant than `server` (both ISO; unreadable → false). */
+function isLater(local: string, server: string | null): boolean {
+  const a = Date.parse(local);
+  const b = server === null ? Number.NaN : Date.parse(server);
+  return Number.isFinite(a) && Number.isFinite(b) && a > b;
+}
+
+/**
+ * Pull side (ADR-0006). One weigh-in per user and date, on both ends, so a
+ * pulled row can meet a local row with ANOTHER id on its date: one logged on
+ * this phone while another device logged the same day. The server can never
+ * accept the local row's CREATE, and a plain `INSERT OR REPLACE` used to delete
+ * it silently, newer or not (BUG-063). The later write now wins, by its
+ * `updated_at`, and nothing newer is lost:
+ *   - local newer: it keeps its values under the server's id, still pending,
+ *     and its queued write becomes one UPDATE of the server's row;
+ *   - server newer: the server row replaces it, and its queued ops go.
+ * A tombstone never erases a newer live local weigh-in.
+ */
 export async function applyServerBodyWeight(
   data: Record<string, unknown>,
   deleted: boolean,
@@ -255,6 +274,60 @@ export async function applyServerBodyWeight(
   tx: SqlExecutor,
 ): Promise<void> {
   const row = data as Record<string, unknown> & { id: string; user_id: string };
+  const serverUpdatedAt = str(row['updated_at']);
+  const serverVersion = Number(row['version'] ?? 1);
+  const sameDay = await queryFirst<BodyWeightRow>(
+    `SELECT * FROM body_weights
+      WHERE user_id = ? AND date = ? AND id != ? AND deleted_at IS NULL AND sync_status != 'synced'`,
+    [row.user_id, str(row['date']), row.id],
+    tx,
+  );
+  if (sameDay) {
+    const nowIso = new Date().toISOString();
+    const localWins = isLater(sameDay.updated_at, serverUpdatedAt);
+    if (localWins && deleted) return;
+    if (localWins) {
+      await run(`DELETE FROM body_weights WHERE id = ?`, [sameDay.id], tx);
+      await run(
+        `INSERT OR REPLACE INTO body_weights
+           (id, user_id, created_at, updated_at, version, sync_status, deleted_at, deleted_by, weight_kg, date, notes)
+         VALUES (?, ?, ?, ?, ?, 'pending', NULL, NULL, ?, ?, ?)`,
+        [
+          row.id,
+          row.user_id,
+          str(row['created_at']) ?? sameDay.created_at,
+          sameDay.updated_at,
+          serverVersion,
+          sameDay.weight_kg,
+          sameDay.date,
+          sameDay.notes,
+        ],
+        tx,
+      );
+    }
+    await retargetQueuedWrite(
+      {
+        userId: row.user_id,
+        entityType: BODY_WEIGHT_ENTITY,
+        fromId: sameDay.id,
+        carry: localWins
+          ? {
+              opId: generateUuid(),
+              toId: row.id,
+              baseVersion: serverVersion,
+              payload: {
+                date: sameDay.date,
+                weight_kg: sameDay.weight_kg,
+                notes: await openNote(sameDay.notes),
+              },
+            }
+          : null,
+      },
+      nowIso,
+      tx,
+    );
+    if (localWins) return;
+  }
   await run(
     `INSERT OR REPLACE INTO body_weights
        (id, user_id, created_at, updated_at, version, sync_status, deleted_at, deleted_by, weight_kg, date, notes)
