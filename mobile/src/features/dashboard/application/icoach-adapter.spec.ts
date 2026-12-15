@@ -354,4 +354,28 @@ describe('buildDashboardAssessment', () => {
       JSON.stringify(withoutAreas.data.assessment),
     );
   });
+
+  it('BUG-062: assesses the latest weight, so a lower weigh-in moves BMI to normal', () => {
+    const assess = (weightKg: number) =>
+      buildDashboardAssessment({
+        profile,
+        activeGoal: null,
+        physicalAssessment: { weightKg, bodyFatPct: null },
+        today: '2026-07-06',
+        wellness: { status: 'absent' },
+      });
+    const before = assess(82);
+    const after = assess(76);
+
+    expect(before.status === 'ready' && after.status === 'ready').toBe(true);
+    if (before.status !== 'ready' || after.status !== 'ready') return;
+    expect(before.data.assessment.bodyComposition.bmiCategory).toBe('OVERWEIGHT');
+    expect(after.data.assessment.bodyComposition.bmiCategory).toBe('NORMAL');
+    expect(after.data.assessment.bodyComposition.bmi).toBeCloseTo(24, 0);
+    expect(after.data.assessment.nutrition.calories).toBeLessThan(
+      before.data.assessment.nutrition.calories,
+    );
+    // Deterministic: the same weight gives the same assessment.
+    expect(JSON.stringify(assess(76))).toBe(JSON.stringify(after));
+  });
 });
