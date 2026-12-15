@@ -13,6 +13,8 @@ beforeEach(() => jest.clearAllMocks());
 const CUSTOM = {
   mealsEnabled: true,
   trainingEnabled: false,
+  checkInsEnabled: true,
+  waterEnabled: true,
   mealTimes: { BREAKFAST: '06:45', LUNCH: '13:00', SNACK: '16:30', DINNER: '20:00' },
   trainingTime: '18:15',
   quietHours: { start: '22:30', end: '06:30' },

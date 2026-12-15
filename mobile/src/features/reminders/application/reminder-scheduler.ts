@@ -1,4 +1,9 @@
 import {
+  planHealthReminders,
+  type HealthReminder,
+  type WaterStatus,
+} from '../domain/health-reminders';
+import {
   planReminders,
   type Reminder,
   type ReminderPlanDay,
@@ -29,6 +34,16 @@ export interface ReminderPlanSnapshot {
   readonly trainedDates: ReadonlySet<string>;
 }
 
+/** What the check-in and water reminders read (the synced local data). */
+export interface HealthSnapshot {
+  readonly lastWeightDate: string | null;
+  readonly evaluationDate: string | null;
+  /** `null` without a water goal the person set. */
+  readonly water: WaterStatus | null;
+}
+
+export type AnyReminder = Reminder | HealthReminder;
+
 export type ReminderAccess =
   | { readonly state: 'allowed'; readonly endsAt: Date | null }
   | { readonly state: 'denied' }
@@ -46,8 +61,10 @@ export interface ReminderSchedulerDeps {
   readSettings(userId: string): Promise<ReminderSettings>;
   /** The loaded plan and what is already done, or `null` while not loaded. */
   planSnapshot(userId: string): ReminderPlanSnapshot | null;
+  /** Weigh-ins, evaluation and water for that account, read afresh (ADR-P050 Amendment 1). */
+  healthSnapshot(userId: string): Promise<HealthSnapshot>;
   labels(): ReminderLabels;
-  copy(reminder: Reminder): { title: string; body: string };
+  copy(reminder: AnyReminder): { title: string; body: string };
   now(): Date;
   report(scope: string, error: unknown): void;
 }
@@ -85,7 +102,9 @@ export function createReminderScheduler(deps: ReminderSchedulerDeps): ReminderSc
       return;
     }
     const settings = await deps.readSettings(userId);
-    if (!settings.mealsEnabled && !settings.trainingEnabled) {
+    const planned = settings.mealsEnabled || settings.trainingEnabled;
+    const health = settings.checkInsEnabled || settings.waterEnabled;
+    if (!planned && !health) {
       await cancelAll();
       return;
     }
@@ -93,17 +112,27 @@ export function createReminderScheduler(deps: ReminderSchedulerDeps): ReminderSc
       await cancelAll();
       return;
     }
-    const snapshot = deps.planSnapshot(userId);
-    if (snapshot === null) return;
+    // Meals and training need the loaded plan; until then nothing changes.
+    const snapshot = planned ? deps.planSnapshot(userId) : null;
+    if (planned && snapshot === null) return;
+    const healthData = health ? await deps.healthSnapshot(userId) : null;
 
-    const reminders = planReminders({
-      settings,
-      days: snapshot.days,
-      closedSlots: snapshot.closedSlots,
-      trainedDates: snapshot.trainedDates,
-      now: deps.now(),
-      accessEndsAt: access.endsAt,
-    });
+    const now = deps.now();
+    const reminders: AnyReminder[] = [
+      ...(snapshot
+        ? planReminders({
+            settings,
+            days: snapshot.days,
+            closedSlots: snapshot.closedSlots,
+            trainedDates: snapshot.trainedDates,
+            now,
+            accessEndsAt: access.endsAt,
+          })
+        : []),
+      ...(healthData
+        ? planHealthReminders({ settings, ...healthData, now, accessEndsAt: access.endsAt })
+        : []),
+    ].sort((a, b) => a.at.getTime() - b.at.getTime() || a.id.localeCompare(b.id));
     // The account may have changed while the settings were read.
     if (deps.currentUserId() !== userId) return;
 

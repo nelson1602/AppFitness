@@ -2,6 +2,7 @@ import { DEFAULT_REMINDER_SETTINGS, type ReminderSettings } from '../domain/remi
 import type { ReminderNotifier } from '../infrastructure/expo-reminder-notifier';
 import {
   createReminderScheduler,
+  type HealthSnapshot,
   type ReminderAccess,
   type ReminderPlanSnapshot,
   type ReminderSchedulerDeps,
@@ -39,6 +40,7 @@ function harness(overrides: Partial<ReminderSchedulerDeps> = {}) {
     access: () => access,
     readSettings: async () => settings,
     planSnapshot: () => snapshot,
+    healthSnapshot: async () => ({ lastWeightDate: null, evaluationDate: null, water: null }),
     labels: () => ({ channelName: 'Recordatorios', ateAction: 'Ya comí' }),
     copy: (r) => ({ title: `title:${r.id}`, body: 'body' }),
     now: () => at('2026-12-07', '06:00'),
@@ -202,5 +204,54 @@ describe('reminder scheduler (ADR-P050 item 3)', () => {
     await scheduler.rebuild();
     expect(notifier.permission).not.toHaveBeenCalled();
     expect(notifier.cancelAll).not.toHaveBeenCalled();
+  });
+});
+
+// ADR-P050 Amendment 1: check-ins and water ride the same schedule.
+describe('reminder scheduler with health-reminders@1.0.0', () => {
+  const HEALTH: HealthSnapshot = {
+    lastWeightDate: '2026-11-25',
+    evaluationDate: '2026-10-10',
+    water: { goalMl: 2000, unit: 'GLASS', todayMl: 0, lastLoggedAt: null },
+  };
+  const ONLY_HEALTH: ReminderSettings = {
+    ...DEFAULT_REMINDER_SETTINGS,
+    checkInsEnabled: true,
+    waterEnabled: true,
+  };
+
+  it('schedules them without a loaded plan when only they are on', async () => {
+    const healthSnapshot = jest.fn(async () => HEALTH);
+    const { scheduler, notifier, set } = harness({ healthSnapshot });
+    set.settings(ONLY_HEALTH);
+    set.snapshot(null);
+    await scheduler.rebuild();
+    const ids = notifier.replaceAll.mock.calls[0][0].map((r) => [r.id, r.kind]);
+    // Weigh-in on 12-10 (15 d), evaluation on 12-09 (60 d), water every day from today.
+    expect(ids).toContainEqual(['weigh-in:2026-12-10', 'weigh-in']);
+    expect(ids).toContainEqual(['evaluation:2026-12-09', 'evaluation']);
+    expect(ids).toContainEqual(['water:2026-12-07', 'water']);
+    expect(healthSnapshot).toHaveBeenCalledWith('u1');
+  });
+
+  it('merges them with meals in one schedule, in time order', async () => {
+    const { scheduler, notifier, set } = harness({ healthSnapshot: async () => HEALTH });
+    set.settings({ ...ON, waterEnabled: true });
+    await scheduler.rebuild();
+    const firstDay = notifier.replaceAll.mock.calls[0][0]
+      .filter((r) => r.date === '2026-12-07')
+      .map((r) => r.id);
+    expect(firstDay).toEqual([
+      'meal:2026-12-07:BREAKFAST',
+      'meal:2026-12-07:LUNCH',
+      'water:2026-12-07',
+    ]);
+  });
+
+  it('does not read them while both switches are off', async () => {
+    const healthSnapshot = jest.fn(async () => HEALTH);
+    const { scheduler } = harness({ healthSnapshot });
+    await scheduler.rebuild();
+    expect(healthSnapshot).not.toHaveBeenCalled();
   });
 });

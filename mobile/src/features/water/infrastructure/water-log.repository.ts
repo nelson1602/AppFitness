@@ -135,6 +135,16 @@ export async function deleteWaterLog(
   });
 }
 
+/** When the latest active drink was logged, any day, or `null` (ADR-P050 Amendment 1). */
+export async function latestWaterLoggedAt(userId: string): Promise<string | null> {
+  const row = await queryFirst<{ logged_at: string }>(
+    `SELECT logged_at FROM water_logs WHERE user_id = ? AND deleted_at IS NULL
+     ORDER BY logged_at DESC LIMIT 1`,
+    [userId],
+  );
+  return row?.logged_at ?? null;
+}
+
 /** The day's drinks, oldest first. */
 export async function listWaterLogs(userId: string, date: string): Promise<WaterLog[]> {
   const rows = await queryAll<WaterLogRow>(

@@ -3608,6 +3608,50 @@ Local notifications at each meal of the plan and on training days, with a "Ya co
 
 ---
 
+## [FEATURE-034] Weigh-in, Evaluation and Water Reminders
+
+Status: Done on feat/health-reminders (JavaScript only, EAS Update)
+Priority: P1
+Type: Feature
+Owner: Mobile
+Created: 2026-12-15
+Updated: 2026-12-15
+
+### Description
+
+Local reminders to weigh in every 15 days and redo the physical evaluation every 60, from the synced dates, plus a 15:00 water reminder when under half of a goal the person set. An Inicio card shows the due weigh-in and evaluation. See ADR-P050 Amendment 1.
+
+### Acceptance Criteria
+
+- [x] `health-reminders@1.0.0`: weigh-in +15 d and evaluation +60 d at 09:00 (overdue → next 09:00); water 15:00 under 50 % of an own goal, hours since the latest drink (or since 00:00 with none in 24 h), unit-aware copy.
+- [x] Rebuilt on every weigh-in, evaluation, drink, Health Connect hydration and finished sync, reading the synced SQLite rows.
+- [x] Two switches in Recordatorios (off by default), same permission, Pro and quiet-hours rules.
+- [x] `notifications@1.3.0` (15 / 60 days) and the Inicio "Pendiente para ti" card.
+- [ ] Device check: a scheduled weigh-in and water reminder fire on the emulator; a log reschedules them.
+
+---
+
+## [TASK] Chat-Style Coach Notifications (Next EAS Build)
+
+Status: Open — native change, waits for the next EAS build (do not trigger one for this alone)
+Priority: P3
+Type: Task
+Owner: Mobile
+Created: 2026-12-15
+Updated: 2026-12-15
+
+### Description
+
+The owner wants the Coach reminders (water first) to look like a messaging app: Android `MessagingStyle` with the Coach as the sender and its avatar. `expo-notifications` cannot build `MessagingStyle` or set a per-notification large icon, so this needs a native module or config plugin and an EAS build. Until then they are plain notifications titled "Coach" (ADR-P050 Amendment 1 item 6).
+
+### Acceptance Criteria
+
+- [ ] An ADR for the native module (approved stack) before any code.
+- [ ] Water, weigh-in and evaluation reminders show as Coach messages on Android; iOS keeps the plain style or uses a communication notification if approved.
+- [ ] Ships in the next scheduled EAS build, with `expo.version` raised (ADR-P051 item 3).
+
+---
+
 ## [BUG-061] Perfil Shows Raw Package Ids as the Health Connect Source
 
 Status: Fixed on codex/hc-source-friendly-name (not pushed)

@@ -17,7 +17,9 @@ import {
   type TranslationKey,
   useLocalization,
 } from '@/shared/localization';
+import type { AppNotification } from '@/features/notifications';
 import {
+  AppButton,
   AppText,
   backgroundImageStyle,
   Chip,
@@ -507,6 +509,68 @@ export function EvaluationCard({ evaluation }: { evaluation: HomeEvaluation | nu
       ) : (
         <AppText tone="onStageVariant">{t('home.eval.empty')}</AppText>
       )}
+    </GlassCard>
+  );
+}
+
+const DUE_COPY = {
+  'weigh-in': {
+    text: 'home.due.weighIn',
+    first: 'home.due.weighInFirst',
+    action: 'home.due.weighInAction',
+    href: '/progress-log',
+  },
+  'evaluation-review': {
+    text: 'home.due.evaluation',
+    first: 'home.due.evaluationFirst',
+    action: 'home.due.evaluationAction',
+    href: '/evaluation',
+  },
+} as const;
+
+/**
+ * ADR-P050 Amendment 1: the weigh-in (15 days) and the physical evaluation (60
+ * days) when due, from the same `notifications@1.3.0` rule as the bell, so
+ * the card leaves as soon as the log lands. Nothing shows when nothing is due
+ * (or in read-only, where the rule builds no such item).
+ */
+export function DueCheckInsCard({ notifications }: { notifications: readonly AppNotification[] }) {
+  const { colors, spacing } = useTheme();
+  const { language, t } = useLocalization();
+  const due = notifications.filter(
+    (item): item is AppNotification & { kind: keyof typeof DUE_COPY } => item.kind in DUE_COPY,
+  );
+  if (due.length === 0) return null;
+
+  return (
+    <GlassCard style={{ gap: spacing.md, padding: spacing.lg }} testID="home-due-card">
+      <PanelTitle icon="bell" title={t('home.due.title')} />
+      {due.map((item) => {
+        const copy = DUE_COPY[item.kind];
+        return (
+          <View key={item.kind} style={{ gap: spacing.sm }} testID={`home-due-${item.kind}`}>
+            <View style={[styles.row, { gap: spacing.sm }]}>
+              <Icon
+                color={colors.linkOnStage}
+                name={item.kind === 'weigh-in' ? 'scale' : 'clipboard'}
+                size={18}
+              />
+              <AppText style={styles.shrink} tone="onStage">
+                {item.ageDays === null
+                  ? t(copy.first)
+                  : interpolate(t(copy.text), { days: formatNumber(item.ageDays, language) })}
+              </AppText>
+            </View>
+            <AppButton
+              onPress={() => router.push(copy.href)}
+              testID={`home-due-${item.kind}-action`}
+              variant="secondary"
+            >
+              {t(copy.action)}
+            </AppButton>
+          </View>
+        );
+      })}
     </GlassCard>
   );
 }

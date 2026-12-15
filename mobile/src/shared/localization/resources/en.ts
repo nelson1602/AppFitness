@@ -2655,6 +2655,27 @@ export const en = {
   'reminders.training.body': "Today's workout is waiting for you.",
   'reminders.channelName': 'Reminders',
   'reminders.ateAction': 'I ate',
+  'reminders.coachTitle': 'Coach',
+  'reminders.weighIn.body':
+    "It's been {days} days since your last weigh-in. Weigh in today to keep your plan up to date.",
+  'reminders.evaluation.body':
+    "It's been {days} days since your physical assessment. Redo it to fine-tune your plan.",
+  'reminders.water.bodyGlass': "It's been {hours} h since you drank water, have a glass now",
+  'reminders.water.bodyMl': "It's been {hours} h since you drank water, have {amount} ml now",
+  'reminders.water.bodyOz': "It's been {hours} h since you drank water, have {amount} oz now",
+  'reminders.settings.checkIns': 'Weight and assessment',
+  'reminders.settings.checkInsHint':
+    'Weigh in every 15 days and redo your physical assessment every 60, at 09:00.',
+  'reminders.settings.water': 'Water',
+  'reminders.settings.waterHint':
+    "At 15:00, if you're under half of your daily goal. Only with a goal you set yourself.",
+  'home.due.title': 'Due for you',
+  'home.due.weighIn': 'Weigh in: your last weigh-in was {days} days ago.',
+  'home.due.weighInFirst': 'Log your first weight.',
+  'home.due.weighInAction': 'Log weight',
+  'home.due.evaluation': 'Redo your physical assessment: the last one was {days} days ago.',
+  'home.due.evaluationFirst': 'Complete your physical assessment.',
+  'home.due.evaluationAction': 'Redo assessment',
   'reminders.settings.title': 'Reminders',
   'reminders.settings.subtitle':
     'Reminders on this phone at each meal of your plan and on your training days.',
@@ -2680,7 +2701,8 @@ export const en = {
   'reminders.settings.timeInvalid': 'Use the HH:MM format, for example 07:30.',
   'reminders.settings.privacyNote':
     'Reminders are created on this phone. Nothing is sent to our servers.',
-  'reminders.settings.profileBody': 'Meal and training reminders on this phone.',
+  'reminders.settings.profileBody':
+    'Meal, training, weight, assessment and water reminders on this phone.',
   'reminders.settings.open': 'Set up reminders',
 } as const;
 

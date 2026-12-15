@@ -17,10 +17,14 @@ export interface ScheduledReminder {
   readonly at: Date;
   readonly title: string;
   readonly body: string;
-  readonly kind: 'meal' | 'training';
+  readonly kind: ReminderKind;
   readonly slot?: MealSlot;
   readonly date: string;
 }
+
+/** ADR-P050 Amendment 1 adds the check-ins and water. */
+export type ReminderKind = 'meal' | 'training' | 'weigh-in' | 'evaluation' | 'water';
+const REMINDER_KINDS: readonly string[] = ['meal', 'training', 'weigh-in', 'evaluation', 'water'];
 
 /** Localized labels the channel and the action carry. */
 export interface ReminderLabels {
@@ -30,7 +34,7 @@ export interface ReminderLabels {
 
 /** What a tap or the action opens; the presentation layer turns it into a route. */
 export interface ReminderOpen {
-  readonly kind: 'meal' | 'training';
+  readonly kind: ReminderKind;
   readonly slot: MealSlot | null;
 }
 
@@ -67,7 +71,9 @@ function toPermission(status: Notifications.NotificationPermissionsStatus): Remi
 export function openTargetOf(data: unknown): ReminderOpen | null {
   if (!data || typeof data !== 'object') return null;
   const { reminder, slot } = data as { reminder?: unknown; slot?: unknown };
-  if (reminder === 'training') return { kind: 'training', slot: null };
+  if (reminder !== 'meal' && typeof reminder === 'string' && REMINDER_KINDS.includes(reminder)) {
+    return { kind: reminder as ReminderKind, slot: null };
+  }
   if (reminder === 'meal' && typeof slot === 'string' && MEAL_SLOTS.includes(slot)) {
     return { kind: 'meal', slot: slot as MealSlot };
   }

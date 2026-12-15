@@ -25,17 +25,25 @@ import {
  * 13+ and iOS). Denied: the switch stays off and `permission` says so, so the
  * screen can offer the system settings instead.
  */
+/** The four switches (ADR-P050 item 4 and Amendment 1). */
+export type ReminderSwitch = 'meals' | 'training' | 'checkIns' | 'water';
+const SWITCH_FIELD = {
+  meals: 'mealsEnabled',
+  training: 'trainingEnabled',
+  checkIns: 'checkInsEnabled',
+  water: 'waterEnabled',
+} as const;
+type SwitchField = (typeof SWITCH_FIELD)[ReminderSwitch];
+
 export interface ReminderSettingsState {
   status: 'idle' | 'loading' | 'ready' | 'error';
   settings: ReminderSettings;
   permission: ReminderPermission | null;
   load: () => Promise<void>;
   /** Turns a switch on or off; on asks for permission when needed. */
-  setEnabled: (kind: 'meals' | 'training', enabled: boolean) => Promise<void>;
+  setEnabled: (kind: ReminderSwitch, enabled: boolean) => Promise<void>;
   /** Saves times or quiet hours (validated by the caller). */
-  update: (
-    change: Partial<Omit<ReminderSettings, 'mealsEnabled' | 'trainingEnabled'>>,
-  ) => Promise<void>;
+  update: (change: Partial<Omit<ReminderSettings, SwitchField>>) => Promise<void>;
 }
 
 export interface ReminderSettingsDeps {
@@ -78,7 +86,7 @@ export function createReminderSettingsStore(deps: ReminderSettingsDeps) {
       },
       setEnabled: async (kind, enabled) => {
         try {
-          const field = kind === 'meals' ? 'mealsEnabled' : 'trainingEnabled';
+          const field = SWITCH_FIELD[kind];
           if (enabled) {
             let permission = await deps.notifier.permission();
             if (permission !== 'granted') permission = await deps.notifier.requestPermission();

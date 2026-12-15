@@ -40,6 +40,8 @@ function parse(raw: string): ReminderSettings {
   return {
     mealsEnabled: stored.mealsEnabled === true,
     trainingEnabled: stored.trainingEnabled === true,
+    checkInsEnabled: stored.checkInsEnabled === true,
+    waterEnabled: stored.waterEnabled === true,
     mealTimes,
     trainingTime:
       typeof stored.trainingTime === 'string' && isClockTime(stored.trainingTime)

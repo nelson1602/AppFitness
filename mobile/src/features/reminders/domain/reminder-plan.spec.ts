@@ -45,10 +45,12 @@ describe('reminders@1.0.0 (ADR-P050)', () => {
     expect(REMINDER_RULE_VERSION).toBe('reminders@1.0.0');
   });
 
-  it('defaults: both off, the approved times, no quiet hours', () => {
+  it('defaults: every switch off, the approved times, no quiet hours', () => {
     expect(DEFAULT_REMINDER_SETTINGS).toEqual({
       mealsEnabled: false,
       trainingEnabled: false,
+      checkInsEnabled: false,
+      waterEnabled: false,
       mealTimes: { BREAKFAST: '07:30', LUNCH: '12:30', SNACK: '16:00', DINNER: '19:30' },
       trainingTime: '17:30',
       quietHours: null,

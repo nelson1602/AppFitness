@@ -251,6 +251,26 @@ export function ReminderSettingsScreen() {
         ) : null}
       </GlassCard>
 
+      {/* ADR-P050 Amendment 1: check-ins (15 / 60 days) and the 15:00 water check. */}
+      <GlassCard style={{ gap: theme.spacing.md, padding: theme.spacing.lg }}>
+        <SwitchRow
+          disabled={readOnly}
+          hint={t('reminders.settings.checkInsHint')}
+          label={t('reminders.settings.checkIns')}
+          on={settings.checkInsEnabled && !readOnly}
+          onToggle={() => void setEnabled('checkIns', !settings.checkInsEnabled)}
+          testID="reminders-checkins-switch"
+        />
+        <SwitchRow
+          disabled={readOnly}
+          hint={t('reminders.settings.waterHint')}
+          label={t('reminders.settings.water')}
+          on={settings.waterEnabled && !readOnly}
+          onToggle={() => void setEnabled('water', !settings.waterEnabled)}
+          testID="reminders-water-switch"
+        />
+      </GlassCard>
+
       <GlassCard style={{ gap: theme.spacing.md, padding: theme.spacing.lg }}>
         <SwitchRow
           disabled={readOnly}
