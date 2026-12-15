@@ -9,6 +9,7 @@ import {
 } from '@/features/app-config';
 import { AccessGateRedirect } from '@/features/authentication/presentation/access-gate-redirect';
 import { registerDayRollover } from '@/features/dashboard/application/use-home-data';
+import { registerWeightFollow } from '@/features/dashboard/application/weight-follow';
 import { EvaluationGateRedirect } from '@/features/evaluation/presentation/evaluation-gate-redirect';
 import { registerNutritionSyncAppliers } from '@/features/nutrition';
 import { registerProgressSyncAppliers } from '@/features/progress';
@@ -49,6 +50,8 @@ initializeWelcomeGate();
 // BUG-045: "today" follows the local day while the app stays open.
 registerDayRollover();
 startLocalDayWatch();
+// BUG-062: Inicio's evaluation follows the latest weigh-in, local or synced.
+registerWeightFollow();
 // ADR-P050: local reminders follow the plan, the logs and access (native only).
 initializeReminders();
 // ADR-P049 amendment 1: the public app config (maintenance notice), at start
