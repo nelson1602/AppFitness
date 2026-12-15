@@ -3652,6 +3652,29 @@ The owner wants the Coach reminders (water first) to look like a messaging app: 
 
 ---
 
+## [BUG-062] "Tu evaluación de hoy" Kept an Older Weight After a New Weigh-In
+
+Status: Fixed on feat/assessment-latest-weight
+Priority: P1
+Type: Bug
+Owner: Mobile
+Created: 2026-12-15
+Updated: 2026-12-15
+
+### Description
+
+The iCoach assessment behind "Tu evaluación de hoy" (BMI, its category and the macro targets) already reads the latest weigh-in, but it only re-ran when Inicio regained focus. A weigh-in pulled by a sync (the server is the system of record) or saved while Inicio stayed mounted left the card on the weight it had assessed before, such as the onboarding weight. A sync also left the Progress store's weigh-ins stale, so the header weight lagged.
+
+### Acceptance Criteria
+
+- [x] A new latest weigh-in (local or synced) re-runs the assessment when it assessed another weight; BMI and its category (e.g. overweight → normal) and the targets follow.
+- [x] A successful sync re-reads the weigh-ins once.
+- [x] No loop and no extra work when the weight did not change; nothing runs while signed out.
+- [x] Deterministic test: 82 kg → OVERWEIGHT, 76 kg → NORMAL for 178 cm.
+- [x] No API or data-model change; the saved week still asks "¿Actualizar tu plan?" before changing (ADR-P040 v10-A R6).
+
+---
+
 ## [BUG-061] Perfil Shows Raw Package Ids as the Health Connect Source
 
 Status: Fixed on codex/hc-source-friendly-name (not pushed)

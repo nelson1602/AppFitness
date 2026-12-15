@@ -51,6 +51,9 @@ jest.mock('@/features/evaluation/presentation/evaluation-gate-redirect', () => (
 jest.mock('@/features/dashboard/application/use-home-data', () => ({
   registerDayRollover: jest.fn(),
 }));
+jest.mock('@/features/dashboard/application/weight-follow', () => ({
+  registerWeightFollow: jest.fn(),
+}));
 jest.mock('@/features/nutrition', () => ({ registerNutritionSyncAppliers: jest.fn() }));
 jest.mock('@/features/progress', () => ({ registerProgressSyncAppliers: jest.fn() }));
 jest.mock('@/features/subscriptions', () => ({
