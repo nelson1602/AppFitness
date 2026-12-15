@@ -1,5 +1,6 @@
 import {
   inTransaction,
+  queryAll,
   queryFirst,
   run,
   type SqlExecutor,
@@ -34,14 +35,16 @@ export async function setGoal(
   nowIso: string = new Date().toISOString(),
 ): Promise<Goal> {
   return inTransaction(async (tx) => {
-    const current = await queryFirst<GoalRow>(
+    // BUG-064: close EVERY active goal, not only the newest, so a duplicate
+    // that reached this phone (another device, an older build) cannot linger.
+    const active = await queryAll<GoalRow>(
       `SELECT * FROM goals WHERE user_id = ? AND is_active = 1 AND deleted_at IS NULL
-       ORDER BY started_at DESC LIMIT 1`,
+       ORDER BY started_at DESC`,
       [userId],
       tx,
     );
 
-    if (current) {
+    for (const current of active) {
       await run(
         `UPDATE goals SET is_active = 0, ended_at = ?, updated_at = ?, sync_status = 'pending'
          WHERE id = ?`,

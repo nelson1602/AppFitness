@@ -16374,6 +16374,38 @@ ADR-P011, ADR-P026, ADR-P034, ADR-P041, ADR-P046, `.ai/05_SECURITY.md`, `api/DEP
 
 ---
 
+## ADR-P054 — One Active Goal per User (BUG-064)
+
+Status: Proposed with BUG-064; the owner approved the plan on 2026-12-15 and accepts it by merging that PR
+Date: 2026-12-15
+Owner: API + Mobile
+
+### Context
+
+A goal change closes the previous active goal and creates a new one, keeping the history. Only the phone enforced that, and only for its newest active goal. The server accepted any active CREATE, so a goal created on another device (or before a sync caught up) left two live active goals. The phone shows the newest, but the account data was inconsistent.
+
+### Decision
+
+1. **Rule:** one live (not soft-deleted) active goal per user, and it is the newest by `started_at` (ties: the goal being written wins; in the migration, then `created_at`, then `id`).
+2. **Server, on the push transaction, before any write that would leave a goal active** (sync CREATE, an UPDATE setting `is_active` true, a conflict resolution that keeps or restores an active goal):
+   - if another active goal started later, the written goal is stored closed, `ended_at` = that goal's start;
+   - otherwise every other active goal is closed (`is_active` false, `ended_at` = the new start unless already set) with a version bump. The `assign_sync_seq()` trigger gives each one a new `sync_seq`, so devices pull the change.
+   - A STALE write (id collision, version or tombstone mismatch) closes nothing.
+3. **Migration `20261215180000_single_active_goal`:** closes existing duplicates FIRST, keeping each user's newest, then creates the partial unique index `uq_goals_user_one_active ON goals(user_id) WHERE is_active AND deleted_at IS NULL`. Nothing is deleted. Both Railway environments deploy it together on merge; the order means existing data cannot fail it.
+4. **Mobile:** setting a goal closes every active goal on the phone, one queued UPDATE each.
+
+### Consequences
+
+- A device's queued edit to a goal the server closed becomes a version conflict, handled by the existing conflict flow (ADR-P030). Nothing is lost.
+- Two concurrent pushes for the same user can still race; the index rejects the second, which fails as any rejected op does instead of storing a duplicate.
+- The partial index lives in the migration only (Prisma's schema cannot express it), like `idx_goals_user_active_live`.
+
+### Related Documents
+
+ADR-0006, ADR-P030, `.ai/07_ICOACH.md` (Goal Engine), BUG-064
+
+---
+
 ## ADR-P053 — "Pregúntale al Coach": Guided Questions (Pro)
 
 Status: Proposed with FEATURE-026 slices 1–2; the owner accepts it by merging that PR (decisions 1–4 approved 2026-12-01)

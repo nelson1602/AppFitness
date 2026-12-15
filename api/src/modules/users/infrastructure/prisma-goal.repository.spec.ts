@@ -301,4 +301,137 @@ describe('PrismaGoalRepository (ADR-P030 C-2)', () => {
       take: 100,
     });
   });
+
+  // BUG-064 (ADR-P054): one live active goal per user, the newest by started_at.
+  describe('single active goal', () => {
+    const START = new Date('2026-08-01T10:00:00Z');
+    const OTHERS = {
+      userId: USER,
+      isActive: true,
+      deletedAt: null,
+      id: { not: GOAL_ID },
+    };
+    const liveRow = (over: Record<string, unknown> = {}) => ({
+      id: GOAL_ID,
+      userId: USER,
+      version: 4,
+      isActive: false,
+      deletedAt: null,
+      startedAt: START,
+      ...over,
+    });
+
+    it("a new active goal closes the user's other active goals first, at its start", async () => {
+      await repo.create(tx as unknown as SyncTx, USER, GOAL_ID, {
+        goalType: 'ENDURANCE',
+        startedAt: START,
+      });
+
+      expect(tx.goal.updateMany).toHaveBeenNthCalledWith(1, {
+        where: { ...OTHERS, endedAt: null },
+        data: { isActive: false, endedAt: START, version: { increment: 1 } },
+      });
+      expect(tx.goal.updateMany).toHaveBeenNthCalledWith(2, {
+        where: OTHERS,
+        data: { isActive: false, version: { increment: 1 } },
+      });
+      expect(valuesOf(tx.$executeRaw)[5]).toBe(true);
+      // The closes happen before the insert, so the unique index never sees two.
+      expect(tx.goal.updateMany.mock.invocationCallOrder[1]).toBeLessThan(
+        tx.$executeRaw.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('an older goal from an offline device is stored closed, ended where the newer one started', async () => {
+      const newerStart = new Date('2026-12-16T08:00:00Z');
+      tx.goal.findFirst
+        .mockResolvedValueOnce(null) // the id is free
+        .mockResolvedValueOnce({ startedAt: newerStart }); // a newer active goal
+
+      await repo.create(tx as unknown as SyncTx, USER, GOAL_ID, {
+        goalType: 'ENDURANCE',
+        startedAt: START,
+      });
+
+      expect(tx.goal.updateMany).not.toHaveBeenCalled();
+      const values = valuesOf(tx.$executeRaw);
+      expect(values[5]).toBe(false); // is_active
+      expect(values[7]).toBe(newerStart); // ended_at
+    });
+
+    it('a colliding CREATE id closes nothing (it inserts nothing)', async () => {
+      tx.goal.findFirst.mockResolvedValueOnce({ id: GOAL_ID });
+      tx.$executeRaw.mockResolvedValue(0);
+
+      await repo.create(tx as unknown as SyncTx, USER, GOAL_ID, {
+        goalType: 'ENDURANCE',
+      });
+
+      expect(tx.goal.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('an inactive CREATE closes nothing', async () => {
+      await repo.create(tx as unknown as SyncTx, USER, GOAL_ID, {
+        goalType: 'ENDURANCE',
+        isActive: false,
+      });
+
+      expect(tx.goal.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('reactivating by UPDATE closes the others, but a stale UPDATE closes nothing', async () => {
+      tx.goal.findFirst.mockResolvedValueOnce(liveRow({ version: 3 }));
+      await repo.update(
+        tx as unknown as SyncTx,
+        USER,
+        GOAL_ID,
+        { isActive: true },
+        4,
+      );
+      expect(tx.goal.updateMany).toHaveBeenCalledTimes(1); // only the (stale) write
+
+      tx.goal.updateMany.mockClear();
+      tx.goal.findFirst
+        .mockResolvedValueOnce(liveRow())
+        .mockResolvedValueOnce(null);
+      await repo.update(
+        tx as unknown as SyncTx,
+        USER,
+        GOAL_ID,
+        { isActive: true },
+        4,
+      );
+      expect(tx.goal.updateMany).toHaveBeenCalledTimes(3); // two closes + the write
+      expect(tx.goal.updateMany).toHaveBeenLastCalledWith({
+        where: { id: GOAL_ID, userId: USER, version: 4, deletedAt: null },
+        data: { isActive: true, version: 5 },
+      });
+    });
+
+    it('a restored active goal in a conflict resolution obeys the rule too', async () => {
+      tx.goal.findFirst
+        .mockResolvedValueOnce(
+          liveRow({
+            isActive: true,
+            deletedAt: new Date('2026-12-01T00:00:00Z'),
+            version: 9,
+          }),
+        )
+        .mockResolvedValueOnce(null);
+
+      await repo.resolve(tx as unknown as SyncTx, USER, GOAL_ID, {
+        operation: 'UPDATE',
+        attributes: { targetWeightKg: 74 },
+        expectedVersion: 9,
+        expectedDeleted: true,
+        resolvedBy: USER,
+      });
+
+      expect(tx.goal.updateMany).toHaveBeenCalledTimes(3);
+      expect(tx.goal.updateMany).toHaveBeenNthCalledWith(1, {
+        where: { ...OTHERS, endedAt: null },
+        data: { isActive: false, endedAt: START, version: { increment: 1 } },
+      });
+    });
+  });
 });

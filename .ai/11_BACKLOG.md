@@ -3675,6 +3675,29 @@ The iCoach assessment behind "Tu evaluación de hoy" (BMI, its category and the 
 
 ---
 
+## [BUG-064] The Server Could Hold Two Active Goals for One User
+
+Status: Fixed on fix/single-active-goal
+Priority: P1
+Type: Bug
+Owner: API + Mobile
+Created: 2026-12-15
+Updated: 2026-12-15
+
+### Description
+
+The server never enforced one active goal per user: an active goal CREATE was stored whatever else was active. The phone also closed only its newest active goal when a new one was set, so a duplicate that reached it never closed. Found on a Dev account while checking BUG-063. See ADR-P054.
+
+### Acceptance Criteria
+
+- [x] A goal pushed as active closes the user's other active goals in the same transaction; an older one (offline device) is stored closed instead. A STALE write closes nothing.
+- [x] Conflict resolutions that keep or restore an active goal follow the same rule.
+- [x] Migration closes existing duplicates (newest kept, nothing deleted, version + sync_seq bumped) BEFORE creating the unique index `uq_goals_user_one_active`.
+- [x] Mobile: setting a goal closes every active goal on the phone.
+- [x] Tests: repository unit tests; `test/single-active-goal.e2e-spec.ts` on real Postgres (migration chain with seeded duplicates, index guard, newer and older pushes); mobile goal repository spec.
+
+---
+
 ## [BUG-061] Perfil Shows Raw Package Ids as the Health Connect Source
 
 Status: Fixed on codex/hc-source-friendly-name (not pushed)

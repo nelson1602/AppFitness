@@ -64,6 +64,64 @@ export class PrismaGoalRepository extends GoalRepositoryPort {
     return row ? goalToDomain(row) : null;
   }
 
+  /**
+   * BUG-064 (ADR-P054): one live active goal per user, and it is the newest by
+   * `started_at` (a tie goes to the goal being written). Runs on the push
+   * transaction BEFORE a write that would leave `id` active, so the partial
+   * unique index `uq_goals_user_one_active` never sees two:
+   *   - another active goal started later → `id` loses: returns that start,
+   *     and the caller writes `id` closed, ended there;
+   *   - otherwise every other active goal is closed at `id`'s start, with a
+   *     version bump (and, by the trigger, a new sync_seq) so devices pull it.
+   */
+  private async settleActive(
+    tx: SyncTx,
+    userId: string,
+    id: string,
+    startedAt: Date,
+  ): Promise<Date | null> {
+    const newer = await tx.goal.findFirst({
+      where: {
+        userId,
+        isActive: true,
+        deletedAt: null,
+        id: { not: id },
+        startedAt: { gt: startedAt },
+      },
+      orderBy: { startedAt: 'desc' },
+      select: { startedAt: true },
+    });
+    if (newer) return newer.startedAt;
+    const others = { userId, isActive: true, deletedAt: null, id: { not: id } };
+    await tx.goal.updateMany({
+      where: { ...others, endedAt: null },
+      data: { isActive: false, endedAt: startedAt, version: { increment: 1 } },
+    });
+    await tx.goal.updateMany({
+      where: others,
+      data: { isActive: false, version: { increment: 1 } },
+    });
+    return null;
+  }
+
+  /** The attributes to write once `settleActive` decided `id` must close. */
+  private async closedIfOlder(
+    tx: SyncTx,
+    userId: string,
+    id: string,
+    attributes: Partial<GoalAttributes>,
+    startedAt: Date,
+  ): Promise<Partial<GoalAttributes>> {
+    const lostTo = await this.settleActive(tx, userId, id, startedAt);
+    return lostTo
+      ? {
+          ...attributes,
+          isActive: false,
+          endedAt: attributes.endedAt ?? lostTo,
+        }
+      : attributes;
+  }
+
   async create(
     tx: SyncTx,
     userId: string,
@@ -72,6 +130,16 @@ export class PrismaGoalRepository extends GoalRepositoryPort {
   ): Promise<number> {
     // `goalType` is required by the handler (`requireGoalType`) before this
     // runs. `user_id` is the authenticated owner, never the payload's.
+    const startedAt = attributes.startedAt ?? new Date();
+    let written = attributes;
+    // An id collision inserts nothing (STALE), so it must not close anything.
+    const taken = await tx.goal.findFirst({
+      where: { id },
+      select: { id: true },
+    });
+    if ((attributes.isActive ?? true) && !taken) {
+      written = await this.closedIfOlder(tx, userId, id, attributes, startedAt);
+    }
     return tx.$executeRaw`
       INSERT INTO goals (
         id, user_id, goal_type, target_weight_kg, target_date, is_active,
@@ -80,12 +148,12 @@ export class PrismaGoalRepository extends GoalRepositoryPort {
       VALUES (
         ${id}::uuid,
         ${userId}::uuid,
-        ${attributes.goalType}::"GoalType",
-        ${attributes.targetWeightKg ?? null},
-        ${attributes.targetDate ?? null}::date,
-        ${attributes.isActive ?? true},
-        ${attributes.startedAt ?? new Date()},
-        ${attributes.endedAt ?? null},
+        ${written.goalType}::"GoalType",
+        ${written.targetWeightKg ?? null},
+        ${written.targetDate ?? null}::date,
+        ${written.isActive ?? true},
+        ${startedAt},
+        ${written.endedAt ?? null},
         ${new Date()}
       )
       ON CONFLICT (id) DO NOTHING
@@ -99,12 +167,27 @@ export class PrismaGoalRepository extends GoalRepositoryPort {
     attributes: Partial<GoalAttributes>,
     expectedVersion: number,
   ): Promise<number> {
+    let written = attributes;
+    if (attributes.isActive === true) {
+      // Only a write that will apply may close other goals (a STALE one must not).
+      const row = await tx.goal.findFirst({ where: { id, userId } });
+      if (row && row.version === expectedVersion && row.deletedAt === null) {
+        const startedAt = attributes.startedAt ?? row.startedAt;
+        written = await this.closedIfOlder(
+          tx,
+          userId,
+          id,
+          attributes,
+          startedAt,
+        );
+      }
+    }
     // `toPrismaData` is key-presence driven, so an omitted attribute is left
     // untouched — the patch is never widened into a replace (A-15(d)).
     const { count } = await tx.goal.updateMany({
       where: { id, userId, version: expectedVersion, deletedAt: null },
       data: {
-        ...(toPrismaData(attributes) as Prisma.GoalUpdateManyMutationInput),
+        ...(toPrismaData(written) as Prisma.GoalUpdateManyMutationInput),
         version: expectedVersion + 1,
       },
     });
@@ -150,13 +233,34 @@ export class PrismaGoalRepository extends GoalRepositoryPort {
   ): Promise<number> {
     if (isAlreadySatisfiedDelete(resolution)) return 0;
 
+    let attributes =
+      resolution.operation === 'DELETE' ? {} : resolution.attributes;
+    if (resolution.operation !== 'DELETE') {
+      // A kept or restored goal that ends up active obeys BUG-064 too, but
+      // only when this resolution will apply (the reviewed version and state).
+      const row = await tx.goal.findFirst({ where: { id, userId } });
+      if (
+        row !== null &&
+        row.version === resolution.expectedVersion &&
+        (row.deletedAt !== null) === resolution.expectedDeleted &&
+        (attributes.isActive ?? row.isActive)
+      ) {
+        const startedAt = attributes.startedAt ?? row.startedAt;
+        attributes = await this.closedIfOlder(
+          tx,
+          userId,
+          id,
+          attributes,
+          startedAt,
+        );
+      }
+    }
+
     const fields: Prisma.GoalUpdateManyMutationInput =
       resolution.operation === 'DELETE'
         ? { deletedAt: new Date(), deletedBy: resolution.resolvedBy }
         : {
-            ...(toPrismaData(
-              resolution.attributes,
-            ) as Prisma.GoalUpdateManyMutationInput),
+            ...(toPrismaData(attributes) as Prisma.GoalUpdateManyMutationInput),
             // A reviewed tombstone kept by the client is an explicit restore.
             ...(resolution.expectedDeleted
               ? { deletedAt: null, deletedBy: null }
