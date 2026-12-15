@@ -555,6 +555,58 @@ export async function rewriteQueuedPayload(
 }
 
 /**
+ * BUG-063: a pulled row took the place of a local row the server can never
+ * accept (another id holding the same one-per-day slot). Every queued op for
+ * `fromId` is dropped: the server refuses its CREATE. When the local write is
+ * the newer one it is not lost: `carry` re-queues it as one UPDATE of the
+ * server's row, based on the version the pull just brought.
+ *
+ * This moves a write the person already made; it is not a new mutation, so it
+ * does not pass the paid-access gate (a pull must never fail on it).
+ */
+export async function retargetQueuedWrite(
+  input: {
+    userId: string;
+    entityType: string;
+    fromId: string;
+    carry: {
+      opId: string;
+      toId: string;
+      baseVersion: number;
+      payload: Record<string, unknown>;
+    } | null;
+  },
+  nowIso: string,
+  tx?: SqlExecutor,
+): Promise<void> {
+  const { userId, entityType, fromId, carry } = input;
+  await run(
+    `DELETE FROM sync_queue WHERE user_id = ? AND entity_type = ? AND entity_id = ?`,
+    [userId, entityType, fromId],
+    tx,
+  );
+  if (!carry) return;
+  await run(
+    `INSERT INTO sync_queue
+       (op_id, user_id, entity_type, entity_id, operation, payload, base_version,
+        status, retry_count, created_at, updated_at)
+     VALUES (?, ?, ?, ?, 'UPDATE', ?, ?, 'PENDING', 0, ?, ?)`,
+    [
+      carry.opId,
+      userId,
+      entityType,
+      carry.toId,
+      JSON.stringify(carry.payload),
+      carry.baseVersion,
+      nowIso,
+      nowIso,
+    ],
+    tx,
+  );
+  notifyEnqueued(userId);
+}
+
+/**
  * Move ops to the back of the FIFO as PENDING with no backoff, keeping their
  * op ids and payloads (BUG-044: food items queued before the parents they
  * need). The queue is ordered by rowid, so each op is re-inserted. In-flight
