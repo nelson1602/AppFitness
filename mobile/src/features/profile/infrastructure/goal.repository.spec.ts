@@ -1,5 +1,5 @@
 import { inertExecutor } from '../../../shared/infrastructure/database/testing/fake-executor';
-import { queryFirst, run } from '../../../shared/infrastructure/database';
+import { queryAll, queryFirst, run } from '../../../shared/infrastructure/database';
 import type { GoalRow } from '../../../shared/infrastructure/database/types';
 import { generateUuid } from '../../../shared/infrastructure/ids';
 import { enqueue } from '../../../shared/infrastructure/sync';
@@ -7,6 +7,7 @@ import { applyServerGoal, getActiveGoal, markGoalConflict, setGoal } from './goa
 
 jest.mock('../../../shared/infrastructure/database', () => ({
   inTransaction: jest.fn(<T>(fn: (tx: unknown) => Promise<T>) => fn(mockTx)),
+  queryAll: jest.fn(),
   queryFirst: jest.fn(),
   run: jest.fn(),
 }));
@@ -17,6 +18,7 @@ jest.mock('../../../shared/infrastructure/sync', () => ({
   enqueue: jest.fn(),
 }));
 
+const mockQueryAll = jest.mocked(queryAll);
 const mockQueryFirst = jest.mocked(queryFirst);
 const mockRun = jest.mocked(run);
 const mockEnqueue = jest.mocked(enqueue);
@@ -65,9 +67,8 @@ describe('goal repository (history-preserving)', () => {
   });
 
   it('setGoal with no prior goal creates one active row and enqueues a single CREATE', async () => {
-    mockQueryFirst
-      .mockResolvedValueOnce(null) // no current active goal
-      .mockResolvedValueOnce(goalRow({ id: 'uuid-1', version: 1 })); // read-back
+    mockQueryAll.mockResolvedValueOnce([]); // no current active goal
+    mockQueryFirst.mockResolvedValueOnce(goalRow({ id: 'uuid-1', version: 1 })); // read-back
 
     await setGoal(USER, { goalType: 'RECOMPOSITION' }, NOW);
 
@@ -83,9 +84,10 @@ describe('goal repository (history-preserving)', () => {
 
   it('setGoal closes the previous goal instead of overwriting it (history preserved)', async () => {
     const previous = goalRow({ id: 'goal-old', version: 3 });
-    mockQueryFirst
-      .mockResolvedValueOnce(previous)
-      .mockResolvedValueOnce(goalRow({ id: 'uuid-2', version: 1, goal_type: 'STRENGTH' }));
+    mockQueryAll.mockResolvedValueOnce([previous]);
+    mockQueryFirst.mockResolvedValueOnce(
+      goalRow({ id: 'uuid-2', version: 1, goal_type: 'STRENGTH' }),
+    );
 
     await setGoal(USER, { goalType: 'STRENGTH' }, NOW);
 
@@ -110,6 +112,26 @@ describe('goal repository (history-preserving)', () => {
       operation: 'CREATE',
       baseVersion: 0,
     });
+  });
+
+  // BUG-064: a duplicate that reached the phone is closed too, not left active.
+  it('setGoal closes every active goal when the phone holds two', async () => {
+    mockQueryAll.mockResolvedValueOnce([
+      goalRow({ id: 'goal-newer', version: 1, started_at: '2026-07-01T08:00:00.000Z' }),
+      goalRow({ id: 'goal-stale', version: 1, started_at: '2026-06-01T08:00:00.000Z' }),
+    ]);
+    mockQueryFirst.mockResolvedValueOnce(goalRow({ id: 'uuid-3', version: 1 }));
+
+    await setGoal(USER, { goalType: 'ENDURANCE' }, NOW);
+
+    const closed = mockEnqueue.mock.calls
+      .map(([op]) => op)
+      .filter((op) => op.operation === 'UPDATE');
+    expect(closed).toEqual([
+      expect.objectContaining({ entityId: 'goal-newer', payload: { is_active: 0, ended_at: NOW } }),
+      expect.objectContaining({ entityId: 'goal-stale', payload: { is_active: 0, ended_at: NOW } }),
+    ]);
+    expect(mockRun.mock.calls.filter(([sql]) => sql.includes('SET is_active = 0'))).toHaveLength(2);
   });
 
   it('getActiveGoal returns null when no active goal exists', async () => {

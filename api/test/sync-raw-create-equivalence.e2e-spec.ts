@@ -962,10 +962,12 @@ describe('ADR-P030 C-2 — raw CREATE vs Prisma create field equivalence', () =>
       );
       expect(affected).toBe(1);
 
+      // Another owner: uq_goals_user_one_active (ADR-P054) allows one active
+      // goal per user, and the raw row above is already this user's.
       await prisma.goal.create({
         data: {
           id: prismaId,
-          userId,
+          userId: otherUserId,
           goalType: 'MUSCLE_GAIN',
           targetWeightKg: 82.5,
           targetDate: new Date('2026-12-31T00:00:00.000Z'),
@@ -980,7 +982,7 @@ describe('ADR-P030 C-2 — raw CREATE vs Prisma create field equivalence', () =>
         where: { id: prismaId },
       });
 
-      expectColumnsEqual(raw, viaPrisma);
+      expectColumnsEqual(raw, viaPrisma, ['userId']);
       expect(raw.version).toBe(1);
       expect(viaPrisma.version).toBe(1);
       expect(raw.createdAt).toBeInstanceOf(Date);
