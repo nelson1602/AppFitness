@@ -287,9 +287,10 @@ describe('catalogue parity', () => {
   // synced meal choice (+4), 2368.
   // FEATURE-033: exercise library search, type and equipment chips (+23, 2391).
   // Then the chips became dropdowns: a one-tap clear and the sheet's close (+2, 2393).
-  it('reaches 2393 keys in each language — 1883 shipped plus a 510-key family', () => {
-    expect(Object.keys(en)).toHaveLength(2393);
-    expect(Object.keys(es)).toHaveLength(2393);
+  // FEATURE-034: weigh-in, evaluation and water reminders (+17, 2410).
+  it('reaches 2410 keys in each language — 1883 shipped plus a 527-key family', () => {
+    expect(Object.keys(en)).toHaveLength(2410);
+    expect(Object.keys(es)).toHaveLength(2410);
     expect(Object.keys(en).filter((key) => key.startsWith('sync.conflicts.'))).toHaveLength(178);
   });
 
