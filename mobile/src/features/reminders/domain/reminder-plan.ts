@@ -34,12 +34,15 @@ export interface ReminderSettings {
   readonly quietHours: { readonly start: ClockTime; readonly end: ClockTime } | null;
 }
 
-/** ADR-P050 item 4 defaults. */
+/**
+ * ADR-P050 item 4 defaults. Amendment 1 (owner, 2026-12-15): the check-ins and
+ * water start on, for existing accounts too, until the person turns them off.
+ */
 export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
   mealsEnabled: false,
   trainingEnabled: false,
-  checkInsEnabled: false,
-  waterEnabled: false,
+  checkInsEnabled: true,
+  waterEnabled: true,
   mealTimes: { BREAKFAST: '07:30', LUNCH: '12:30', SNACK: '16:00', DINNER: '19:30' },
   trainingTime: '17:30',
   quietHours: null,

@@ -3625,7 +3625,7 @@ Local reminders to weigh in every 15 days and redo the physical evaluation every
 
 - [x] `health-reminders@1.0.0`: weigh-in +15 d and evaluation +60 d at 09:00 (overdue → next 09:00); water 15:00 under 50 % of an own goal, hours since the latest drink (or since 00:00 with none in 24 h), unit-aware copy.
 - [x] Rebuilt on every weigh-in, evaluation, drink, Health Connect hydration and finished sync, reading the synced SQLite rows.
-- [x] Two switches in Recordatorios (off by default), same permission, Pro and quiet-hours rules.
+- [x] Two switches in Recordatorios, on by default (existing accounts too, unless turned off); Inicio asks for the notification permission once when missing; same Pro and quiet-hours rules.
 - [x] `notifications@1.3.0` (15 / 60 days) and the Inicio "Pendiente para ti" card.
 - [ ] Device check: a scheduled weigh-in and water reminder fire on the emulator; a log reschedules them.
 

@@ -7,6 +7,11 @@ import { otherLanguageStrings } from '@/shared/localization/language-leak.testki
 
 const mockRefresh = jest.fn();
 const mockLoadHomeData = jest.fn();
+const mockAskPermission = jest.fn(async () => undefined);
+
+jest.mock('@/features/reminders/reminders-runtime', () => ({
+  askReminderPermissionOnce: () => mockAskPermission(),
+}));
 let mockStatus: DashboardState['status'] = 'ready';
 let mockLanguage: 'en' | 'es' = 'en';
 
@@ -118,6 +123,8 @@ describe('DashboardScreen (Inicio, ADR-P039)', () => {
     await render(<DashboardScreen />);
     await waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(1));
     expect(mockLoadHomeData).toHaveBeenCalledTimes(1);
+    // ADR-P050 Amendment 1: the default-on reminders may ask for permission once.
+    expect(mockAskPermission).toHaveBeenCalled();
 
     latestFocusEffect?.();
 

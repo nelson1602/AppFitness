@@ -39,7 +39,12 @@ import {
 import { createReminderSettingsStore } from './application/reminder-settings.store';
 import { localDate } from './domain/reminder-plan';
 import { expoReminderNotifier, type ReminderOpen } from './infrastructure/expo-reminder-notifier';
-import { readReminderSettings } from './infrastructure/reminder-settings.repository';
+import {
+  markPermissionAsked,
+  readPermissionAsked,
+  readReminderSettings,
+} from './infrastructure/reminder-settings.repository';
+import { createPermissionPrompt } from './application/permission-prompt';
 import { currentAccount } from './infrastructure/session-account';
 
 /**
@@ -185,6 +190,21 @@ export const reminderScheduler = createReminderScheduler({
   }),
   copy: copyOf,
   now: () => new Date(),
+  report: logError,
+});
+
+/**
+ * ADR-P050 Amendment 1: asks once for the notification permission the
+ * default-on check-ins and water need. Inicio calls it on focus.
+ */
+export const askReminderPermissionOnce = createPermissionPrompt({
+  notifier: expoReminderNotifier,
+  currentUserId: currentAccount,
+  access: accessFor,
+  readSettings: readReminderSettings,
+  wasAsked: readPermissionAsked,
+  markAsked: markPermissionAsked,
+  rebuild: () => requestReminderRebuild(),
   report: logError,
 });
 

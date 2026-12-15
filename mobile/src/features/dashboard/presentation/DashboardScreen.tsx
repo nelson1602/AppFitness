@@ -3,6 +3,7 @@ import { useCallback, useEffect } from 'react';
 
 import { WatchCard } from '@/features/health-connect/presentation/WatchCard';
 import { useProgressStore } from '@/features/progress/application/progress.store';
+import { askReminderPermissionOnce } from '@/features/reminders/reminders-runtime';
 import { useWellnessSafetyProfileStore } from '@/features/wellness/application/wellness-safety-profile.store';
 import { WaterCard } from '@/features/water/presentation/WaterCard';
 import { TabScreen } from '@/features/shell/presentation/tab-screen';
@@ -81,6 +82,8 @@ export function DashboardScreen() {
       loadHomeData();
       // ADR-P052 slice 2: the weekly report card.
       void useWeeklyReportStore.getState().load();
+      // ADR-P050 Amendment 1: the default-on check-ins and water ask once.
+      void askReminderPermissionOnce();
     }, [refresh]),
   );
 

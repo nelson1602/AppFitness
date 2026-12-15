@@ -72,7 +72,7 @@ describe('health-reminders@1.0.0 (ADR-P050 Amendment 1)', () => {
     const none = planHealthReminders(inputs({ lastWeightDate: null, evaluationDate: null }));
     expect(none.filter((r) => r.kind !== 'water')).toEqual([]);
     const off = planHealthReminders(
-      inputs({ settings: { ...DEFAULT_REMINDER_SETTINGS, waterEnabled: true } }),
+      inputs({ settings: { ...DEFAULT_REMINDER_SETTINGS, checkInsEnabled: false } }),
     );
     expect(off.filter((r) => r.kind !== 'water')).toEqual([]);
   });
@@ -106,7 +106,7 @@ describe('health-reminders@1.0.0 (ADR-P050 Amendment 1)', () => {
     expect(ofKind('water', late)[0]?.date).toBe('2026-12-08');
     expect(ofKind('water', planHealthReminders(inputs({ water: null })))).toEqual([]);
     const off = planHealthReminders(
-      inputs({ settings: { ...DEFAULT_REMINDER_SETTINGS, checkInsEnabled: true } }),
+      inputs({ settings: { ...DEFAULT_REMINDER_SETTINGS, waterEnabled: false } }),
     );
     expect(ofKind('water', off)).toEqual([]);
   });

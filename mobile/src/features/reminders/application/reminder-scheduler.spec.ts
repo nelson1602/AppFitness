@@ -11,7 +11,13 @@ import {
 jest.mock('expo-notifications', () => ({}));
 
 const at = (date: string, time: string) => new Date(`${date}T${time}:00`);
-const ON: ReminderSettings = { ...DEFAULT_REMINDER_SETTINGS, mealsEnabled: true };
+/** Every switch off; the meal and training cases turn theirs on. */
+const ALL_OFF: ReminderSettings = {
+  ...DEFAULT_REMINDER_SETTINGS,
+  checkInsEnabled: false,
+  waterEnabled: false,
+};
+const ON: ReminderSettings = { ...ALL_OFF, mealsEnabled: true };
 const SNAPSHOT: ReminderPlanSnapshot = {
   days: [{ date: '2026-12-07', training: true, mealSlots: ['BREAKFAST', 'LUNCH'] }],
   closedSlots: new Set(),
@@ -148,10 +154,7 @@ describe('reminder scheduler (ADR-P050 item 3)', () => {
 
   it.each([
     ['signed out', (h: ReturnType<typeof harness>) => h.set.user(null)],
-    [
-      'both switches off',
-      (h: ReturnType<typeof harness>) => h.set.settings(DEFAULT_REMINDER_SETTINGS),
-    ],
+    ['every switch off', (h: ReturnType<typeof harness>) => h.set.settings(ALL_OFF)],
     [
       'no permission',
       (h: ReturnType<typeof harness>) => h.notifier.permission.mockResolvedValue('denied'),
