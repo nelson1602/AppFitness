@@ -1,7 +1,10 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 
 import { WatchCard } from '@/features/health-connect/presentation/WatchCard';
+import { useProgressStore } from '@/features/progress/application/progress.store';
+import { askReminderPermissionOnce } from '@/features/reminders/reminders-runtime';
+import { useWellnessSafetyProfileStore } from '@/features/wellness/application/wellness-safety-profile.store';
 import { WaterCard } from '@/features/water/presentation/WaterCard';
 import { TabScreen } from '@/features/shell/presentation/tab-screen';
 // Direct import: the barrel would also load the subscription store composition.
@@ -23,6 +26,7 @@ import { loadHomeData, useHomeData } from '../application/use-home-data';
 import {
   CoachCard,
   ComingSoonCard,
+  DueCheckInsCard,
   EvaluationCard,
   GoalCard,
   QuickActions,
@@ -51,7 +55,16 @@ export function DashboardScreen() {
     evaluation,
     latestChange: weekChange,
     carryOver,
+    notifications,
   } = useHomeData();
+  // ADR-P050 Amendment 1: a finished sync may bring a weigh-in or an
+  // evaluation from the server; the due card and the bell follow at once.
+  const lastSyncedAt = useDashboardStore((s) => s.data?.sync.lastSyncedAt ?? null);
+  useEffect(() => {
+    if (lastSyncedAt === null) return;
+    void useProgressStore.getState().load();
+    void useWellnessSafetyProfileStore.getState().load();
+  }, [lastSyncedAt]);
   // ADR-P040 v10-B: a rebalance after a food outside the plan is the newest change.
   const rebalanced = useTodayRebalance();
   const latestChange = latestCoachChange(
@@ -69,6 +82,8 @@ export function DashboardScreen() {
       loadHomeData();
       // ADR-P052 slice 2: the weekly report card.
       void useWeeklyReportStore.getState().load();
+      // ADR-P050 Amendment 1: the default-on check-ins and water ask once.
+      void askReminderPermissionOnce();
     }, [refresh]),
   );
 
@@ -94,6 +109,8 @@ export function DashboardScreen() {
       <TrialPrompt />
       {/* ADR-P052 slice 2: only Sunday to Tuesday, until the report is opened. */}
       <WeeklyReportCard />
+      {/* ADR-P050 Amendment 1: weigh-in (15 d) and evaluation (60 d) when due. */}
+      <DueCheckInsCard notifications={notifications} />
       <GoalCard goalType={goalType} summary={summary} />
       <CoachCard
         carryOver={carryOver}

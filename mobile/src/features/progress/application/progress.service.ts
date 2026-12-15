@@ -4,6 +4,7 @@ import type { BodyMeasurementInput, BodyWeightInput } from '../domain/progress';
 import {
   createBodyMeasurement,
   createBodyWeight,
+  latestBodyWeightDate,
   listBodyMeasurements,
   listBodyWeights,
 } from '../infrastructure/progress.repository';
@@ -31,6 +32,11 @@ export async function getMyLatestPhysicalAssessment(): Promise<PhysicalAssessmen
     weightKg: weights[0]?.weightKg ?? null,
     bodyFatPct: measurements[0]?.bodyFatPct ?? null,
   };
+}
+
+/** The latest weigh-in's local date (synced rows included), or `null` (ADR-P050 Amendment 1). */
+export function getLatestBodyWeightDate(userId: string): Promise<string | null> {
+  return latestBodyWeightDate(userId);
 }
 
 export function recordMyBodyWeight(input: BodyWeightInput) {

@@ -9,6 +9,7 @@ import type { HomeEvaluation } from '../../application/use-home-data';
 import {
   CoachCard,
   ComingSoonCard,
+  DueCheckInsCard,
   EvaluationCard,
   GoalCard,
   QuickActions,
@@ -462,5 +463,51 @@ describe('EvaluationCard', () => {
   it('asks for the profile before the assessment can compute', async () => {
     await render(<EvaluationCard evaluation={null} />);
     expect(screen.getByText('Complete your profile to see your evaluation.')).toBeOnTheScreen();
+  });
+});
+
+// ADR-P050 Amendment 1: the weigh-in and evaluation when due.
+describe('DueCheckInsCard', () => {
+  it('lists what is due, with its age, and opens the log or the evaluation', async () => {
+    mockLanguage = 'es';
+    await render(
+      <DueCheckInsCard
+        notifications={[
+          { id: 'today-rest:2026-12-15', kind: 'today-rest', target: 'workouts', ageDays: 0 },
+          { id: 'weigh-in:2026-12-14', kind: 'weigh-in', target: 'progress', ageDays: 16 },
+          {
+            id: 'evaluation-review:2026-12',
+            kind: 'evaluation-review',
+            target: 'profile',
+            ageDays: 61,
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByRole('header', { name: 'Pendiente para ti' })).toBeOnTheScreen();
+    expect(screen.getByText('Pésate: tu último pesaje fue hace 16 días.')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Repite tu evaluación física: la última fue hace 61 días.'),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('home-due-weigh-in-action'));
+    expect(router().push).toHaveBeenCalledWith('/progress-log');
+    await fireEvent.press(screen.getByTestId('home-due-evaluation-review-action'));
+    expect(router().push).toHaveBeenCalledWith('/evaluation');
+  });
+
+  it('asks for the first weigh-in when there is none', async () => {
+    mockLanguage = 'en';
+    await render(
+      <DueCheckInsCard
+        notifications={[{ id: 'weigh-in:w', kind: 'weigh-in', target: 'progress', ageDays: null }]}
+      />,
+    );
+    expect(screen.getByText('Log your first weight.')).toBeOnTheScreen();
+  });
+
+  it('shows nothing when nothing is due', async () => {
+    await render(<DueCheckInsCard notifications={[]} />);
+    expect(screen.queryByTestId('home-due-card')).toBeNull();
   });
 });

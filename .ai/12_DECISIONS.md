@@ -16542,6 +16542,20 @@ The owner asked for reminders at each meal and on training days, with a "Ya com�
 
 ADR-P034 (Amendment A), ADR-P039 D4, ADR-P040 Addendum BUG-056 (`MealSlotStatus`), ADR-P051
 
+### Amendment 1 — Weigh-in, Evaluation and Water Reminders (2026-12-15)
+
+Owner request and choices, 2026-12-15 (FEATURE-034). JavaScript only: it uses the `expo-notifications` already in the build, so it ships as an EAS Update.
+
+1. **Rule `health-reminders@1.0.0`**, pure and deterministic, scheduled with `reminders@1.0.0` in one schedule (still rebuilt, never patched; at most 35 + 2 + 7 = 44 under iOS's 64):
+   - **Weigh-in:** 15 days after the latest weigh-in, at 09:00; when already past, the next 09:00.
+   - **Physical evaluation:** 60 days after the evaluation date, at 09:00, the same way.
+   - **Water:** 15:00 on each day of the 7-day window, only with a goal the person set (the suggestion never triggers it), and only while that day's water (logged plus Health Connect hydration, as on Inicio) is under 50 % of the goal. The text says the hours since the latest drink, or since 00:00 when there was none in 24 h, and the amount in the person's unit (a glass, 250 ml, 8 oz).
+2. **Dates come from the synced data.** The latest `body_weights` row, the wellness evaluation date and `water_logs`, read from SQLite on every rebuild, so rows pulled from the server move the reminders exactly like a local log. A rebuild also follows a weigh-in, an evaluation, a drink, Health Connect hydration and every finished sync.
+3. **Switches.** Two more in Perfil → Recordatorios: "Peso y evaluación" and "Agua", **on by default** (owner, 2026-12-15), existing accounts included; only a stored "off" keeps them off. Meals and training stay off by default. Same Pro rule (item 7), same quiet hours. **Permission:** because they start on, Inicio asks for the notification permission once per account when it is still undetermined and at least one of them is on (and access is active). Asked once only; a "no" is respected, and turning a switch on in Recordatorios asks again as in item 6. Without the permission nothing is scheduled.
+4. **Copy.** Title "Coach", a short message body; no weight, calories or medical values (item 8). A tap opens the weigh-in, the evaluation or today's water.
+5. **In-app.** `notifications@1.3.0`: the bell's weigh-in is due after 15 days (was 7) and the evaluation after 60 (was 90). Inicio shows a "Pendiente para ti" card with those items and a button for each.
+6. **Not included (needs an EAS build):** a chat-style notification (Android `MessagingStyle`, Coach avatar). `expo-notifications` cannot build it; see the backlog task for the next build.
+
 ---
 
 ## ADR-P051 — Over-the-Air JavaScript Updates (expo-updates)

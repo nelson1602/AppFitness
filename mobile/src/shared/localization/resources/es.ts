@@ -2685,6 +2685,27 @@ export const es = {
   'reminders.training.body': 'Tu entrenamiento de hoy te espera.',
   'reminders.channelName': 'Recordatorios',
   'reminders.ateAction': 'Ya comí',
+  'reminders.coachTitle': 'Coach',
+  'reminders.weighIn.body':
+    'Han pasado {days} días desde tu último pesaje. Pésate hoy para mantener tu plan al día.',
+  'reminders.evaluation.body':
+    'Han pasado {days} días desde tu evaluación física. Hazla de nuevo para ajustar tu plan.',
+  'reminders.water.bodyGlass': 'Llevas {hours} h sin beber agua, toma un vaso ahora',
+  'reminders.water.bodyMl': 'Llevas {hours} h sin beber agua, toma {amount} ml ahora',
+  'reminders.water.bodyOz': 'Llevas {hours} h sin beber agua, toma {amount} oz ahora',
+  'reminders.settings.checkIns': 'Peso y evaluación',
+  'reminders.settings.checkInsHint':
+    'Pesarte cada 15 días y repetir tu evaluación física cada 60, a las 09:00.',
+  'reminders.settings.water': 'Agua',
+  'reminders.settings.waterHint':
+    'A las 15:00, si llevas menos de la mitad de tu meta diaria. Solo con una meta que pusiste tú.',
+  'home.due.title': 'Pendiente para ti',
+  'home.due.weighIn': 'Pésate: tu último pesaje fue hace {days} días.',
+  'home.due.weighInFirst': 'Registra tu primer peso.',
+  'home.due.weighInAction': 'Registrar peso',
+  'home.due.evaluation': 'Repite tu evaluación física: la última fue hace {days} días.',
+  'home.due.evaluationFirst': 'Completa tu evaluación física.',
+  'home.due.evaluationAction': 'Repetir evaluación',
   'reminders.settings.title': 'Recordatorios',
   'reminders.settings.subtitle':
     'Avisos en este teléfono a la hora de cada comida de tu plan y en tus días de entrenamiento.',
@@ -2710,6 +2731,7 @@ export const es = {
   'reminders.settings.timeInvalid': 'Usa el formato HH:MM, por ejemplo 07:30.',
   'reminders.settings.privacyNote':
     'Los recordatorios se crean en este teléfono. No se envía nada a nuestros servidores.',
-  'reminders.settings.profileBody': 'Avisos de comidas y entrenamiento en este teléfono.',
+  'reminders.settings.profileBody':
+    'Avisos de comidas, entrenamiento, peso, evaluación y agua en este teléfono.',
   'reminders.settings.open': 'Configurar recordatorios',
 } as const satisfies Record<TranslationKey, string>;

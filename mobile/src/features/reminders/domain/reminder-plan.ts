@@ -24,16 +24,25 @@ export type ClockTime = string;
 export interface ReminderSettings {
   readonly mealsEnabled: boolean;
   readonly trainingEnabled: boolean;
+  /** Weigh-in every 15 days, physical evaluation every 60 (`health-reminders@1.0.0`). */
+  readonly checkInsEnabled: boolean;
+  /** The 15:00 water check, only with a goal the person set (`health-reminders@1.0.0`). */
+  readonly waterEnabled: boolean;
   readonly mealTimes: Readonly<Record<MealSlot, ClockTime>>;
   readonly trainingTime: ClockTime;
   /** Off when `null`; may wrap midnight (22:00 → 07:00). */
   readonly quietHours: { readonly start: ClockTime; readonly end: ClockTime } | null;
 }
 
-/** ADR-P050 item 4 defaults. */
+/**
+ * ADR-P050 item 4 defaults. Amendment 1 (owner, 2026-12-15): the check-ins and
+ * water start on, for existing accounts too, until the person turns them off.
+ */
 export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
   mealsEnabled: false,
   trainingEnabled: false,
+  checkInsEnabled: true,
+  waterEnabled: true,
   mealTimes: { BREAKFAST: '07:30', LUNCH: '12:30', SNACK: '16:00', DINNER: '19:30' },
   trainingTime: '17:30',
   quietHours: null,
@@ -92,18 +101,18 @@ export function inQuietHours(time: ClockTime, quiet: ReminderSettings['quietHour
 }
 
 /** The local instant of a date at a clock time (the device's time zone). */
-function localInstant(date: string, time: ClockTime): Date {
+export function localInstant(date: string, time: ClockTime): Date {
   return new Date(`${date}T${time}:00`);
 }
 
-function addDays(date: string, days: number): string {
+export function addDays(date: string, days: number): string {
   const d = new Date(`${date}T12:00:00`);
   d.setDate(d.getDate() + days);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-function localDate(instant: Date): string {
+export function localDate(instant: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${instant.getFullYear()}-${pad(instant.getMonth() + 1)}-${pad(instant.getDate())}`;
 }

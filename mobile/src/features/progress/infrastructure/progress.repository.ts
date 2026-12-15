@@ -143,6 +143,15 @@ export async function createBodyWeight(
   });
 }
 
+/** The latest active weigh-in's date, without reading (or unsealing) the row. */
+export async function latestBodyWeightDate(userId: string): Promise<string | null> {
+  const row = await queryFirst<{ date: string }>(
+    `SELECT date FROM body_weights WHERE user_id = ? AND deleted_at IS NULL ORDER BY date DESC LIMIT 1`,
+    [userId],
+  );
+  return row?.date ?? null;
+}
+
 export async function listBodyWeights(userId: string, limit = 365): Promise<BodyWeight[]> {
   const rows = await queryAll<BodyWeightRow>(
     `SELECT * FROM body_weights WHERE user_id = ? AND deleted_at IS NULL ORDER BY date DESC LIMIT ?`,

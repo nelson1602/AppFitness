@@ -16,8 +16,8 @@ const base: NotificationInputs = {
 
 // 1.2.0 (ADR-P034 Amendment A item 6, FEATURE-023 S-B).
 describe('buildNotifications in read-only', () => {
-  it('is versioned 1.2.0', () => {
-    expect(NOTIFICATION_RULE_VERSION).toBe('notifications@1.2.0');
+  it('is versioned 1.3.0', () => {
+    expect(NOTIFICATION_RULE_VERSION).toBe('notifications@1.3.0');
   });
 
   it('holds only the "Activa Pro" item, opening the subscription screen', () => {
@@ -64,19 +64,19 @@ describe('buildNotifications (ADR-P039 D4)', () => {
   it('dates the reminders by their own event, or not at all when there was none', () => {
     const items = buildNotifications({
       ...base,
-      lastWeightDate: '2026-10-11',
+      lastWeightDate: '2026-10-01',
       evaluationDate: null,
     });
     expect(items.map((item) => [item.kind, item.ageDays])).toEqual([
-      ['weigh-in', 10],
+      ['weigh-in', 20],
       ['evaluation-review', null],
     ]);
   });
 
   it.each([
     ['nothing logged yet', null, true],
-    ['the last weigh-in 7 days ago', '2026-10-14', true],
-    ['a weigh-in 6 days ago', '2026-10-15', false],
+    ['the last weigh-in 15 days ago', '2026-10-06', true],
+    ['a weigh-in 14 days ago', '2026-10-07', false],
   ])('asks for a weigh-in with %s', (_case, lastWeightDate, expected) => {
     const ids = buildNotifications({ ...base, lastWeightDate }).map((item) => item.id);
     expect(ids.includes('weigh-in:2026-10-19')).toBe(expected);
@@ -84,8 +84,8 @@ describe('buildNotifications (ADR-P039 D4)', () => {
 
   it.each([
     ['no evaluation', null, true],
-    ['an evaluation 90 days old', '2026-07-23', true],
-    ['an evaluation 89 days old', '2026-07-24', false],
+    ['an evaluation 60 days old', '2026-08-22', true],
+    ['an evaluation 59 days old', '2026-08-23', false],
   ])('suggests reviewing the evaluation with %s', (_case, evaluationDate, expected) => {
     const ids = buildNotifications({ ...base, evaluationDate }).map((item) => item.id);
     expect(ids.includes('evaluation-review:2026-10')).toBe(expected);
